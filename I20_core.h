@@ -1,0 +1,232 @@
+#pragma once
+
+/*std*/
+#include <poll.h>
+#include <fstream>
+#include <iostream>
+#include <mutex>
+#include <atomic>
+#include <sched.h>
+#include <numeric>
+#include <thread>
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <math.h>
+#include <cmath>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include<sys/prctl.h>
+#include <sys/time.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <omp.h>
+#include <memory>
+#include <vector>
+
+/*ingenic ivs*/
+#include <ivs/ivs_common.h>
+#include <ivs/ivs_interface.h>
+#include <ivs/ivs_inf_faceDet.h>
+//#include <ivs/ivs_inf_faceCap.h>
+
+/*ingenic venus*/
+#include "venus.h"
+
+/*ingenic common*/
+#include <imp/imp_ivs.h>
+#include <imp/imp_log.h>
+#include <imp/imp_common.h>
+#include <imp/imp_system.h>
+#include <imp/imp_framesource.h>
+#include <imp/imp_encoder.h>
+#include <imp/imp_isp.h>
+
+/*opencv452*/
+#include <opencv2/opencv.hpp>
+#include <opencv2/core/utils/filesystem.hpp>
+
+/*custom*/
+#include "sample-common.h"
+#include "parameter.h"//这个放在core.h文件中更合适
+#include "plug_in.h"
+#include "pulse.h"
+#include "breath.h"
+#include "lock_free_queue.h"
+#include "my_AE.h"
+//#include "socket_server.h"
+#include "socket_client.h"
+#include "Communication_protocol.h"
+#include "_1EuroFilter.h"
+#include "data_logger.h"
+#include "file_manager.h"
+
+#define TAG "Sample-ibabyI20"//Used to print logs
+#define APP //run as APP
+//#define LOG //run logger
+
+cv::Size raw_size(960, 540);
+cv::Size npu_size = raw_size;
+cv::Size bgr_size(raw_size.width / 2, raw_size.height / 2);
+cv::Size algorithm_size(raw_size.width / 4, raw_size.height / 4);
+cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
+cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
+
+const uint fps = 15;
+const uint vote_size = fps * 10;
+const int grp_num = 0;
+const int chn_for_npu = 0;
+const int num_iterations = 5;  // 例如，进行5次迭代
+
+static float real_fps_read_raw = 0.0;
+static float real_fps_pre_proc = 0.0;
+static float real_fps_NPU = 0.0;
+static float real_fps_algorithm = 0.0;
+
+const float face_conf = 0.2;
+
+/*This structure is used to transfer data between read_raw and pre_proc threads*/
+struct Data_of_raw {
+	cv::Mat im_raw;
+	float raw_FPS;
+	int frame_idx;
+
+	// Constructor
+	Data_of_raw() : im_raw(), raw_FPS(0.0f), frame_idx(0) {}
+
+	// Method to clone the data (for deep copy)
+	Data_of_raw clone() const {
+		Data_of_raw copy;
+		copy.im_raw = this->im_raw.clone();  // Deep copy of cv::Mat
+		copy.raw_FPS = this->raw_FPS;
+		copy.frame_idx = this->frame_idx;
+		return copy;
+	}
+};
+
+lock_free_queue<Data_of_raw> video_buf_raw;//read to preproc
+
+/*This structure is used to transfer data between pre_proc and algorithm threads*/
+struct Data_of_bgr {
+	cv::Mat im_face;
+	cv::Mat im_chest;
+	float raw_FPS;
+	int frame_idx;
+	cv::Rect face;
+	float votescore;
+
+	// 默认构造函数
+	Data_of_bgr()
+		: im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), votescore(0.0f) {}
+
+	// 深拷贝方法
+	Data_of_bgr clone() const {
+		Data_of_bgr copy;
+		copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
+		copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
+		copy.raw_FPS = this->raw_FPS;
+		copy.frame_idx = this->frame_idx;
+		copy.face = this->face;  // 深拷贝 cv::Rect
+		copy.votescore = this->votescore;
+		return copy;
+	}
+};
+
+lock_free_queue<Data_of_bgr> video_buf_bgr;//preproc to algorithm
+
+/*This structure is used to transfer data between NPU and algorithm threads*/
+struct Data_of_NPU
+{
+	cv::Rect face_ROI;
+	cv::Rect chest_ROI;
+	float vote_result;
+	int rotation_angle;  // 新添加的成员变量
+	float ISP_D_gain;  // 增益成员变量
+
+	// 默认构造函数
+	Data_of_NPU()
+		: face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f), rotation_angle(0), ISP_D_gain(1.0f)  // 初始化所有成员变量，包括默认矩形和默认值
+	{}
+
+	// 参数化构造函数
+	Data_of_NPU(const cv::Rect& face, const cv::Rect& chest, float vote, int angle = 0, float ispDgain = 1.0f)
+		: face_ROI(face), chest_ROI(chest), vote_result(vote), rotation_angle(angle), ISP_D_gain(ispDgain)  // 初始化所有变量，包括ISP_D_gain
+	{}
+};
+
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f);
+std::mutex npu_data_mutex;
+std::mutex npu_raw_mutex;
+
+alignas(std::atomic<bool>) std::atomic<bool> run_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>) std::atomic<bool> night_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>) std::atomic<bool> algorithm_init_done_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>) std::atomic<bool> det_angle_flag(true); // 确保内存对齐
+
+/*socket*/
+//socket_server server(PORT_of_video);
+
+/*send to pc*/
+Data_of_video data_to_pc;
+
+/*vote*/
+class VoteSystem {
+private:
+	float currentVote = 0.0f;
+
+public:
+	void updateVote(const cv::Point2f& point) {
+		// 根据点的x和y值更新投票
+		if (point.x > point.y) {
+			currentVote = std::max(currentVote - 0.01f, -1.0f);
+		}
+		else if (point.x < point.y) {
+			currentVote = std::min(currentVote + 0.01f, 1.0f);
+		} // 如果x=y，则不做任何事情（即增加0）
+	}
+
+	float getCurrentVote() const {
+		return currentVote;
+	}
+};
+
+/*APP plugin*/
+uint32_t connid;
+PluginInfo* plugin;
+
+void  OnP2pWriteBreathe(uint8_t* data, int len);
+void NotifyOverFile(std::vector<std::string> tmp);
+void OnP2pReadBreathe(uint32_t conid, uint8_t* data, int len) {
+	connid = conid;
+}
+
+/*平滑*/
+class DataProcessor {
+public:
+	DataProcessor(size_t buffer_length) : buffer_length(buffer_length) {}
+
+	void addDataPoint(int data_point) {
+		data_buffer.push_back(data_point);
+		if (data_buffer.size() > buffer_length) {
+			data_buffer.pop_front();
+		}
+	}
+
+	double calculateAverage() const {
+		// 计算非零元素的总和
+		double sum = std::accumulate(data_buffer.begin(), data_buffer.end(), 0.0,
+			[](double a, int b) { return b != 0 ? a + b : a; });
+
+		// 计算非零元素的数量
+		int non_zero_count = std::count_if(data_buffer.begin(), data_buffer.end(), [](int i) { return i != 0; });
+
+		// 计算非零元素的平均值，避免除以零
+		return non_zero_count > 0 ? sum / non_zero_count : 0;
+	}
+
+private:
+	std::deque<int> data_buffer;
+	size_t buffer_length;
+};

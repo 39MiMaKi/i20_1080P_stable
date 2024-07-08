@@ -1,4 +1,5 @@
 #pragma once
+
 #include "I20_core.h"
 
 int sample_ivs_facedet_init(int grp_num) {
@@ -23,12 +24,13 @@ int sample_ivs_facedet_exit(int grp_num) {
     return 0;
 }
 
-int sample_ivs_facedet_start(int grp_num, int chn_num, IMPIVSInterface** interface, int im_size) {
+int sample_ivs_facedet_start(int grp_num, int chn_num, IMPIVSInterface **interface, int im_size) {
     //check ivs version
     //FACEDET_VERSION_NUM defined in ivs_inf_faceDet.h .
     uint32_t facedet_ver = facedet_get_version_info();
     if (facedet_ver != FACEDET_VERSION_NUM) {
-        printf("The version numbers of head file and lib do not match, head file version: %08x, lib version: %08x\n", FACEDET_VERSION_NUM, facedet_ver);
+        printf("The version numbers of head file and lib do not match, head file version: %08x, lib version: %08x\n",
+               FACEDET_VERSION_NUM, facedet_ver);
         return -1;
     }
     //check ivs version
@@ -43,14 +45,14 @@ int sample_ivs_facedet_start(int grp_num, int chn_num, IMPIVSInterface** interfa
     param.skip_num = 0;
     param.max_face_box = 10;
     param.sense = 3;
-    param.detdist = 1;//¸Ä³É3»áÁ¢¼´Òı·¢´íÎó
+    param.detdist = 1;//æ”¹æˆ3ä¼šç«‹å³å¼•å‘é”™è¯¯
     param.switch_track = true;
     param.ptime = false;
     param.rot90 = false; // reserved
     param.switch_liveness = false; // reserved
     param.switch_face_pose = false; // reserved
     param.switch_face_blur = false; // reserved
-    param.nmem_size = (int)(8.5 * 1024 * 1024);//8.5*1024*1024;
+    param.nmem_size = (int) (8.5 * 1024 * 1024);//8.5*1024*1024;
     //param.nmem_size = 0;
     param.share_mem_mode = 4;
 
@@ -69,7 +71,7 @@ int sample_ivs_facedet_start(int grp_num, int chn_num, IMPIVSInterface** interfa
     return 0;
 }
 
-int sample_ivs_facedet_stop(int chn_num, IMPIVSInterface* interface) {
+int sample_ivs_facedet_stop(int chn_num, IMPIVSInterface *interface) {
     int ret = 0;
 
     FaceDetInterfaceExit(interface);
@@ -77,80 +79,80 @@ int sample_ivs_facedet_stop(int chn_num, IMPIVSInterface* interface) {
     return 0;
 }
 
-// ½á¹¹Ìå£ºÓÃÓÚ±£´æÈËÁ³ĞÅÏ¢
+// ç»“æ„ä½“ï¼šç”¨äºä¿å­˜äººè„¸ä¿¡æ¯
 typedef struct face_box {
-    magik::venus::Bbox_t face_roi;       // ÈËÁ³ÔÚÍ¼ÏñÖĞµÄÎ»ÖÃºÍ´óĞ¡
-    float conf;           //ÖÃĞÅ¶È
-    int track_id;         // ¸ú×ÙÈËÁ³µÄID
-    int no_face_num;      // Á¬ĞøÎ´¼ì²âµ½¸ÃÁ³µÄÖ¡Êı
-    int index;            // Óë¸ÃÃæ²¿Ïà¹ØµÄÆäËûĞÅÏ¢µÄË÷Òı
-    float cached_area;    // »º´æµÄÈËÁ³Ãæ»ı£¬±ÜÃâÖØ¸´¼ÆËã
+    magik::venus::Bbox_t face_roi;       // äººè„¸åœ¨å›¾åƒä¸­çš„ä½ç½®å’Œå¤§å°
+    float conf;           //ç½®ä¿¡åº¦
+    int track_id;         // è·Ÿè¸ªäººè„¸çš„ID
+    int no_face_num;      // è¿ç»­æœªæ£€æµ‹åˆ°è¯¥è„¸çš„å¸§æ•°
+    int index;            // ä¸è¯¥é¢éƒ¨ç›¸å…³çš„å…¶ä»–ä¿¡æ¯çš„ç´¢å¼•
+    float cached_area;    // ç¼“å­˜çš„äººè„¸é¢ç§¯ï¼Œé¿å…é‡å¤è®¡ç®—
 } Face_box;
 
-float calculateArea(const  magik::venus::Bbox_t& box) {
+float calculateArea(const magik::venus::Bbox_t &box) {
     return (box.x1 - box.x0) * (box.y1 - box.y0);
 }
 
-// ¸üĞÂface_boxesÁĞ±í
-void updateFaceBoxes(std::vector<Face_box>& face_boxes, facedet_param_output_t* result_det) {
-    std::vector<int> to_remove; // ÓÃÓÚ±£´æĞèÒªÉ¾³ıµÄface_boxesµÄË÷Òı
-    static const int threshold_to_remove = fps * 1;//µ«ÊÇÓÉÓÚÊÇ¸ôÖ¡¼ì²â£¬Êµ¼ÊÉÏÊÇ2Ãë
+// æ›´æ–°face_boxesåˆ—è¡¨
+void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det) {
+    std::vector<int> to_remove; // ç”¨äºä¿å­˜éœ€è¦åˆ é™¤çš„face_boxesçš„ç´¢å¼•
+    static const int threshold_to_remove = fps * 1;//ä½†æ˜¯ç”±äºæ˜¯éš”å¸§æ£€æµ‹ï¼Œå®é™…ä¸Šæ˜¯2ç§’
 
-    for (auto& face_box : face_boxes) {
+    for (auto &face_box: face_boxes) {
         face_box.no_face_num++;
     }
 
-    // ±éÀúËùÓĞ¼ì²âµ½µÄÈËÁ³
+    // éå†æ‰€æœ‰æ£€æµ‹åˆ°çš„äººè„¸
     for (int i = 0; i < result_det->count; i++) {
-        // ºöÂÔtrack_idÎª-1µÄÈËÁ³ Ê²Ã´Çé¿öÊÇ-1
+        // å¿½ç•¥track_idä¸º-1çš„äººè„¸ ä»€ä¹ˆæƒ…å†µæ˜¯-1
         if (result_det->face[i].track_id == -1) {
             continue;
         }
 
-        // ºöÂÔclass_id²»ÊÇ0µÄÈËÁ³
+        // å¿½ç•¥class_idä¸æ˜¯0çš„äººè„¸
         if (result_det->face[i].class_id != 0) {
             continue;
         }
 
         if (result_det->face[i].confidence > face_conf) {
-            // ¼ÆËãÈËÁ³µÄROI
+            // è®¡ç®—äººè„¸çš„ROI
             magik::venus::Bbox_t this_face_ROI = {
-                result_det->face[i].show_box.ul.x,
-                result_det->face[i].show_box.ul.y,
-                result_det->face[i].show_box.br.x,
-                result_det->face[i].show_box.br.y
+                    result_det->face[i].show_box.ul.x,
+                    result_det->face[i].show_box.ul.y,
+                    result_det->face[i].show_box.br.x,
+                    result_det->face[i].show_box.br.y
             };
 
             bool found = false;
-            // ÔÚface_boxesÖĞ²éÕÒ¸ÃÈËÁ³
+            // åœ¨face_boxesä¸­æŸ¥æ‰¾è¯¥äººè„¸
             for (int j = 0; j < face_boxes.size(); j++) {
 
-                // Èç¹ûÕÒµ½ÁËÆ¥ÅäµÄÈËÁ³
+                // å¦‚æœæ‰¾åˆ°äº†åŒ¹é…çš„äººè„¸
                 if (face_boxes.at(j).track_id == result_det->face[i].track_id) {
                     face_boxes.at(j).face_roi = this_face_ROI;
                     face_boxes.at(j).no_face_num = 0;
-                    face_boxes.at(j).cached_area = calculateArea(this_face_ROI); // ¸üĞÂ»º´æµÄÃæ»ı
+                    face_boxes.at(j).cached_area = calculateArea(this_face_ROI); // æ›´æ–°ç¼“å­˜çš„é¢ç§¯
                     face_boxes.at(j).conf = result_det->face[i].confidence;
                     found = true;
                     break;
                 }
             }
 
-            // Èç¹ûÎ´ÔÚface_boxesÖĞÕÒµ½¸ÃÈËÁ³£¬ÔòÌí¼ÓĞÂµÄFace_box
+            // å¦‚æœæœªåœ¨face_boxesä¸­æ‰¾åˆ°è¯¥äººè„¸ï¼Œåˆ™æ·»åŠ æ–°çš„Face_box
             if (!found) {
                 Face_box new_face;
                 new_face.face_roi = this_face_ROI;
                 new_face.track_id = result_det->face[i].track_id;
                 new_face.no_face_num = 0;
                 new_face.index = i;
-                new_face.cached_area = calculateArea(this_face_ROI); // »º´æÈËÁ³Ãæ»ı
+                new_face.cached_area = calculateArea(this_face_ROI); // ç¼“å­˜äººè„¸é¢ç§¯
                 new_face.conf = result_det->face[i].confidence;
                 face_boxes.push_back(new_face);
             }
         }
     }
 
-    // É¾³ıÁ¬Ğø¶àÖ¡Î´¼ì²âµ½µÄÈËÁ³
+    // åˆ é™¤è¿ç»­å¤šå¸§æœªæ£€æµ‹åˆ°çš„äººè„¸
     for (int i = face_boxes.size() - 1; i >= 0; i--) {
         if (face_boxes[i].no_face_num > threshold_to_remove) {
             face_boxes.erase(face_boxes.begin() + i);
@@ -158,30 +160,31 @@ void updateFaceBoxes(std::vector<Face_box>& face_boxes, facedet_param_output_t* 
     }
 }
 
-Face_box findLargestAndClosestCenterFace(const std::vector<Face_box>& face_boxes, int image_width, int image_height) {//ÏÈÃæ»ı ºó¾àÀë
+Face_box
+findLargestAndClosestCenterFace(const std::vector <Face_box> &face_boxes, int image_width, int image_height) {//å…ˆé¢ç§¯ åè·ç¦»
     if (face_boxes.empty()) {
-        return {}; // Èç¹ûÁĞ±íÎª¿Õ£¬Ö±½Ó·µ»ØÄ¬ÈÏ¹¹ÔìµÄFace_box
+        return {}; // å¦‚æœåˆ—è¡¨ä¸ºç©ºï¼Œç›´æ¥è¿”å›é»˜è®¤æ„é€ çš„Face_box
     }
 
-    // Ê×ÏÈ°´Ãæ»ı½µĞòÅÅĞò
-    std::vector<Face_box> sorted_boxes(face_boxes);
+    // é¦–å…ˆæŒ‰é¢ç§¯é™åºæ’åº
+    std::vector <Face_box> sorted_boxes(face_boxes);
     std::sort(sorted_boxes.begin(), sorted_boxes.end(),
-        [](const Face_box& a, const Face_box& b) {
-            return a.cached_area > b.cached_area;
-        });
+              [](const Face_box &a, const Face_box &b) {
+                  return a.cached_area > b.cached_area;
+              });
 
-    // Ñ¡È¡Ç°Èı¸ö£¬»òÕß½ÏÉÙµÄÃæ»ı×î´óµÄÈËÁ³
+    // é€‰å–å‰ä¸‰ä¸ªï¼Œæˆ–è€…è¾ƒå°‘çš„é¢ç§¯æœ€å¤§çš„äººè„¸
     int count = std::min(3, static_cast<int>(sorted_boxes.size()));
-    std::vector<Face_box> top_faces(sorted_boxes.begin(), sorted_boxes.begin() + count);
+    std::vector <Face_box> top_faces(sorted_boxes.begin(), sorted_boxes.begin() + count);
 
-    // ¼ÆËãÍ¼ÏñÖĞĞÄµã
+    // è®¡ç®—å›¾åƒä¸­å¿ƒç‚¹
     float center_x = image_width / 2.0f;
     float center_y = image_height / 2.0f;
 
-    // Ñ¡Ôñ×î½Ó½üÖĞĞÄµÄÈËÁ³
+    // é€‰æ‹©æœ€æ¥è¿‘ä¸­å¿ƒçš„äººè„¸
     Face_box closest_face;
     float min_distance = std::numeric_limits<float>::max();
-    for (const auto& face : top_faces) {
+    for (const auto &face: top_faces) {
         float face_center_x = (face.face_roi.x1 + face.face_roi.x0) / 2.0f;
         float face_center_y = (face.face_roi.y1 + face.face_roi.y0) / 2.0f;
         float distance = std::sqrt(std::pow(face_center_x - center_x, 2) + std::pow(face_center_y - center_y, 2));
@@ -202,22 +205,22 @@ struct FaceFilter {
     _1EuroFilter<int, int64_t> y1_filter;
 
     FaceFilter(double Fcmin, double beta)
-        : x0_filter(Fcmin, beta), y0_filter(Fcmin, beta),
-        x1_filter(Fcmin, beta), y1_filter(Fcmin, beta) {}
+            : x0_filter(Fcmin, beta), y0_filter(Fcmin, beta),
+              x1_filter(Fcmin, beta), y1_filter(Fcmin, beta) {}
 
-    magik::venus::Bbox_t calculate(const magik::venus::Bbox_t& face_box, int64_t t_now) {
+    magik::venus::Bbox_t calculate(const magik::venus::Bbox_t &face_box, int64_t t_now) {
         float x0 = static_cast<float>(x0_filter.calculate(static_cast<int>(face_box.x0), t_now));
         float y0 = static_cast<float>(y0_filter.calculate(static_cast<int>(face_box.y0), t_now));
         float x1 = static_cast<float>(x1_filter.calculate(static_cast<int>(face_box.x1), t_now));
         float y1 = static_cast<float>(y1_filter.calculate(static_cast<int>(face_box.y1), t_now));
 
-        return { x0, y0, x1, y1 };
+        return {x0, y0, x1, y1};
     }
 };
 
-void checkAndCorrectBox(magik::venus::Bbox_t& roi, int imageWidth, int imageHeight) {//Õâ¸öº¯ÊıÌ«±¿ÁË°É
+void checkAndCorrectBox(magik::venus::Bbox_t &roi, int imageWidth, int imageHeight) {//è¿™ä¸ªå‡½æ•°å¤ªç¬¨äº†å§
 
-    // ÏÈÈ·±£x0 < x1 ºÍ y0 < y1
+    // å…ˆç¡®ä¿x0 < x1 å’Œ y0 < y1
     if (roi.x0 > roi.x1) {
         std::swap(roi.x0, roi.x1);
     }
@@ -225,15 +228,15 @@ void checkAndCorrectBox(magik::venus::Bbox_t& roi, int imageWidth, int imageHeig
         std::swap(roi.y0, roi.y1);
     }
 
-    //¼ÆËãROI³¤¿í
+    //è®¡ç®—ROIé•¿å®½
     float roiWidth = roi.x1 - roi.x0;
     float roiHeight = roi.y1 - roi.y0;
 
-    //¼ÆËãROIÖĞĞÄ
+    //è®¡ç®—ROIä¸­å¿ƒ
     float centerX = roi.x0 + roiWidth / 2.0f;
     float centerY = roi.y0 + roiHeight / 2.0f;
 
-    // Ôö¼Ó20%µÄpadding
+    // å¢åŠ 20%çš„padding
     float paddingWidth = roiWidth * 0.05f;
     float paddingHeight = roiHeight * 0.05f;
     roi.x0 -= paddingWidth;
@@ -241,24 +244,24 @@ void checkAndCorrectBox(magik::venus::Bbox_t& roi, int imageWidth, int imageHeig
     roi.y0 -= paddingHeight;
     roi.y1 += paddingHeight;
 
-    // ÖØĞÂ¼ÆËãROIµÄ¿í¶ÈºÍ¸ß¶È
+    // é‡æ–°è®¡ç®—ROIçš„å®½åº¦å’Œé«˜åº¦
     roiWidth = roi.x1 - roi.x0;
     roiHeight = roi.y1 - roi.y0;
 
-    // È·±£ROIµÄ¿í¶ÈºÍ¸ß¶ÈÏàµÈ
+    // ç¡®ä¿ROIçš„å®½åº¦å’Œé«˜åº¦ç›¸ç­‰
     float newLength = std::max(roiWidth, roiHeight);
 
-    // ÏŞÖÆ newLength Ê¹Æä²»³¬¹ıÍ¼Ïñ³ß´ç
+    // é™åˆ¶ newLength ä½¿å…¶ä¸è¶…è¿‡å›¾åƒå°ºå¯¸
     newLength = std::min(newLength, static_cast<float>(imageWidth));
     newLength = std::min(newLength, static_cast<float>(imageHeight));
 
-    // Ê¹ÓÃĞÂµÄ newLength ¸üĞÂ ROI
+    // ä½¿ç”¨æ–°çš„ newLength æ›´æ–° ROI
     roi.x0 = centerX - newLength / 2.0f;
     roi.y0 = centerY - newLength / 2.0f;
     roi.x1 = roi.x0 + newLength;
     roi.y1 = roi.y0 + newLength;
 
-    // È·±£¿ò×ø±êÔÚÍ¼Ïñ·¶Î§ÄÚ
+    // ç¡®ä¿æ¡†åæ ‡åœ¨å›¾åƒèŒƒå›´å†…
     if (roi.x0 < 0) {
         roi.x0 = 0;
         roi.x1 = newLength;
@@ -284,26 +287,26 @@ void checkAndCorrectBox(magik::venus::Bbox_t& roi, int imageWidth, int imageHeig
         roi.y0 = imageHeight - 1;
     }
 
-    // ½«×ø±ê×ª»»ÎªÕûÊı
+    // å°†åæ ‡è½¬æ¢ä¸ºæ•´æ•°
     int int_x0 = static_cast<int>(roi.x0);
     int int_y0 = static_cast<int>(roi.y0);
     int int_x1 = static_cast<int>(roi.x1);
     int int_y1 = static_cast<int>(roi.y1);
 
-    // È·±£×ø±êÊÇÅ¼Êı
+    // ç¡®ä¿åæ ‡æ˜¯å¶æ•°
     int_x0 = (int_x0 % 2 == 0) ? int_x0 : int_x0 + 1;
     int_y0 = (int_y0 % 2 == 0) ? int_y0 : int_y0 + 1;
     int_x1 = (int_x1 % 2 == 0) ? int_x1 : int_x1 - 1;
     int_y1 = (int_y1 % 2 == 0) ? int_y1 : int_y1 - 1;
 
-    // ×îºó£¬ÔÙ½«ÕâĞ©ÕûÊı×ø±ê¸³Öµ»Ø roi µÄ¸¡µãÊı×ø±ê
+    // æœ€åï¼Œå†å°†è¿™äº›æ•´æ•°åæ ‡èµ‹å€¼å› roi çš„æµ®ç‚¹æ•°åæ ‡
     roi.x0 = static_cast<float>(int_x0);
     roi.y0 = static_cast<float>(int_y0);
     roi.x1 = static_cast<float>(int_x1);
     roi.y1 = static_cast<float>(int_y1);
 }
 
-void softmax(cv::Point2f* point) {//Õâ¸ö¿ÉÒÔ»»³É¾ıÕı×Ô¼ºµÄ
+void softmax(cv::Point2f *point) {//è¿™ä¸ªå¯ä»¥æ¢æˆå›æ­£è‡ªå·±çš„
     float exp_x = std::exp(point->x);
     float exp_y = std::exp(point->y);
     float sum = exp_x + exp_y;
@@ -312,24 +315,24 @@ void softmax(cv::Point2f* point) {//Õâ¸ö¿ÉÒÔ»»³É¾ıÕı×Ô¼ºµÄ
     point->y = exp_y / sum;
 }
 
-float get_conf(facedet_param_output_t* result_det, float& max_area_out) {//ÆäÊµÓ¦¸Ã¶Ô±ÈÃ¿¸ö·½ÏòµÄÃæ»ıÊÇ·ñ½üËÆ Ãæ»ıÒÑ¾­Êä³öÁË
+float get_conf(facedet_param_output_t *result_det, float &max_area_out) {//å…¶å®åº”è¯¥å¯¹æ¯”æ¯ä¸ªæ–¹å‘çš„é¢ç§¯æ˜¯å¦è¿‘ä¼¼ é¢ç§¯å·²ç»è¾“å‡ºäº†
     float max_area = 0.0f;
-    float corresponding_metric = 0.0f;  // Óë×î´óÃæ»ı¶ÔÓ¦µÄ¶ÈÁ¿Öµ
+    float corresponding_metric = 0.0f;  // ä¸æœ€å¤§é¢ç§¯å¯¹åº”çš„åº¦é‡å€¼
 
     for (int i = 0; i < result_det->count; i++) {
-        if (result_det->face[i].class_id != 0)//Ö»ÓĞIDÊÇ0²ÅÊÇÈËÁ³
+        if (result_det->face[i].class_id != 0)//åªæœ‰IDæ˜¯0æ‰æ˜¯äººè„¸
             continue;
 
         if (result_det->face[i].confidence > face_conf) {
             magik::venus::Bbox_t this_face_ROI = {
-                result_det->face[i].show_box.ul.x,
-                result_det->face[i].show_box.ul.y,
-                result_det->face[i].show_box.br.x,
-                result_det->face[i].show_box.br.y
+                    result_det->face[i].show_box.ul.x,
+                    result_det->face[i].show_box.ul.y,
+                    result_det->face[i].show_box.br.x,
+                    result_det->face[i].show_box.br.y
             };
 
             float area = calculateArea(this_face_ROI);
-            float metric = result_det->face[i].confidence;;  // ÖÃĞÅ¶ÈÆÀ·Ö
+            float metric = result_det->face[i].confidence;;  // ç½®ä¿¡åº¦è¯„åˆ†
 
             if (area > max_area) {
                 max_area = area;
@@ -338,57 +341,57 @@ float get_conf(facedet_param_output_t* result_det, float& max_area_out) {//ÆäÊµÓ
         }
     }
 
-    max_area_out = max_area;  // ¸üĞÂÍâ²¿±äÁ¿
-    std::cout << "conf = " << corresponding_metric << "," << result_det->count << std::endl;//Ã¿¸ö·½ÏòÕÒÃæ»ı×î´óµÄÈËÁ³¶ÔÓ¦µÄÖÃĞÅ¶È
+    max_area_out = max_area;  // æ›´æ–°å¤–éƒ¨å˜é‡
+    std::cout << "conf = " << corresponding_metric << "," << result_det->count << std::endl;//æ¯ä¸ªæ–¹å‘æ‰¾é¢ç§¯æœ€å¤§çš„äººè„¸å¯¹åº”çš„ç½®ä¿¡åº¦
     return corresponding_metric;
 }
 
-int detectFace(IMPIVSInterface* interface, IMPFrameInfo* frameInfo, facedet_param_output_t** result) {
+int detectFace(IMPIVSInterface *interface, IMPFrameInfo *frameInfo, facedet_param_output_t **result) {
     int ret = interface->preProcessSync(interface, frameInfo);
     if (ret < 0) {
         IMP_LOG_ERR(TAG, "preProcessSync_err\n");
-        return ret; // ·µ»Ø´íÎóÂë
+        return ret; // è¿”å›é”™è¯¯ç 
     }
 
     ret = interface->processAsync(interface, frameInfo);
     if (ret < 0) {
         IMP_LOG_ERR(TAG, "processAsync_err\n");
-        return ret; // ·µ»Ø´íÎóÂë
+        return ret; // è¿”å›é”™è¯¯ç 
     }
 
-    ret = interface->getResult(interface, (void**)result);
+    ret = interface->getResult(interface, (void **) result);
     if (ret < 0) {
         IMP_LOG_ERR(TAG, "getResult_err\n");
-        return ret; // ·µ»Ø´íÎóÂë
+        return ret; // è¿”å›é”™è¯¯ç 
     }
 
-    return 0; // ³É¹¦Ö´ĞĞ
+    return 0; // æˆåŠŸæ‰§è¡Œ
 }
 
-int releaseFaceDetectionResult(IMPIVSInterface* interface, facedet_param_output_t** result) {
-    int ret = interface->releaseResult(interface, (void**)result);
+int releaseFaceDetectionResult(IMPIVSInterface *interface, facedet_param_output_t **result) {
+    int ret = interface->releaseResult(interface, (void **) result);
     if (ret < 0) {
         IMP_LOG_ERR(TAG, "releaseResult failed\n");
-        return ret; // ·µ»Ø´íÎóÂë
+        return ret; // è¿”å›é”™è¯¯ç 
     }
 
-    return 0; // ³É¹¦Ö´ĞĞ
+    return 0; // æˆåŠŸæ‰§è¡Œ
 }
 
-float detect_conf(IMPIVSInterface* inf, IMPFrameInfo* frame, float& max_area_out) {//°Ñ¼ì²â ·ÖÎö Çå¿Õ ½áºÏµ½Ò»ÆğÁË
-    facedet_param_output_t* facedet_result = NULL;
+float detect_conf(IMPIVSInterface *inf, IMPFrameInfo *frame, float &max_area_out) {//æŠŠæ£€æµ‹ åˆ†æ æ¸…ç©º ç»“åˆåˆ°ä¸€èµ·äº†
+    facedet_param_output_t *facedet_result = NULL;
 
-    // Ê¹ÓÃ·â×°µÄdetectFaceº¯Êı½øĞĞÈËÁ³¼ì²â
+    // ä½¿ç”¨å°è£…çš„detectFaceå‡½æ•°è¿›è¡Œäººè„¸æ£€æµ‹
     int ret = detectFace(inf, frame, &facedet_result);
     if (ret != 0) {
         IMP_LOG_ERR(TAG, "detectFace failed\n");
         return -1.0f;
     }
 
-    // µ÷ÓÃget_confº¯ÊıÒÔ»ñÈ¡ÖÃĞÅ¶ÈºÍ×î´óÃæ»ı
+    // è°ƒç”¨get_confå‡½æ•°ä»¥è·å–ç½®ä¿¡åº¦å’Œæœ€å¤§é¢ç§¯
     float conf = get_conf(facedet_result, max_area_out);
 
-    // Ê¹ÓÃ·â×°µÄreleaseFaceDetectionResultº¯ÊıÊÍ·Å¼ì²â½á¹û
+    // ä½¿ç”¨å°è£…çš„releaseFaceDetectionResultå‡½æ•°é‡Šæ”¾æ£€æµ‹ç»“æœ
     ret = releaseFaceDetectionResult(inf, &facedet_result);
     if (ret != 0) {
         IMP_LOG_ERR(TAG, "releaseFaceDetectionResult failed\n");
@@ -398,130 +401,144 @@ float detect_conf(IMPIVSInterface* inf, IMPFrameInfo* frame, float& max_area_out
     return conf;
 }
 
-int check_rotation_angle(IMPIVSInterface* facedet_interface, magik::venus::Tensor padding_tensor, magik::venus::Tensor affine_tensor, int padding_size, magik::venus::BsExtendParam affine_param, std::vector<magik::venus::Tensor> matrixs) {
+int check_rotation_angle(IMPIVSInterface *facedet_interface, magik::venus::Tensor padding_tensor,
+                         magik::venus::Tensor affine_tensor, int padding_size, magik::venus::BsExtendParam affine_param,
+                         std::vector <magik::venus::Tensor> matrixs) {
     int ret = 0;
     bool faceDetected = false;
 
-    std::map<int, float> accumulated_scores = { {0, 0.0f}, {45, 0.0f}, {90, 0.0f}, {135, 0.0f},{180, 0.0f}, {225, 0.0f}, {270, 0.0f}, {315, 0.0f} };
+    std::map<int, float> accumulated_scores = {{0,   0.0f},
+                                               {45,  0.0f},
+                                               {90,  0.0f},
+                                               {135, 0.0f},
+                                               {180, 0.0f},
+                                               {225, 0.0f},
+                                               {270, 0.0f},
+                                               {315, 0.0f}};
 
-    // ¶ÔÃ¿¸öĞı×ª½Ç¶ÈÖ´ĞĞÒ»´Î¼ì²â
+    // å¯¹æ¯ä¸ªæ—‹è½¬è§’åº¦æ‰§è¡Œä¸€æ¬¡æ£€æµ‹
     for (int i = 0; i < matrixs.size(); i++) {
-        float max_area = 0.0f;  // Ã¿´ÎĞı×ª³õÊ¼»¯
+        float max_area = 0.0f;  // æ¯æ¬¡æ—‹è½¬åˆå§‹åŒ–
 
         ret = warp_affine(padding_tensor, affine_tensor, matrixs.at(i), &affine_param);
 
         IMPFrameInfo nv12_frameinfo;
         nv12_frameinfo.width = padding_size;
         nv12_frameinfo.height = padding_size;
-        nv12_frameinfo.virAddr = (uint32_t)affine_tensor.mudata<uint8_t>();
+        nv12_frameinfo.virAddr = (uint32_t) affine_tensor.mudata<uint8_t>();
         nv12_frameinfo.pixfmt = PIX_FMT_NV12;
 
         float conf = detect_conf(facedet_interface, &nv12_frameinfo, max_area);
 
-        if (max_area > 0.0f) {  // ¼ì²éÊÇ·ñÔÚÄ³¸ö½Ç¶ÈÏÂ¼ì²âµ½ÈËÁ³
+        if (max_area > 0.0f) {  // æ£€æŸ¥æ˜¯å¦åœ¨æŸä¸ªè§’åº¦ä¸‹æ£€æµ‹åˆ°äººè„¸
             faceDetected = true;
         }
 
-        accumulated_scores[i * 45] = conf;  // ¼ÙÉèmatrixsµÄË÷ÒıÓë½Ç¶È³ËÒÔ45¶ÔÓ¦
+        accumulated_scores[i * 45] = conf;  // å‡è®¾matrixsçš„ç´¢å¼•ä¸è§’åº¦ä¹˜ä»¥45å¯¹åº”
     }
 
     if (!faceDetected) {
-        return -1;  // Èç¹ûÃ»ÓĞ¼ì²âµ½ÈËÁ³£¬·µ»Ø-1
+        return -1;  // å¦‚æœæ²¡æœ‰æ£€æµ‹åˆ°äººè„¸ï¼Œè¿”å›-1
     }
 
     int best_angle = std::max_element(accumulated_scores.begin(), accumulated_scores.end(),
-        [](const std::pair<const int, float>& p1, const std::pair<const int, float>& p2) {
-            return p1.second < p2.second;
-        })->first;
+                                      [](const std::pair<const int, float> &p1, const std::pair<const int, float> &p2) {
+                                          return p1.second < p2.second;
+                                      })->first;
 
     return best_angle;
 }
 
-cv::Point2f rotatePoint(const cv::Point2f& point, int angle, const cv::Size& imageSize) {
-    // ½«½Ç¶È×ª»»Îª»¡¶È
+cv::Point2f rotatePoint(const cv::Point2f &point, int angle, const cv::Size &imageSize) {
+    // å°†è§’åº¦è½¬æ¢ä¸ºå¼§åº¦
     double angleRad = angle * CV_PI / 180.0;
 
-    // ¼ÆËãÍ¼ÏñÖĞĞÄµã
+    // è®¡ç®—å›¾åƒä¸­å¿ƒç‚¹
     cv::Point2f imageCenter(imageSize.width / 2.0f, imageSize.height / 2.0f);
 
-    // ¼ÆËãĞı×ªºóµÄµã
+    // è®¡ç®—æ—‹è½¬åçš„ç‚¹
     cv::Point2f rotatedPoint;
-    rotatedPoint.x = std::cos(angleRad) * (point.x - imageCenter.x) - std::sin(angleRad) * (point.y - imageCenter.y) + imageCenter.x;
-    rotatedPoint.y = std::sin(angleRad) * (point.x - imageCenter.x) + std::cos(angleRad) * (point.y - imageCenter.y) + imageCenter.y;
+    rotatedPoint.x = std::cos(angleRad) * (point.x - imageCenter.x) - std::sin(angleRad) * (point.y - imageCenter.y) +
+                     imageCenter.x;
+    rotatedPoint.y = std::sin(angleRad) * (point.x - imageCenter.x) + std::cos(angleRad) * (point.y - imageCenter.y) +
+                     imageCenter.y;
 
     return rotatedPoint;
 }
 
-cv::Rect UnpadRect(const cv::Rect& rect, const cv::Size& imageSize, const cv::Size& paddingSize) {
-    // ¼ÆËã´¹Ö±·½ÏòºÍË®Æ½·½ÏòµÄÌî³ä¸ß¶ÈºÍ¿í¶È
+cv::Rect UnpadRect(const cv::Rect &rect, const cv::Size &imageSize, const cv::Size &paddingSize) {
+    // è®¡ç®—å‚ç›´æ–¹å‘å’Œæ°´å¹³æ–¹å‘çš„å¡«å……é«˜åº¦å’Œå®½åº¦
     int verticalPadding = (paddingSize.height - imageSize.height) / 2;
     int horizontalPadding = (paddingSize.width - imageSize.width) / 2;
 
-    // ´´½¨ rect µÄ¸±±¾½øĞĞ²Ù×÷
+    // åˆ›å»º rect çš„å‰¯æœ¬è¿›è¡Œæ“ä½œ
     cv::Rect adjustedRect = rect;
 
-    // ¼õÈ¥Ìî³äµÄ³ß´çÒÔµ÷ÕûÎ»ÖÃ
+    // å‡å»å¡«å……çš„å°ºå¯¸ä»¥è°ƒæ•´ä½ç½®
     adjustedRect.x -= horizontalPadding;
     adjustedRect.y -= verticalPadding;
 
-    // È·±£¿òµÄÎ»ÖÃºÍ³ß´çÔÚÔ­Ê¼Í¼Ïñ·¶Î§ÄÚ
+    // ç¡®ä¿æ¡†çš„ä½ç½®å’Œå°ºå¯¸åœ¨åŸå§‹å›¾åƒèŒƒå›´å†…
     adjustedRect = adjustedRect & cv::Rect(0, 0, imageSize.width, imageSize.height);
 
     return adjustedRect;
 }
 
-cv::Rect rotateFaceBox(const cv::Rect& faceBox, int angle, const cv::Size& imageSize, const cv::Size& paddingSize) {
-    // ¼ÆËãÈËÁ³¿òÖĞĞÄµã
+cv::Rect rotateFaceBox(const cv::Rect &faceBox, int angle, const cv::Size &imageSize, const cv::Size &paddingSize) {
+    // è®¡ç®—äººè„¸æ¡†ä¸­å¿ƒç‚¹
     cv::Point2f center(faceBox.x + faceBox.width / 2.0f, faceBox.y + faceBox.height / 2.0f);
 
-    // ¼ÆËãĞı×ªºóµÄÖĞĞÄµã
+    // è®¡ç®—æ—‹è½¬åçš„ä¸­å¿ƒç‚¹
     cv::Point2f rotatedCenter = rotatePoint(center, angle, paddingSize);
 
-    // ´´½¨ĞÂµÄĞı×ªºóµÄÈËÁ³¿ò
-    cv::Rect rotatedBox(rotatedCenter.x - faceBox.width / 2.0f, rotatedCenter.y - faceBox.height / 2.0f, faceBox.width, faceBox.height);
+    // åˆ›å»ºæ–°çš„æ—‹è½¬åçš„äººè„¸æ¡†
+    cv::Rect rotatedBox(rotatedCenter.x - faceBox.width / 2.0f, rotatedCenter.y - faceBox.height / 2.0f, faceBox.width,
+                        faceBox.height);
 
     rotatedBox = UnpadRect(rotatedBox, imageSize, paddingSize);
 
     return rotatedBox;
 }
 
-cv::Rect calculateChestBox(const cv::Rect& faceBox, int angle, const cv::Size& imageSize, const cv::Size& paddingSize) {
-    // ¼ÆËãÈËÁ³¿òµÄÖĞĞÄµã
+cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &imageSize, const cv::Size &paddingSize) {
+    // è®¡ç®—äººè„¸æ¡†çš„ä¸­å¿ƒç‚¹
     cv::Point2f center(faceBox.x + faceBox.width / 2.0f, faceBox.y + faceBox.height / 2.0f);
 
-    // ¶¨ÒåĞØ²¿¿òµÄ´óĞ¡ºÍ³õÊ¼Î»ÖÃ
+    // å®šä¹‰èƒ¸éƒ¨æ¡†çš„å¤§å°å’Œåˆå§‹ä½ç½®
     int chestWidth = faceBox.width * 3;
     int chestHeight = faceBox.height * 3;
     cv::Point2f chestCenter(center.x, center.y + faceBox.height);
 
-    // ¼ÆËãĞı×ªºóµÄĞØ²¿¿òÖĞĞÄµã
+    // è®¡ç®—æ—‹è½¬åçš„èƒ¸éƒ¨æ¡†ä¸­å¿ƒç‚¹
     cv::Point2f rotatedCenter = rotatePoint(chestCenter, angle, paddingSize);
 
-    // ´´½¨ĞÂµÄĞı×ªºóµÄĞØ²¿¿ò
-    cv::Rect rotatedChestBox(rotatedCenter.x - chestWidth / 2.0f, rotatedCenter.y - chestHeight / 2.0f, chestWidth, chestHeight);
+    // åˆ›å»ºæ–°çš„æ—‹è½¬åçš„èƒ¸éƒ¨æ¡†
+    cv::Rect rotatedChestBox(rotatedCenter.x - chestWidth / 2.0f, rotatedCenter.y - chestHeight / 2.0f, chestWidth,
+                             chestHeight);
 
     rotatedChestBox = UnpadRect(rotatedChestBox, imageSize, paddingSize);
 
     return rotatedChestBox;
 }
 
-float Auto_IspD_gain_control(cv::Mat gray, int frame_idx) {
-    static float currentGain = 1.0; // µ±Ç°ÔöÒæÖµ
-    const int frameCount = 5; // Ã¿´Î´¦ÀíµÄÖ¡Êı
-    const float minGain = 1.0f; // ÔöÒæµÄ×îĞ¡Öµ
-    const float maxGain = 10.0f; // ÔöÒæµÄ×î´óÖµ
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 40 : 70; // Ä¿±êÆ½¾ùÁÁ¶È
-    const float threshold = 20.0f; // ÁÁ¶Èµ÷½ÚãĞÖµ
+int Auto_brightness_control(cv::Mat gray, int frame_idx) {
+    // å¢ç›Šè°ƒèŠ‚èŒƒå›´ä¸º1-255ï¼Œ218ä¸ºä¿æŒä¸å˜ï¼Œå¤§äº128å˜äº®ï¼Œå°äº128å˜æš—
+    static float currentGain = 128;  // å½“å‰å¢ç›Šå€¼
+    const int frameCount = 5;  // æ¯æ¬¡å¤„ç†çš„å¸§æ•°
+    const float minGain = 80;   // å¢ç›Šçš„æœ€å°å€¼
+    const float maxGain = 200;  // å¢ç›Šçš„æœ€å¤§å€¼
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 120;  // ç›®æ ‡å¹³å‡äº®åº¦
+    const float threshold = 1;  // äº®åº¦è°ƒèŠ‚é˜ˆå€¼
 
     if (frame_idx % frameCount == 0) {
-        // ¼ÆËãÖ±·½Í¼
+        // è®¡ç®—ç›´æ–¹å›¾
         int histSize = 256;
-        float range[] = { 0, 256 };
-        const float* histRange = { range };
+        float range[] = {0, 256};
+        const float *histRange = {range};
         cv::Mat hist;
         cv::calcHist(&gray, 1, 0, cv::Mat(), hist, 1, &histSize, &histRange, true, false);
 
-        // ¼ÆËã¼ÓÈ¨Æ½¾ùÁÁ¶È
+        // è®¡ç®—åŠ æƒå¹³å‡äº®åº¦
         float weightedSum = 0;
         int totalPixels = gray.rows * gray.cols;
         for (int i = 0; i < histSize; ++i) {
@@ -529,45 +546,82 @@ float Auto_IspD_gain_control(cv::Mat gray, int frame_idx) {
         }
         float averageBrightness = weightedSum / totalPixels;
 
-        // ¸ù¾İ¼ÓÈ¨Æ½¾ùÁÁ¶ÈÓëÄ¿±êÁÁ¶ÈµÄ²îÖµ¾ö¶¨ÊÇ·ñµ÷½ÚÔöÒæ
-        if (std::abs(averageBrightness - targetBrightness) > threshold) {
-            if (averageBrightness < targetBrightness) {
-                currentGain += 0.2; // ³¢ÊÔÔö¼ÓÔöÒæ
-            }
-            else {
-                currentGain -= 0.2; // ³¢ÊÔ¼õÉÙÔöÒæ
-            }
+        // æ ¹æ®åŠ æƒå¹³å‡äº®åº¦ä¸ç›®æ ‡äº®åº¦çš„å·®å€¼å†³å®šæ˜¯å¦è°ƒèŠ‚å¢ç›Š
+        int error = targetBrightness - averageBrightness;
+        if (std::abs(error) > threshold) {
+            currentGain += error >> 1;  // å°è¯•å¢åŠ æˆ–å‡å°‘å¢ç›Š
         }
 
-        // ÏŞÖÆÔöÒæÖµÔÚºÏÀíµÄ·¶Î§ÄÚ
+        // é™åˆ¶å¢ç›Šå€¼åœ¨åˆç†çš„èŒƒå›´å†…
         currentGain = std::max(minGain, std::min(currentGain, maxGain));
     }
 
     return currentGain;
 }
 
-void set_Auto_EXP(double IspD_gain)
-{
+float Auto_IspD_gain_control(cv::Mat gray, int frame_idx) {
+    static float currentGain = 1.0; // å½“å‰å¢ç›Šå€¼
+    const int frameCount = 5; // æ¯æ¬¡å¤„ç†çš„å¸§æ•°
+    const float minGain = 1.0f; // å¢ç›Šçš„æœ€å°å€¼
+    const float maxGain = 10.0f; // å¢ç›Šçš„æœ€å¤§å€¼
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 40 : 70; // ç›®æ ‡å¹³å‡äº®åº¦
+    const float threshold = 20.0f; // äº®åº¦è°ƒèŠ‚é˜ˆå€¼
+
+    if (frame_idx % frameCount == 0) {
+        // è®¡ç®—ç›´æ–¹å›¾
+        int histSize = 256;
+        float range[] = {0, 256};
+        const float *histRange = {range};
+        cv::Mat hist;
+        cv::calcHist(&gray, 1, 0, cv::Mat(), hist, 1, &histSize, &histRange, true, false);
+
+        // è®¡ç®—åŠ æƒå¹³å‡äº®åº¦
+        float weightedSum = 0;
+        int totalPixels = gray.rows * gray.cols;
+        for (int i = 0; i < histSize; ++i) {
+            weightedSum += i * hist.at<float>(i);
+        }
+        float averageBrightness = weightedSum / totalPixels;
+
+        // æ ¹æ®åŠ æƒå¹³å‡äº®åº¦ä¸ç›®æ ‡äº®åº¦çš„å·®å€¼å†³å®šæ˜¯å¦è°ƒèŠ‚å¢ç›Š
+        if (std::abs(averageBrightness - targetBrightness) > threshold) {
+            if (averageBrightness < targetBrightness) {
+                currentGain += 0.2; // å°è¯•å¢åŠ å¢ç›Š
+            } else {
+                currentGain -= 0.2; // å°è¯•å‡å°‘å¢ç›Š
+            }
+        }
+
+        // é™åˆ¶å¢ç›Šå€¼åœ¨åˆç†çš„èŒƒå›´å†…
+        currentGain = std::max(minGain, std::min(currentGain, maxGain));
+    }
+
+    return currentGain;
+}
+
+void set_Auto_EXP(uchar brightnessGain) {
+//    uchar brightnessGain = 128;
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
 
     //std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = " << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
 
-    EXP_info.AeIspDGain = IspD_gain * 1024;
+//    EXP_info.AeIspDGain = IspD_gain * 1024;
     EXP_info.AeMaxIspDGain = 10 * 1024;
+    EXP_info.AeIspDGain = 1 * 1024;
     EXP_info.AeMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_AUTO;
-    EXP_info.AeIntegrationTimeMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_AUTO;//×Ô¶¯
+    EXP_info.AeIntegrationTimeMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_AUTO;//è‡ªåŠ¨
     EXP_info.AeAGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_AUTO;
     EXP_info.AeDGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_AUTO;
-    EXP_info.AeIspDGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//¾ıÕı²»¿ØÖÆÕâ¸ö
+    EXP_info.AeIspDGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//å›æ­£ä¸æ§åˆ¶è¿™ä¸ª
     EXP_info.AeIntegrationTimeUnit = IMPISPAEIntegrationTimeUnit::ISP_CORE_EXPR_UNIT_LINE;
 
     IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
+    IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &brightnessGain);
 }
 
-static int thread_NPU()
-{
+static int thread_NPU() {
     /*set CPU affinity*/
     cpu_set_t mask;
     CPU_ZERO(&mask);
@@ -587,26 +641,26 @@ static int thread_NPU()
 
     int ret = 0;
 
-    IMPFrameInfo* frame = NULL;//ÒâÒå²»Ã÷
+    IMPFrameInfo *frame = NULL;//æ„ä¹‰ä¸æ˜
     IMPFrameInfo rotation_frameinfo;
-    IMPIVSInterface* facecap_interface = NULL;
-    facedet_param_output_t* facedet_result = NULL;
-    std::vector<Face_box> face_boxes;
+    IMPIVSInterface *facecap_interface = NULL;
+    facedet_param_output_t *facedet_result = NULL;
+    std::vector <Face_box> face_boxes;
     Face_box best_face_box;
-    best_face_box.track_id = -2;//ÒâÒå²»Ã÷µÄ-2
+    best_face_box.track_id = -2;//æ„ä¹‰ä¸æ˜çš„-2
     static int64_t t_now = 0;
     static int previous_largest_face_id = -1; // Assuming -1 means no face detected previously
     static int rotation_angle = -1;
-    magik::venus::Bbox_t roi = { 0, 0, 0, 0 };
-    magik::venus::Bbox_t roi_nopad = { 0, 0, 0, 0 };
-    cv::Point2f* scores = new cv::Point2f(0.0f, 0.0f);
+    magik::venus::Bbox_t roi = {0, 0, 0, 0};
+    magik::venus::Bbox_t roi_nopad = {0, 0, 0, 0};
+    cv::Point2f *scores = new cv::Point2f(0.0f, 0.0f);
     VoteSystem voteSystem;
 
     /*size*/
     const int patch_wh = 224;
     int padding_wh = std::max(npu_size.width, npu_size.height);
     cv::Size padding_size = cv::Size(padding_wh, padding_wh);
-    static int NV12_mem_size = npu_size.height * npu_size.width * 1.5 * sizeof(unsigned char);
+    static int NV12_mem_size = npu_size.height * npu_size.width * 1.5 * sizeof(uchar);
     static int patch_mem_size = patch_wh * patch_wh;
 
     /*venus Init*/
@@ -619,41 +673,42 @@ static int thread_NPU()
     /*padding Para*/
     magik::venus::BsExtendParam padding_param;
     padding_param.pad_val = 0;
-    padding_param.coef_off_enable = false;//½ûÓÃÉ«²ÊĞ£Õı
-    padding_param.pad_type = magik::venus::BsPadType::SYMMETRY;//ÉÏÏÂ¶Ô³ÆÌî³ä
-    padding_param.in_layout = magik::venus::ChannelLayout::NV12;//ÊäÈëÀàĞÍ
-    padding_param.out_layout = magik::venus::ChannelLayout::NV12;//Êä³öÀàĞÍ
+    padding_param.coef_off_enable = false;//ç¦ç”¨è‰²å½©æ ¡æ­£
+    padding_param.pad_type = magik::venus::BsPadType::SYMMETRY;//ä¸Šä¸‹å¯¹ç§°å¡«å……
+    padding_param.in_layout = magik::venus::ChannelLayout::NV12;//è¾“å…¥ç±»å‹
+    padding_param.out_layout = magik::venus::ChannelLayout::NV12;//è¾“å‡ºç±»å‹
 
     /*full rotation Param*/
     magik::venus::BsExtendParam full_rotation_param;
     full_rotation_param.pad_val = 0;
-    full_rotation_param.coef_off_enable = false;//½ûÓÃÉ«²ÊĞ£Õı
-    full_rotation_param.pad_type = magik::venus::BsPadType::NONE;//Ğı×ª²»Éæ¼°Ìî²¹
-    full_rotation_param.in_layout = magik::venus::ChannelLayout::NV12;//ÊäÈëÀàĞÍ
-    full_rotation_param.out_layout = magik::venus::ChannelLayout::NV12;//Êä³öÀàĞÍ
+    full_rotation_param.coef_off_enable = false;//ç¦ç”¨è‰²å½©æ ¡æ­£
+    full_rotation_param.pad_type = magik::venus::BsPadType::NONE;//æ—‹è½¬ä¸æ¶‰åŠå¡«è¡¥
+    full_rotation_param.in_layout = magik::venus::ChannelLayout::NV12;//è¾“å…¥ç±»å‹
+    full_rotation_param.out_layout = magik::venus::ChannelLayout::NV12;//è¾“å‡ºç±»å‹
 
     /*crop resize Para*/
     magik::venus::BsExtendParam crop_resize_param;
     crop_resize_param.pad_val = 0;
-    crop_resize_param.coef_off_enable = false;//½ûÓÃÑÕÉ«Ğ£Õı
-    crop_resize_param.pad_type = magik::venus::BsPadType::BOTTOM_RIGHT;//Êı¾İÔöÇ¿ÀïÊÇÕâÃ´×öµÄ
-    crop_resize_param.in_layout = magik::venus::ChannelLayout::NV12;//ÊäÈëÀàĞÍ
-    crop_resize_param.out_layout = magik::venus::ChannelLayout::NV12;//Êä³öÀàĞÍ
+    crop_resize_param.coef_off_enable = false;//ç¦ç”¨é¢œè‰²æ ¡æ­£
+    crop_resize_param.pad_type = magik::venus::BsPadType::BOTTOM_RIGHT;//æ•°æ®å¢å¼ºé‡Œæ˜¯è¿™ä¹ˆåšçš„
+    crop_resize_param.in_layout = magik::venus::ChannelLayout::NV12;//è¾“å…¥ç±»å‹
+    crop_resize_param.out_layout = magik::venus::ChannelLayout::NV12;//è¾“å‡ºç±»å‹
 
     /*full tensor(NV12) -> padding tensor(NV12) -> affine tensor(nv12) -> detection(NV12 input)*/
     /*full tensor(NV12) -> crop& resize tensor(GRAY)->model input tensor(4chn)*/
 
     /*tensors*/
-    magik::venus::Tensor full_image({ 1, npu_size.height, npu_size.width, 1 }, magik::venus::TensorFormat::NV12);//ÕâÀïµÄ height ²»ĞèÒª * 1.5
-    magik::venus::Tensor padding_full_image({ 1, padding_wh, padding_wh, 1 }, magik::venus::TensorFormat::NV12);
-    magik::venus::Tensor affine_full_image({ 1, padding_wh, padding_wh, 1 }, magik::venus::TensorFormat::NV12);
-    magik::venus::Tensor crop_resize_patch({ 1, patch_wh, patch_wh, 1 }, magik::venus::TensorFormat::NV12);
-    std::vector<magik::venus::Bbox_t> boxs;
-    std::vector<venus::Tensor > tensors;
-    //uint8_t* gray_addr = gray_img.mudata<uint8_t>();//bug?ÎÒ²»Àí½âÕâ¸öÎªÊ²Ã´»áÒı·¢´íÎó  answer:tensorÖ¸ÏòµÄÎ»ÖÃ¿ÉÄÜ»á±äµÄ
+    magik::venus::Tensor full_image({1, npu_size.height, npu_size.width, 1},
+                                    magik::venus::TensorFormat::NV12);//è¿™é‡Œçš„ height ä¸éœ€è¦ * 1.5
+    magik::venus::Tensor padding_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
+    magik::venus::Tensor affine_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
+    magik::venus::Tensor crop_resize_patch({1, patch_wh, patch_wh, 1}, magik::venus::TensorFormat::NV12);
+    std::vector <magik::venus::Bbox_t> boxs;
+    std::vector <venus::Tensor> tensors;
+    //uint8_t* gray_addr = gray_img.mudata<uint8_t>();//bug?æˆ‘ä¸ç†è§£è¿™ä¸ªä¸ºä»€ä¹ˆä¼šå¼•å‘é”™è¯¯  answer:tensoræŒ‡å‘çš„ä½ç½®å¯èƒ½ä¼šå˜çš„
 
     /*load model*/
-    std::unique_ptr<venus::BaseNet> model;
+    std::unique_ptr <venus::BaseNet> model;
     std::string model_path = "/lib/modules/model_3.bin";
     model = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model->load_model(model_path.c_str());
@@ -664,42 +719,42 @@ static int thread_NPU()
 
     /*get model input*/
     auto model_input_ptr = model->get_input(0);
-    uint8_t* model_input_addr = model_input_ptr.get()->mudata<uint8_t>();
-    model_input_ptr->reshape({ 1, patch_wh, patch_wh , 4 });//venus NHWCÖ»Ö§³Ö4Í¨µÀÊäÈë
-    std::memset((void*)model_input_addr, 0, patch_wh * patch_wh * 4);
+    uint8_t *model_input_addr = model_input_ptr.get()->mudata<uint8_t>();
+    model_input_ptr->reshape({1, patch_wh, patch_wh, 4});//venus NHWCåªæ”¯æŒ4é€šé“è¾“å…¥
+    std::memset((void *) model_input_addr, 0, patch_wh * patch_wh * 4);
 
     /*load model for IVS*/
     sample_ivs_facedet_init(grp_num);
 
     sample_ivs_facedet_start(grp_num, chn_for_npu, &facecap_interface, padding_wh);
 
-    //IMP_FrameSource_SetFrameDepth(chn_for_npu, 0);//²»ÖªµÀÓĞÊ²Ã´ÓÃ
+    //IMP_FrameSource_SetFrameDepth(chn_for_npu, 0);//ä¸çŸ¥é“æœ‰ä»€ä¹ˆç”¨
 
     /*gen rotation matrices*/
-    std::vector<magik::venus::Tensor> full_rotation_matrices;
+    std::vector <magik::venus::Tensor> full_rotation_matrices;
     float centerX = padding_wh / 2.0;
     float centerY = padding_wh / 2.0;
-    int angles[] = { 0, 45, 90, 135, 180, 225, 270, 315 };
+    int angles[] = {0, 45, 90, 135, 180, 225, 270, 315};
 
-    for (int angle : angles) {
-        magik::venus::Tensor matrix({ 1, 2, 3, 1 }, magik::venus::TensorFormat::NHWC);
+    for (int angle: angles) {
+        magik::venus::Tensor matrix({1, 2, 3, 1}, magik::venus::TensorFormat::NHWC);
         magik::venus::get_affine_rotation_matrix(angle, 1, centerX, centerY, matrix.mudata<float>());
         full_rotation_matrices.push_back(matrix);
     }
 
-    std::vector<magik::venus::Tensor> patch_rotation_matrices;
+    std::vector <magik::venus::Tensor> patch_rotation_matrices;
 
-    bool detect_face = true; // ³õÊ¼ÉèÖÃÎª true£¬ÒâÎ¶×ÅµÚÒ»Ö¡Ö´ĞĞÈËÁ³¼ì²â
-    float vote_score = -2;//ÒâÒå²»Ã÷µÄ-2
-    float ISP_D_gain;
-    double t_last = (double)cv::getTickCount();
+    bool detect_face = true; // åˆå§‹è®¾ç½®ä¸º trueï¼Œæ„å‘³ç€ç¬¬ä¸€å¸§æ‰§è¡Œäººè„¸æ£€æµ‹
+    float vote_score = -2;//æ„ä¹‰ä¸æ˜çš„-2
+    float ISP_brightness_gain;
+    uchar YUVBrightnessGain = 128;
+    double t_last = (double) cv::getTickCount();
 
-    for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++)
-    {
+    for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
         /*check rotation angle*/
-        if (best_face_box.track_id != previous_largest_face_id)
-        {
-            std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id << std::endl;
+        if (best_face_box.track_id != previous_largest_face_id) {
+            std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
+                      << std::endl;
             rotation_angle = -1;
             face_boxes.clear();
 
@@ -708,8 +763,8 @@ static int thread_NPU()
             std::map<int, int> angleVotes;
 
             {
-                std::lock_guard<std::mutex> lock(npu_raw_mutex);
-                for (int i = 0; i < fps / 3; i++)//¼ì²â5´Î ²¢²»ÊÇÁ¬Ğø5Ö¡£¬ÒòÎªÃ¿´Î¼ì²âºÄÊ±½Ï³¤
+                std::lock_guard <std::mutex> lock(npu_raw_mutex);
+                for (int i = 0; i < fps / 3; i++)//æ£€æµ‹5æ¬¡ å¹¶ä¸æ˜¯è¿ç»­5å¸§ï¼Œå› ä¸ºæ¯æ¬¡æ£€æµ‹è€—æ—¶è¾ƒé•¿
                 {
                     /*get a NV12 frame*/
                     ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
@@ -718,7 +773,8 @@ static int thread_NPU()
                         return NULL;
                     }
 
-                    magik::venus::memcopy((void*)full_image.mudata<uint8_t>(), (void*)frame->virAddr, NV12_mem_size);
+                    magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
+                                          NV12_mem_size);
 
                     /*release frame*/
                     ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
@@ -729,33 +785,35 @@ static int thread_NPU()
 
                     /*padding & affine*/
                     ret = warp_resize(full_image, padding_full_image, &padding_param);
-                    ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
+                    ret = warp_affine(padding_full_image, affine_full_image,
+                                      full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
 
-                    int detectedAngle = check_rotation_angle(facecap_interface, padding_full_image, affine_full_image, padding_wh, full_rotation_param, full_rotation_matrices);
+                    int detectedAngle = check_rotation_angle(facecap_interface, padding_full_image, affine_full_image,
+                                                             padding_wh, full_rotation_param, full_rotation_matrices);
 
-                    // Èç¹û¼ì²âµ½ÓĞĞ§µÄ½Ç¶È£¬Ôò¶Ô¸Ã½Ç¶È½øĞĞÍ¶Æ±
+                    // å¦‚æœæ£€æµ‹åˆ°æœ‰æ•ˆçš„è§’åº¦ï¼Œåˆ™å¯¹è¯¥è§’åº¦è¿›è¡ŒæŠ•ç¥¨
                     if (detectedAngle != -1) {
                         angleVotes[detectedAngle]++;
                     }
                 }
             }
 
-            // ÕÒ³ö»ñµÃ×î¶àÆ±µÄ½Ç¶È
+            // æ‰¾å‡ºè·å¾—æœ€å¤šç¥¨çš„è§’åº¦
             int maxVotesAngle = 0;
-            for (const auto& vote : angleVotes) {
+            for (const auto &vote: angleVotes) {
                 if (vote.second > maxVotesAngle) {
                     rotation_angle = vote.first;
                     maxVotesAngle = vote.second;
                 }
             }
 
-            // ´òÓ¡×îÖÕÑ¡¶¨µÄ½Ç¶È
-            std::cout << "Best detected angle: " << rotation_angle << " with " << maxVotesAngle << " votes." << std::endl;
+            // æ‰“å°æœ€ç»ˆé€‰å®šçš„è§’åº¦
+            std::cout << "Best detected angle: " << rotation_angle << " with " << maxVotesAngle << " votes."
+                      << std::endl;
 
-            if (rotation_angle == -1)
-            {
-                set_Auto_EXP(2);//·ÀÖ¹¹ıÆØÇ·ÆØµ¼ÖÂ¼ì²â²»µ½
-                continue;//¼ì²â²»³öÀ´¾ÍÒ»Ö±¼ì²â
+            if (rotation_angle == -1) {
+                set_Auto_EXP(128);//é˜²æ­¢è¿‡æ›æ¬ æ›å¯¼è‡´æ£€æµ‹ä¸åˆ°
+                continue;//æ£€æµ‹ä¸å‡ºæ¥å°±ä¸€ç›´æ£€æµ‹
             }
 
             det_angle_flag.store(false, std::memory_order_release);
@@ -771,7 +829,7 @@ static int thread_NPU()
                     return NULL;
                 }
                 t_now = frame->timeStamp;
-                magik::venus::memcopy((void*)full_image.mudata<uint8_t>(), (void*)frame->virAddr, NV12_mem_size);
+                magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
 
                 /*release frame*/
                 ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
@@ -782,11 +840,12 @@ static int thread_NPU()
 
                 /*padding & affine*/
                 ret = warp_resize(full_image, padding_full_image, &padding_param);
-                ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
+                ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
+                                  &full_rotation_param);
 
                 rotation_frameinfo.width = padding_wh;
                 rotation_frameinfo.height = padding_wh;
-                rotation_frameinfo.virAddr = (uint32_t)affine_full_image.mudata<uint8_t>();
+                rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
                 rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
                 int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
@@ -796,37 +855,40 @@ static int thread_NPU()
                 if (!face_boxes.empty())
                     best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);
 
-                //²»µÈÀäÈ´ Ö±½Ó´«³öÈ¥
+                //ä¸ç­‰å†·å´ ç›´æ¥ä¼ å‡ºå»
                 roi = best_face_box.face_roi;
-                if (calculateArea(roi) != 0)
-                {
+                if (calculateArea(roi) != 0) {
                     roi = face_filter.calculate(roi, t_now);
 
-                    int x = static_cast<int>(roi.x0);//npuµÄ·Ö±æÂÊÊÇ960*540
+                    int x = static_cast<int>(roi.x0);//npuçš„åˆ†è¾¨ç‡æ˜¯960*540
                     int y = static_cast<int>(roi.y0);
                     int width = static_cast<int>(roi.x1 - roi.x0);
-                    int height = static_cast<int>(roi.y1 - roi.y0);//ÕâÀïÊÇ°´ÕÕ´óÍ¼ËãµÄ×ø±ê£¬µÃ»»Ëã»ØÈ¥
-                    cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
-                    cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
+                    int height = static_cast<int>(roi.y1 - roi.y0);//è¿™é‡Œæ˜¯æŒ‰ç…§å¤§å›¾ç®—çš„åæ ‡ï¼Œå¾—æ¢ç®—å›å»
+                    cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size,
+                                                      padding_size);
+                    cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size,
+                                                           padding_size);
 
                     {
-                        std::lock_guard<std::mutex> lock(npu_data_mutex);
-                        NPU_data.face_ROI = cv::Rect(face_roi.x, face_roi.y, face_roi.width, face_roi.height);//960 -> 960
-                        NPU_data.chest_ROI = cv::Rect(chest_roi.x, chest_roi.y, chest_roi.width, chest_roi.height);//960 -> 960
+                        std::lock_guard <std::mutex> lock(npu_data_mutex);
+                        NPU_data.face_ROI = cv::Rect(face_roi.x, face_roi.y, face_roi.width,
+                                                     face_roi.height);//960 -> 960
+                        NPU_data.chest_ROI = cv::Rect(chest_roi.x, chest_roi.y, chest_roi.width,
+                                                      chest_roi.height);//960 -> 960
                         NPU_data.rotation_angle = rotation_angle;
                     }
                 }
 
-                // ½øĞĞÍ¶Æ± ÎªÊ²Ã´»¹ÒªÔÙÍ¶Æ±Ò»´Î
-                if (best_face_box.track_id != -1) { // È·±£track_idÓĞĞ§
+                // è¿›è¡ŒæŠ•ç¥¨ ä¸ºä»€ä¹ˆè¿˜è¦å†æŠ•ç¥¨ä¸€æ¬¡
+                if (best_face_box.track_id != -1) { // ç¡®ä¿track_idæœ‰æ•ˆ
                     faceIdVotes[best_face_box.track_id]++;
                 }
             }
 
-            // È·¶¨»ñµÃ×î¶àÆ±ÊıµÄID
+            // ç¡®å®šè·å¾—æœ€å¤šç¥¨æ•°çš„ID
             int mostVotedId = -1;
             int maxVotesId = 0;
-            for (const auto& vote : faceIdVotes) {
+            for (const auto &vote: faceIdVotes) {
                 if (vote.second > maxVotesId) {
                     mostVotedId = vote.first;
                     maxVotesId = vote.second;
@@ -837,7 +899,7 @@ static int thread_NPU()
             continue;
         }
 
-        /*ÏÂÃæÊÇÕı³£Á÷³Ì*/
+        /*ä¸‹é¢æ˜¯æ­£å¸¸æµç¨‹*/
         /*get a NV12 frame*/
         ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
         if (ret < 0) {
@@ -846,18 +908,18 @@ static int thread_NPU()
         }
 
         // calculate FPS
-        double t_now_ = (double)cv::getTickCount();
+        double t_now_ = (double) cv::getTickCount();
         double t_s = (t_now_ - t_last) / cv::getTickFrequency();
         real_fps_NPU = 1 / t_s;
         t_last = t_now_;
 
-        /*Õâ²½copy¿ÉÄÜÊÇ²»±ØÒªµÄ ÊÇ·ñ¿ÉÒÔÈÃtensorÖ±½ÓÖ¸Ïòviraddr answer:²»ÄÜ£¬tensorÖ»ÄÜÖ¸ÏònmemÉÏµÄµØÖ·*/
-        magik::venus::memcopy((void*)full_image.mudata<uint8_t>(), (void*)frame->virAddr, NV12_mem_size);
+        /*è¿™æ­¥copyå¯èƒ½æ˜¯ä¸å¿…è¦çš„ æ˜¯å¦å¯ä»¥è®©tensorç›´æ¥æŒ‡å‘viraddr answer:ä¸èƒ½ï¼Œtensoråªèƒ½æŒ‡å‘nmemä¸Šçš„åœ°å€*/
+        magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
         t_now = frame->timeStamp;
 
         //ISP D gain control
-        cv::Mat gray = cv::Mat(npu_size.height, npu_size.width, CV_8UC1, (void*)frame->virAddr);
-        ISP_D_gain = Auto_IspD_gain_control(gray, frame_idx);
+        cv::Mat gray = cv::Mat(npu_size.height, npu_size.width, CV_8UC1, (void *) frame->virAddr);
+        YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
 
         /*release frame*/
         ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
@@ -868,13 +930,14 @@ static int thread_NPU()
 
         /*padding & affine*/
         ret = warp_resize(full_image, padding_full_image, &padding_param);
-        ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
+        ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
+                          &full_rotation_param);
 
         //if (detect_face)
         {
             rotation_frameinfo.width = padding_wh;
             rotation_frameinfo.height = padding_wh;
-            rotation_frameinfo.virAddr = (uint32_t)affine_full_image.mudata<uint8_t>();
+            rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
             rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
             /*detect face*/
@@ -882,21 +945,19 @@ static int thread_NPU()
             updateFaceBoxes(face_boxes, facedet_result);
             ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
 
-            best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);//ÊÇ²»ÊÇpadding size¸üºÏÊÊ
+            best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);//æ˜¯ä¸æ˜¯padding sizeæ›´åˆé€‚
 
             roi = best_face_box.face_roi;
 
-            if (calculateArea(roi) != 0)
-            {
+            if (calculateArea(roi) != 0) {
                 roi = face_filter.calculate(roi, t_now);
-                roi_nopad = roi;//Òª´«¸øÆäËûÏß³Ì
-            }
-            else
+                roi_nopad = roi;//è¦ä¼ ç»™å…¶ä»–çº¿ç¨‹
+            } else
                 roi_nopad = roi;// 0,0,0,0
         }
         //else
         //{
-        //    //¼ÓÒ»¸öÅĞ¶Ï°É
+        //    //åŠ ä¸€ä¸ªåˆ¤æ–­å§
         //    {
         //        checkAndCorrectBox(roi, padding_wh, padding_wh);
 
@@ -905,14 +966,14 @@ static int thread_NPU()
         //        boxs.push_back(roi);
 
         //        tensors.clear();
-        //        tensors.push_back(crop_resize_patch);//ÕâÀïÆäÊµÓĞÒ»µã±¿
-        //        ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//²»Ö§³Ö»Ò¶ÈÊä³ö
+        //        tensors.push_back(crop_resize_patch);//è¿™é‡Œå…¶å®æœ‰ä¸€ç‚¹ç¬¨
+        //        ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//ä¸æ”¯æŒç°åº¦è¾“å‡º
 
         //        uint8_t* gray_addr = crop_resize_patch.mudata<uint8_t>();
         //        for (int i = 0; i < patch_mem_size; ++i)
         //            model_input_addr[i * 4] = gray_addr[i];
 
-        //        //debug¿´Ä£ĞÍÊäÈë
+        //        //debugçœ‹æ¨¡å‹è¾“å…¥
         //        /*cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
         //        std::vector<cv::Mat> channels(3);
         //        cv::split(im, channels);
@@ -946,20 +1007,20 @@ static int thread_NPU()
         //}
         //detect_face = !detect_face;
 
-        int x = static_cast<int>(roi_nopad.x0);//npuµÄ·Ö±æÂÊÊÇ960*540
+        int x = static_cast<int>(roi_nopad.x0);//npuçš„åˆ†è¾¨ç‡æ˜¯960*540
         int y = static_cast<int>(roi_nopad.y0);
         int width = static_cast<int>(roi_nopad.x1 - roi_nopad.x0);
-        int height = static_cast<int>(roi_nopad.y1 - roi_nopad.y0);//ÕâÀïÊÇ°´ÕÕ´óÍ¼ËãµÄ×ø±ê£¬µÃ»»Ëã»ØÈ¥
+        int height = static_cast<int>(roi_nopad.y1 - roi_nopad.y0);//è¿™é‡Œæ˜¯æŒ‰ç…§å¤§å›¾ç®—çš„åæ ‡ï¼Œå¾—æ¢ç®—å›å»
         cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
-        // µ±ÄãÏëĞ´Èë»ò¶ÁÈ¡NPU_dataÊ±£º
+        // å½“ä½ æƒ³å†™å…¥æˆ–è¯»å–NPU_dataæ—¶ï¼š
         {
-            std::lock_guard<std::mutex> lock(npu_data_mutex);
+            std::lock_guard <std::mutex> lock(npu_data_mutex);
             NPU_data.face_ROI = cv::Rect(face_roi.x, face_roi.y, face_roi.width, face_roi.height);//960 -> 960
             NPU_data.chest_ROI = cv::Rect(chest_roi.x, chest_roi.y, chest_roi.width, chest_roi.height);//960 -> 960
             NPU_data.rotation_angle = rotation_angle;
             NPU_data.vote_result = vote_score;
-            NPU_data.ISP_D_gain = ISP_D_gain;
+            NPU_data.ISP_brightness_gain = (float) YUVBrightnessGain;
         }
     }
 
@@ -976,8 +1037,7 @@ static int thread_NPU()
     return 0;
 }
 
-static int thread_read_raw()
-{
+static int thread_read_raw() {
     /*set CPU affinity*/
     cpu_set_t mask;
     CPU_ZERO(&mask);
@@ -1007,167 +1067,128 @@ static int thread_read_raw()
     gettimeofday(&last, NULL);
 
     // reading
-    for (int frame_idx = 0; run_flag; frame_idx++)
-    {
+    for (int frame_idx = 0; run_flag; frame_idx++) {
         /*calculate fps*/
         gettimeofday(&now, NULL);
         float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
         float real_fps_read_raw = 1000000 / t_s;
         last = now;
 
-        if (!det_angle_flag.load(std::memory_order_acquire))
-        {
+        if (!det_angle_flag.load(std::memory_order_acquire)) {
             {
-                std::lock_guard<std::mutex> lock(npu_raw_mutex);
+                std::lock_guard <std::mutex> lock(npu_raw_mutex);
                 // read video frame raw
                 IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
-                raw_data.im_raw = cv::Mat(raw_size, CV_8UC1, (void*)frame_raw.buf.vaddr);//ÕâÀï¿ÉÒÔ¶Ô±ÈÒ»ÏÂnpu memcpyºÍcv::mat¹¹ÔìµÄËÙ¶È
+                raw_data.im_raw = cv::Mat(raw_size, CV_8UC1,
+                                          (void *) frame_raw.buf.vaddr);//è¿™é‡Œå¯ä»¥å¯¹æ¯”ä¸€ä¸‹npu memcpyå’Œcv::matæ„é€ çš„é€Ÿåº¦
                 raw_data.raw_FPS = real_fps_read_raw;
                 raw_data.frame_idx = frame_idx;
 
                 video_buf_raw.push_back(raw_data);//lock free
             }
-        }
-        else
-        {
+        } else {
             video_buf_raw.clear();
         }
 
-      /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU;
-        std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;*/
+        /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU;
+          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;*/
     }
 
-	return 0;
+    return 0;
 }
 
 
-// µ÷Õû¾ØĞÎº¯Êı
-cv::Rect adjust_rect(const cv::Rect& currentRect, const cv::Rect& detectedFaceRect, const cv::Size& boundarySize) {
-    // ¼ÆËãµ±Ç°¾ØĞÎºÍ¼ì²âµ½µÄÈËÁ³¾ØĞÎµÄÖĞĞÄµã
+// è°ƒæ•´çŸ©å½¢å‡½æ•°
+cv::Rect adjust_rect(const cv::Rect &currentRect, const cv::Rect &detectedFaceRect, const cv::Size &boundarySize) {
+    // è®¡ç®—å½“å‰çŸ©å½¢å’Œæ£€æµ‹åˆ°çš„äººè„¸çŸ©å½¢çš„ä¸­å¿ƒç‚¹
     cv::Point currentCenter = (currentRect.br() + currentRect.tl()) * 0.5;
     cv::Point detectedCenter = (detectedFaceRect.br() + detectedFaceRect.tl()) * 0.5;
 
-    // È·¶¨¸üĞÂãĞÖµ£¨ÀıÈç£¬µ±Ç°¾ØĞÎ´óĞ¡µÄ10%£©
+    // ç¡®å®šæ›´æ–°é˜ˆå€¼ï¼ˆä¾‹å¦‚ï¼Œå½“å‰çŸ©å½¢å¤§å°çš„10%ï¼‰
     int thresholdX = currentRect.width * 0.1;
     int thresholdY = currentRect.height * 0.1;
 
-    // ¼ì²éÊÇ·ñĞèÒª¸üĞÂÎ»ÖÃ»ò´óĞ¡
-    if (std::abs(currentCenter.x - detectedCenter.x) > thresholdX || std::abs(currentCenter.y - detectedCenter.y) > thresholdY ||
-        std::abs(currentRect.width - detectedFaceRect.width) > thresholdX || std::abs(currentRect.height - detectedFaceRect.height) > thresholdY ||
-        currentRect.empty())
-    {
-        // À©´óµ±Ç°¾ØĞÎµÄ³ß´ç
+    // æ£€æŸ¥æ˜¯å¦éœ€è¦æ›´æ–°ä½ç½®æˆ–å¤§å°
+    if (std::abs(currentCenter.x - detectedCenter.x) > thresholdX ||
+        std::abs(currentCenter.y - detectedCenter.y) > thresholdY ||
+        std::abs(currentRect.width - detectedFaceRect.width) > thresholdX ||
+        std::abs(currentRect.height - detectedFaceRect.height) > thresholdY ||
+        currentRect.empty()) {
+        // æ‰©å¤§å½“å‰çŸ©å½¢çš„å°ºå¯¸
         int newWidth = static_cast<int>(detectedFaceRect.width * 1);
         int newHeight = static_cast<int>(detectedFaceRect.height * 1);
 
-        // ¸ù¾İĞÂµÄ³ß´ç¼ÆËãµ÷ÕûºóµÄ¾ØĞÎÎ»ÖÃ
+        // æ ¹æ®æ–°çš„å°ºå¯¸è®¡ç®—è°ƒæ•´åçš„çŸ©å½¢ä½ç½®
         int x = detectedCenter.x - newWidth / 2;
         int y = detectedCenter.y - newHeight / 2;
 
-        // È·±£ĞÂµÄ¿í¶ÈºÍ¸ß¶ÈÎªÅ¼Êı
+        // ç¡®ä¿æ–°çš„å®½åº¦å’Œé«˜åº¦ä¸ºå¶æ•°
         if (newWidth % 2 != 0) newWidth -= 1;
         if (newHeight % 2 != 0) newHeight -= 1;
 
-        // È·±£xºÍyÎªÅ¼Êı
+        // ç¡®ä¿xå’Œyä¸ºå¶æ•°
         if (x % 2 != 0) x -= 1;
         if (y % 2 != 0) y -= 1;
 
-        // ´´½¨ĞÂµÄ¾ØĞÎ¿ò£¬²¢È·±£ÆäÔÚÍ¼Ïñ±ß½çÄÚ
+        // åˆ›å»ºæ–°çš„çŸ©å½¢æ¡†ï¼Œå¹¶ç¡®ä¿å…¶åœ¨å›¾åƒè¾¹ç•Œå†…
         cv::Rect dst_rect = cv::Rect(x, y, newWidth, newHeight);
         cv::Rect boundaryRect = cv::Rect(0, 0, boundarySize.width, boundarySize.height);
 
-        // È·±£ĞÂµÄ¾ØĞÎ¿ò´ó²¿·ÖÔÚ±ß½çÄÚ
+        // ç¡®ä¿æ–°çš„çŸ©å½¢æ¡†å¤§éƒ¨åˆ†åœ¨è¾¹ç•Œå†…
         if ((dst_rect & boundaryRect).area() > 0.2 * dst_rect.area())
             return dst_rect & boundaryRect;
         else
             return cv::Rect(0, 0, 0, 0);
     }
 
-    // ·ñÔò·µ»Øµ±Ç°¾ØĞÎ
+    // å¦åˆ™è¿”å›å½“å‰çŸ©å½¢
     return currentRect;
 }
 
-// ½«RAWÊı¾İ×ª»»ÎªBGRÍ¼Ïñ
-inline void raw2bgr(cv::Mat src, int rows, int cols, uchar* dst)
-{
-    for (int y = 0, i = 0; y < (rows >> 1); y++)
-    {
-        uchar* S = src.data + ((cols * y) << 1);
-        uchar* nextS = S + cols;
-        for (int x = 0; x < (cols >> 1); x++)
-        {
-            int index = x << 1;
-            uchar r = nextS[index + 1];
-            uchar g1 = S[index + 1];
-            uchar g2 = nextS[index];
-            uchar b = S[index];
-            uchar g = cv::saturate_cast<uchar>((g1 + g2) >> 1);
-            *(dst++) = r; // R
-            *(dst++) = g; // G
-            *(dst++) = b; // B
-        }
-    }
-}
-
-// ½«RAWÊı¾İ×ª»»Îª»Ò¶ÈÍ¼Ïñ
-inline void raw2gray(cv::Mat src, int rows, int cols, uchar* dst) {
-    for (int y = 0; y < (rows >> 1); y++) {
-        uchar* S = src.data + ((cols * y) << 1);
-        uchar* nextS = S + cols;
-        for (int x = 0; x < (cols >> 1); x++) {
-            int index = x << 1;
-            uchar r = nextS[index + 1]; // R
-            uchar g1 = S[index + 1];    // G1
-            uchar g2 = nextS[index];    // G2
-            uchar b = S[index];         // B
-            uchar gray = cv::saturate_cast<uchar>((r + g1 + g2 + b) >> 2); // RGGBÆ½¾ù
-            *(dst++) = gray;
-        }
-    }
-}
-
-void set_EXP(int exp, double IspD_gain)
-{
+void set_EXP(int exp, uchar ISP_brightness_gain) {
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
 
-    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = " << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
+    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
+              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
 
     EXP_info.AeAGain = 1 * 1024;
     EXP_info.AeDGain = 1 * 1024;
     EXP_info.AeIntegrationTime = exp;
-    EXP_info.AeIspDGain = IspD_gain * 1024;
+//    EXP_info.AeIspDGain = IspD_gain * 1024;
+    EXP_info.AeIspDGain = 1 * 1024;
     EXP_info.AeMaxIspDGain = 10 * 1024;
     EXP_info.AeMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;
     EXP_info.AeIntegrationTimeMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;
     EXP_info.AeAGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;
     EXP_info.AeDGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;
-    EXP_info.AeIspDGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//isp d gain ÊÇ¸øÈË¿´µÄ ÕâÆÆÍæÒâÍêÈ«Ã»ÓĞ×Ô¶¯µ÷½Ú
-    EXP_info.AeMaxIspDGainMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//×î´óÖµÊÖ¶¯¼Ó´óÀ´Ôö¼Ó¿Éµ÷·¶Î§
+    EXP_info.AeIspDGainManualMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//isp d gain æ˜¯ç»™äººçœ‹çš„ è¿™ç ´ç©æ„å®Œå…¨æ²¡æœ‰è‡ªåŠ¨è°ƒèŠ‚
+    EXP_info.AeMaxIspDGainMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//æœ€å¤§å€¼æ‰‹åŠ¨åŠ å¤§æ¥å¢åŠ å¯è°ƒèŒƒå›´
     EXP_info.AeIntegrationTimeUnit = IMPISPAEIntegrationTimeUnit::ISP_CORE_EXPR_UNIT_LINE;
 
     IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
+
+    IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &ISP_brightness_gain);
 }
 
-// ¼ÆËãĞØ²¿¿òº¯Êı
-cv::Rect calculateChestBox_2(const cv::Rect& faceBox) {
-    // ¼ÆËãÈËÁ³¿òµÄÖĞĞÄµã
+// è®¡ç®—èƒ¸éƒ¨æ¡†å‡½æ•°
+cv::Rect calculateChestBox_2(const cv::Rect &faceBox) {
+    // è®¡ç®—äººè„¸æ¡†çš„ä¸­å¿ƒç‚¹
     cv::Point2f center(faceBox.x + faceBox.width / 2.0f, faceBox.y + faceBox.height / 2.0f);
 
-    // ¶¨ÒåĞØ²¿¿òµÄ´óĞ¡ºÍÎ»ÖÃ
+    // å®šä¹‰èƒ¸éƒ¨æ¡†çš„å¤§å°å’Œä½ç½®
     int chestWidth = faceBox.width * 2;
     int chestHeight = faceBox.height * 2;
     cv::Point2f chestCenter(center.x, center.y);
 
-    // ´´½¨ĞØ²¿¿ò
+    // åˆ›å»ºèƒ¸éƒ¨æ¡†
     cv::Rect chestBox(chestCenter.x - chestWidth / 2.0f, chestCenter.y - chestHeight / 2.0f, chestWidth, chestHeight);
 
     return chestBox;
 }
 
-static int thread_pre_proc()
-{
+static int thread_pre_proc() {
     /*set CPU affinity*/
     cpu_set_t mask;
     CPU_ZERO(&mask);
@@ -1179,69 +1200,67 @@ static int thread_pre_proc()
     prctl(PR_SET_NAME, "thread_pre_proc");
     printf("\nDB start!");
 
-    PIDController pid_controller(0.5, 0.01, 0.01); // PID ¿ØÖÆÆ÷²ÎÊı
+    PIDController pid_controller(0.5, 0.01, 0.01); // PID æ§åˆ¶å™¨å‚æ•°
 
     static Data_of_raw raw_data;
     static Data_of_bgr bgr_data;
-    uchar* buffer = new uchar[960 * 540 * 3]; // Êä³öÍ¼Ïñ³ß´ç
+    uchar *buffer = new uchar[960 * 540 * 3]; // è¾“å‡ºå›¾åƒå°ºå¯¸
     static cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     static cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
     int angle = -1;
-    float votescore = -2;//ÒâÒå²»Ã÷µÄ-2
+    float votescore = -2;//æ„ä¹‰ä¸æ˜çš„-2
 
     cv::Rect face_rect, chest_rect;
-    float ISP_D_gain = 1.0f;
+    uchar ISP_brightness_gain = 128;
     cv::Mat face_im, chest_im;
 
-    while (run_flag)
-    {
-        if (video_buf_raw.empty())
-        {
+    while (run_flag) {
+        if (video_buf_raw.empty()) {
             usleep(1000); // 1 millisecond
-        }
-        else
-        {
+        } else {
             // calculate FPS
-            double t_begin = (double)cv::getTickCount();
+            double t_begin = (double) cv::getTickCount();
 
             // read data from buffer
             video_buf_raw.pop_front(raw_data);//read buffer
 
             {
-                std::lock_guard<std::mutex> lock(npu_data_mutex);
-                face_roi = cv::Rect(NPU_data.face_ROI.x, NPU_data.face_ROI.y, NPU_data.face_ROI.width, NPU_data.face_ROI.height);
-                chest_roi = cv::Rect(NPU_data.chest_ROI.x, NPU_data.chest_ROI.y, NPU_data.chest_ROI.width, NPU_data.chest_ROI.height);
+                std::lock_guard <std::mutex> lock(npu_data_mutex);
+                face_roi = cv::Rect(NPU_data.face_ROI.x, NPU_data.face_ROI.y, NPU_data.face_ROI.width,
+                                    NPU_data.face_ROI.height);
+                chest_roi = cv::Rect(NPU_data.chest_ROI.x, NPU_data.chest_ROI.y, NPU_data.chest_ROI.width,
+                                     NPU_data.chest_ROI.height);
                 angle = NPU_data.rotation_angle;
-                ISP_D_gain = NPU_data.ISP_D_gain;
+                ISP_brightness_gain = NPU_data.ISP_brightness_gain;
                 votescore = NPU_data.vote_result;
             }
 
-            if (!face_roi.empty() && (angle != -1))
-            {
+
+            if (!face_roi.empty() && (angle != -1)) {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
-                //chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
+                cout << "face_rect:  " << face_rect << endl;
                 chest_rect = calculateChestBox_2(face_rect);
+
 
                 bgr_data.raw_FPS = raw_data.raw_FPS;
                 bgr_data.frame_idx = raw_data.frame_idx;
                 bgr_data.votescore = votescore;
                 bgr_data.face = face_roi;
 
-                if (!(face_rect).empty())
-                {
-                    cv::Mat face_raw = raw_data.im_raw(face_rect & raw_imageRect).clone();//»ñÈ¡Á¬ĞøÄÚ´æ
+                if (!(face_rect).empty()) {
+                    cv::Mat face_raw = raw_data.im_raw(face_rect & raw_imageRect).clone();//è·å–è¿ç»­å†…å­˜
                     raw2bgr(face_raw, face_raw.rows, face_raw.cols, buffer);
                     cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
                     cv::resize(face_bgr, face_im, algorithm_size, cv::INTER_AREA);
                     bgr_data.im_face = face_im;
 
-                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows), raw_data.frame_idx, false);//²»ÓÃÈ«Í¼
-                    set_EXP(exp, ISP_D_gain);
+                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
+                                                             raw_data.frame_idx, false);//ä¸ç”¨å…¨å›¾
+                    set_EXP(exp, ISP_brightness_gain);
                 }
 
-                if (!(chest_rect.empty()))
-                {
-                    cv::Mat chest_raw = raw_data.im_raw(chest_rect & raw_imageRect).clone();//»ñÈ¡Á¬ĞøÄÚ´æ
+                if (!(chest_rect.empty())) {
+                    cv::Mat chest_raw = raw_data.im_raw(chest_rect & raw_imageRect).clone();//è·å–è¿ç»­å†…å­˜
                     raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
                     cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
                     cv::resize(chest_gray, chest_im, algorithm_size, cv::INTER_NEAREST);
@@ -1250,21 +1269,18 @@ static int thread_pre_proc()
 
                 if (!face_im.empty() || !chest_im.empty())
                     video_buf_bgr.push_back(bgr_data.clone());//lock free!
-            }
-            else
-            {
+            } else {
                 face_rect = cv::Rect(0, 0, 0, 0);
-                if (!night_flag.load(std::memory_order_acquire))
-                {
-                    int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx, true);//°×ÌìÃ»ÈË¾ÍÓÃÈ«Í¼
-                    set_EXP(exp, ISP_D_gain);
-                }
-                else
-                    set_Auto_EXP(ISP_D_gain);//Ò¹ÊÓÈ«Í¼ÎÒ¸ã²»¶¨
+                if (!night_flag.load(std::memory_order_acquire)) {
+                    int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx,
+                                                             true);//ç™½å¤©æ²¡äººå°±ç”¨å…¨å›¾
+                    set_EXP(exp, ISP_brightness_gain);
+                } else
+                    set_Auto_EXP(ISP_brightness_gain);//å¤œè§†å…¨å›¾æˆ‘æä¸å®š
             }
 
             // calculate FPS
-            double t_end = (double)cv::getTickCount();
+            double t_end = (double) cv::getTickCount();
             double t_s = (t_end - t_begin) / cv::getTickFrequency();
             real_fps_pre_proc = 1 / t_s;
         }
@@ -1274,9 +1290,7 @@ static int thread_pre_proc()
 }
 
 
-
-static int thread_algorithm()
-{
+static int thread_algorithm() {
     /*set CPU affinity*/
     cpu_set_t mask;
     CPU_ZERO(&mask);
@@ -1290,25 +1304,28 @@ static int thread_algorithm()
 
     //plug
     IBABY_MsgBreathResp_V5 ibaby123;
-    memset(&ibaby123, 0, sizeof(ibaby123));//Ã»ÓĞÕâ¸ö»áµ¼ÖÂÎŞ·¨´«ÊäµÄbug
+    memset(&ibaby123, 0, sizeof(ibaby123));//æ²¡æœ‰è¿™ä¸ªä¼šå¯¼è‡´æ— æ³•ä¼ è¾“çš„bug
 
     uint pack_idx = 0;
 
     // parallelizaiton
     breath bre(algorithm_size, fps);
     pulse pul(algorithm_size, fps);
-   
+
 #ifndef APP
-    socket_client video_client(PORT_of_video, "192.168.3.89");
+    socket_client video_client(PORT_of_video, "192.168.3.122");
 #endif
     static Data_of_bgr bgr_data;
-    cv::Rect face_roi = cv::Rect(0,0,0,0);
-    cv::Rect chest_roi = cv::Rect(0,0,0,0);
+    cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
+    cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
     float vote_score;
 
-    DataProcessor HRProcessor(fps * 10);
-    DataProcessor RRProcessor(fps * 5);
-    DataProcessor ACTProcessor(fps * 5);
+    DataProcessor
+    HRProcessor(fps * 10);
+    DataProcessor
+    RRProcessor(fps * 5);
+    DataProcessor
+    ACTProcessor(fps * 5);
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
@@ -1316,30 +1333,25 @@ static int thread_algorithm()
     DataLogger logger("/mnt/sd/log/");
 #endif // LOG
 
-    while (run_flag.load(std::memory_order_acquire))
-    {
+    while (run_flag.load(std::memory_order_acquire)) {
         // check
-        if (video_buf_bgr.empty())
-        {
+        if (video_buf_bgr.empty()) {
             usleep(1000); // 1 millisecond
-        }
-        else
-        {
+        } else {
             // calculate FPS
-            double t_begin = (double)cv::getTickCount();
+            double t_begin = (double) cv::getTickCount();
 
             // read data from buffer
             video_buf_bgr.pop_front_clone(bgr_data);
 
-           
-            if (!det_angle_flag.load(std::memory_order_acquire))
-            {
+
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
 
                 //breath_info bi = bre.gen_breath(bgr_data.im_chest, algorithm_imageRect);
                 breath_info bi = bre.detect(bgr_data.im_chest, algorithm_imageRect, cv::Rect(0, 0, 0, 0));
                 //breath_info bi;
-                pulse_info	pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
-                
+                pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
+
                 //ACTProcessor.addDataPoint(bi.activity);
                 ACTProcessor.addDataPoint(bi.activity_signal.back());
                 HRProcessor.addDataPoint(pi.heartrate);
@@ -1349,12 +1361,10 @@ static int thread_algorithm()
                 face_roi = bgr_data.face;
                 vote_score = bgr_data.votescore;
 
-                if (face_roi.empty())//Õâ¸öÃ»ÓÃÁË
+                if (face_roi.empty())//è¿™ä¸ªæ²¡ç”¨äº†
                 {
                     memset(&ibaby123, 0, sizeof(ibaby123));
-                }
-                else
-                {
+                } else {
                     ibaby123.is_on_bed = 1;
 #ifdef APP
                     ibaby123.face_x = static_cast<float>(face_roi.x) * 1.325;
@@ -1370,27 +1380,26 @@ static int thread_algorithm()
 
                     ibaby123.bre_quality = ACTProcessor.calculateAverage();
                     ibaby123.pul_quality = vote_score;
-                    
-                    if (!bi.breath_signal.empty())
-                    {
+
+                    if (!bi.breath_signal.empty()) {
                         //ibaby123.bpm_value = bi.breathrate == 0 ? bi.breathrate : int(RRProcessor.calculateAverage());
-                        ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(RRProcessor.calculateAverage());
+                        ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
+                                RRProcessor.calculateAverage());
 
                         ibaby123.bpm_pp = bi.breath_signal.back();
 
                         //ibaby123.activity = bi.activity;
                         ibaby123.activity = bi.activity_signal.back();
-                        if (vote_score != -2)//ÕâÀï»áµ¼ÖÂÉÁË¸
+                        if (vote_score != -2)//è¿™é‡Œä¼šå¯¼è‡´é—ªçƒ
                             ibaby123.sleep_score = (vote_score > 0 || ACTProcessor.calculateAverage() > 3) ? -1 : 1;
                         else
                             ibaby123.sleep_score = (ACTProcessor.calculateAverage() > 3) ? -1 : 1;
                     }
 
-                    if (pi.ppg_signal.size() == 150)
-                    {
+                    if (pi.ppg_signal.size() == 150) {
                         ibaby123.pul_value = pi.heartrate == 0 ? pi.heartrate : int(HRProcessor.calculateAverage());
 
-                        memcpy(ibaby123.pul_pp, (float*)(pi.ppg_signal.data()), PPG_size * sizeof(float));
+                        memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
                     }
                 }
 
@@ -1403,10 +1412,8 @@ static int thread_algorithm()
                 FrameData frame_data(ibaby123.bpm_value, ibaby123.pul_value, ibaby123.activity, ibaby123.sleep_score, ibaby123.is_on_bed);
                 logger.accumulateAndProcessFrameData(frame_data);
                 NotifyOverFile(logger.getAndClearProcessedFiles());
-#endif			
-            }
-            else
-            {
+#endif
+            } else {
                 memset(&ibaby123, 0, sizeof(ibaby123));
             }
 
@@ -1415,13 +1422,13 @@ static int thread_algorithm()
 
             memcpy(data_to_pc.im_bgr, bgr_data.im_face.data, bgr_length);
             memcpy(&(data_to_pc.data_pack), &ibaby123, sizeof(ibaby123));
-            video_client.send_data((char*)(&data_to_pc), sizeof(data_to_pc));
+            video_client.send_data((char *) (&data_to_pc), sizeof(data_to_pc));
 #else
             OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
 #endif
 
             // calculate FPS
-            double t_end = (double)cv::getTickCount();
+            double t_end = (double) cv::getTickCount();
             double t_s = (t_end - t_begin) / cv::getTickFrequency();
             real_fps_algorithm = 1 / t_s;
         }
@@ -1432,40 +1439,39 @@ static int thread_algorithm()
     return 0;
 }
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char *argv[]) {
     run_flag = true;
 
     int ret = 0;
-	uint fps_num = fps, fps_den = 1;
+    uint fps_num = fps, fps_den = 1;
 
-	/* Step.1 System init */
-	ret = sample_system_init();
-	if (ret < 0) {
-		IMP_LOG_ERR(TAG, "IMP_System_Init() failed\n");
-		return -1;
-	}
+    /* Step.1 System init */
+    ret = sample_system_init();
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "IMP_System_Init() failed\n");
+        return -1;
+    }
 
-	IMP_ISP_Tuning_SetSensorFPS(IMPVI_NUM(0), &fps_num, &fps_den);
+    IMP_ISP_Tuning_SetSensorFPS(IMPVI_NUM(0), &fps_num, &fps_den);
 
     /* Step.2 FrameSource init */
     IMPFSChnAttr fs_chn_attr;
     memset(&fs_chn_attr, 0, sizeof(IMPFSChnAttr));
     fs_chn_attr.pixFmt = PIX_FMT_NV12;
-    
+
     fs_chn_attr.outFrmRateNum = fps_num;
     fs_chn_attr.outFrmRateDen = fps_den;
-    
-    fs_chn_attr.nrVBs = 3;//bufferÀïÖ»ÓĞÒ»ÕÅÍ¼ ¿ÉÒÔ±£Ö¤Ã¿ÕÅÍ¼µØÖ·²»±ä ÏÖÔÚÊÇ3ÕÅÁË ²»ÖØÒª Í¼Ò»ÀÖ
+
+    fs_chn_attr.nrVBs = 3;//bufferé‡Œåªæœ‰ä¸€å¼ å›¾ å¯ä»¥ä¿è¯æ¯å¼ å›¾åœ°å€ä¸å˜ ç°åœ¨æ˜¯3å¼ äº† ä¸é‡è¦ å›¾ä¸€ä¹
     fs_chn_attr.type = FS_PHY_CHANNEL;
 
-    fs_chn_attr.crop.enable = 0;//Ã»ÓÃ
+    fs_chn_attr.crop.enable = 0;//æ²¡ç”¨
     fs_chn_attr.crop.top = 0;
     fs_chn_attr.crop.left = 0;
     fs_chn_attr.crop.width = raw_size.width;
     fs_chn_attr.crop.height = raw_size.height;
 
-    fs_chn_attr.scaler.enable = 0;//Ã»ÓÃ
+    fs_chn_attr.scaler.enable = 0;//æ²¡ç”¨
     fs_chn_attr.scaler.outwidth = raw_size.width;
     fs_chn_attr.scaler.outheight = raw_size.height;
 
@@ -1491,19 +1497,19 @@ int main(int argc, char* argv[])
     }
 
     /* Now start threads */
-    // Æô¶¯Ò»¸öĞÂÏß³ÌÀ´´¦Àí¿Í»§¶ËÁ¬½ÓºÍÏûÏ¢
-   /* std::thread server_thread([&server]() {
-        server.run();
-        });
-    server_thread.detach();*/
+    // å¯åŠ¨ä¸€ä¸ªæ–°çº¿ç¨‹æ¥å¤„ç†å®¢æˆ·ç«¯è¿æ¥å’Œæ¶ˆæ¯
+    /* std::thread server_thread([&server]() {
+         server.run();
+         });
+     server_thread.detach();*/
 
 
-    IMP_ISP_EnableTuning();//ÔÊĞíµ÷ÕûÆØ¹â
+    IMP_ISP_EnableTuning();//å…è®¸è°ƒæ•´æ›å…‰
 
-    std::thread* FACE = new std::thread(&thread_NPU);
-	std::thread* RAW = new std::thread(&thread_read_raw);
-	std::thread* PROC = new std::thread(&thread_pre_proc);
-	thread_algorithm();
+    std::thread *FACE = new std::thread(&thread_NPU);
+    std::thread *RAW = new std::thread(&thread_read_raw);
+    std::thread *PROC = new std::thread(&thread_pre_proc);
+    thread_algorithm();
     //thread_NPU();
     ret = sample_framesource_streamoff(chn_for_npu);
     if (ret < 0) {
@@ -1523,27 +1529,25 @@ int main(int argc, char* argv[])
         return -1;
     }
 
-	return 0;
+    return 0;
 }
 
-/*Ê¹ÓÃAPPÊ±»áµ÷ÓÃÏÂÃæµÄ*/
+/*ä½¿ç”¨APPæ—¶ä¼šè°ƒç”¨ä¸‹é¢çš„*/
 #pragma mark - plugin
-const char* GetPluginInfo()
-{
+
+const char *GetPluginInfo() {
     return "Breath";
 }
 
-int GetPluginVer()
-{
+int GetPluginVer() {
     return 10000;
 }
-void OnPluginUnInit()
-{
+
+void OnPluginUnInit() {
 
 }
 
-typedef enum
-{
+typedef enum {
     IBABY_IOTYPE_REQ_BREATHE_CLOSE = 0x0152D,
     IBABY_IOTYPE_REQ_BREATHE_OPEN_V2 = 0x0a042,
     IBABY_IOTYPE_REQ_BREATHE_ON = 0x0a043,
@@ -1551,20 +1555,19 @@ typedef enum
 
     IBABY_IOTYPE_REQ_BREATHE_night = 0xFFFF1,
     IBABY_IOTYPE_REQ_BREATHE_day = 0xFFFF0,
-}IBABY_ENUM_MSGTYPE;
-int  OnBreatheCmd(int cmd)
-{
-    if (cmd == IBABY_IOTYPE_REQ_BREATHE_OPEN_V2)
-    {
-        //if (run_flag == false)//Èç¹ûÃ»¿ªËã·¨
+} IBABY_ENUM_MSGTYPE;
+
+int OnBreatheCmd(int cmd) {
+    if (cmd == IBABY_IOTYPE_REQ_BREATHE_OPEN_V2) {
+        //if (run_flag == false)//å¦‚æœæ²¡å¼€ç®—æ³•
         //{
 
         //    run_flag = true;
         //    algorithm_init_done_flag = false;
 
-        //    IMP_ISP_EnableTuning();//ÔÊĞíµ÷ÕûÆØ¹â
+        //    IMP_ISP_EnableTuning();//å…è®¸è°ƒæ•´æ›å…‰
 
-        //    /*¿ªËùÓĞÏß³Ì*/
+        //    /*å¼€æ‰€æœ‰çº¿ç¨‹*/
         //    std::thread* FACE = new std::thread(&thread_NPU);
         //    std::thread* RAW = new std::thread(&thread_read_raw);
         //    std::thread* PROC = new std::thread(&thread_pre_proc);
@@ -1577,69 +1580,60 @@ int  OnBreatheCmd(int cmd)
         //}
     }
 
-/*ÉÏÃæÊÇ¿ªAPP£¬ÏÂÃæÊÇ¹ØAPP*/
+/*ä¸Šé¢æ˜¯å¼€APPï¼Œä¸‹é¢æ˜¯å…³APP*/
 
-    else if (cmd == IBABY_IOTYPE_REQ_BREATHE_CLOSE)
-    {
+    else if (cmd == IBABY_IOTYPE_REQ_BREATHE_CLOSE) {
         //run_flag = false;
-    }
-    
-    else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day)
-    {
+    } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
         night_flag = false;
-    }
-    else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night)
-    {
+    } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
         night_flag = true;
     }
     return 0;
 }
-FpOnP2pWriteBreathe fpOnP2pWriteBreathe = 0;
-FpOnFileNotity fpOnFileNotity ;
 
-void  OnP2pWriteBreathe(uint8_t* data, int len)
-{
+FpOnP2pWriteBreathe fpOnP2pWriteBreathe = 0;
+FpOnFileNotity fpOnFileNotity;
+
+void OnP2pWriteBreathe(uint8_t *data, int len) {
     if (fpOnP2pWriteBreathe)
         fpOnP2pWriteBreathe(-1, data, len);
 
     printf("P2pw %u\n", fpOnP2pWriteBreathe);
 }
 
-void NotifyOverFile(std::vector<std::string> tmp)
-{
-    if (!tmp.empty())
-    {
-        for (const auto& name : tmp)
-        {
+void NotifyOverFile(std::vector <std::string> tmp) {
+    if (!tmp.empty()) {
+        for (const auto &name: tmp) {
             fpOnFileNotity(name.c_str());
-            std::cout << "***************************** file name = " << name << "*****************************" << std::endl;
+            std::cout << "***************************** file name = " << name << "*****************************"
+                      << std::endl;
         }
     }
 }
 
 extern "C"
 {
-    int  __attribute__((visibility("default")))  OnPluginInit(PluginInfo* plugin)
-    {
-        run_flag = true;
-        algorithm_init_done_flag = false;
+int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
+    run_flag = true;
+    algorithm_init_done_flag = false;
 
-        IMP_ISP_EnableTuning();//ÔÊĞíµ÷ÕûÆØ¹â
+    IMP_ISP_EnableTuning();//å…è®¸è°ƒæ•´æ›å…‰
 
-        /*¿ªËùÓĞÏß³Ì*/
-        std::thread* FACE = new std::thread(&thread_NPU);
-        std::thread* RAW = new std::thread(&thread_read_raw);
-        std::thread* PROC = new std::thread(&thread_pre_proc);
-        std::thread* DETE = new std::thread(&thread_algorithm);
+    /*å¼€æ‰€æœ‰çº¿ç¨‹*/
+    std::thread *FACE = new std::thread(&thread_NPU);
+    std::thread *RAW = new std::thread(&thread_read_raw);
+    std::thread *PROC = new std::thread(&thread_pre_proc);
+    std::thread *DETE = new std::thread(&thread_algorithm);
 
-        //  printf("--------\n");
-        plugin->fpGetPluginInfo = GetPluginInfo;
-        plugin->fpGetPluginVer = GetPluginVer;
-        plugin->fpOnBreatheCmd = OnBreatheCmd;
-        fpOnP2pWriteBreathe = plugin->fpOnP2pWriteBreathe;
-        fpOnFileNotity = plugin->fpOnFileNotity;
-        plugin->fpOnPluginUnInit = OnPluginUnInit;
-        //
-        return 1;
-    }
+    //  printf("--------\n");
+    plugin->fpGetPluginInfo = GetPluginInfo;
+    plugin->fpGetPluginVer = GetPluginVer;
+    plugin->fpOnBreatheCmd = OnBreatheCmd;
+    fpOnP2pWriteBreathe = plugin->fpOnP2pWriteBreathe;
+    fpOnFileNotity = plugin->fpOnFileNotity;
+    plugin->fpOnPluginUnInit = OnPluginUnInit;
+    //
+    return 1;
+}
 }

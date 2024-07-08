@@ -41,7 +41,8 @@ face::~face() {}
 std::vector<cv::Rect2f> face::generate_priors()
 {
     std::vector<cv::Rect2f> anchors;
-    for (auto i = 0; i < feature_map_sizes.size(); ++i)
+    int feature_map_sizes_num = feature_map_sizes.size();
+    for (auto i = 0; i < feature_map_sizes_num; ++i)
     {
         cv::Size feature_map_size = feature_map_sizes[i];
         std::vector<float> min_size = min_sizes[i];
@@ -50,7 +51,8 @@ std::vector<cv::Rect2f> face::generate_priors()
         {
             for (auto _w = 0; _w < feature_map_size.width; ++_w)
             {
-                for (auto j = 0; j < min_size.size(); ++j)
+                int min_size_num = min_size.size();
+                for (auto j = 0; j < min_size_num; ++j)
                 {
                     float s_kx = min_size[j] / in_w;
                     float s_ky = min_size[j] / in_h;

@@ -26,109 +26,62 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
 	if (rgb_trace.cols == param.win_len)
 	{
 		cv::Mat rgb_trace_sel;
-
-		//// select by RoI
-		//bbox_select.clear();
-		//for (int i = 0; i < bbox.size(); i++)
-		//{
-		//	float overlap_ratio = ((float)(faceroi & bbox.at(i)).area() / (float)std::min(bbox.at(i).area(), faceroi.area()));
-		//	float size_ratio = ((float)(bbox.at(i)).area() / (float)faceroi.area());
-
-		//	if (overlap_ratio > param.overlap_ratio_min && size_ratio < param.size_ratio_max && size_ratio > param.size_ratio_min)
-		//	{
-		//		bbox_select.push_back(bbox.at(i));
-		//		rgb_trace_sel.push_back(rgb_trace.row(i));//没用了
-		//	}
-		//}
-
-		cv::Mat ppg_bgr, ppg_g;
+		cv::Mat ppg_bgr;
 		//if (bbox_select.size() > 0)
 		if (bbox.size() > 0)
 		{
-			// pulse extraction
-			//cv::Mat ppg_trace = extract_ppg(rgb_trace_sel, night_flag);
-			//cv::Mat ppg_trace = extract_ppg(rgb_trace, night_flag);
-			PPGResult trace = extract_ppg(rgb_trace, night_flag);
-			cv::Mat ppg_trace_bgr = trace.ppg_trace;
-			cv::Mat ppg_trace_g = trace.green_channel_trace;
+			cv::Mat trace = extract_ppg(rgb_trace, night_flag);
+			cv::Mat ppg_trace_bgr = trace;
+
 
 			cv::Mat snr_bgr = gen_snr(ppg_trace_bgr);
-			cv::Mat snr_g = gen_snr(ppg_trace_g);
-			//cv::gemm(snr, ppg_trace, 1, cv::Mat(), 0, ppg, cv::GEMM_1_T);
-			//cv::reduce(ppg_trace, ppg, 0, cv::REDUCE_AVG);
-
-			cv::Mat sort_idx_bgr, sort_idx_g;
+			cv::Mat sort_idx_bgr;
 			cv::sortIdx(snr_bgr, sort_idx_bgr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
-			cv::sortIdx(snr_g, sort_idx_g, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
-
-			//cv::Mat e;
-			//cv::gemm(ppg_trace, ppg_trace.row(sort_idx.at<int>(0, 0)), 1, cv::Mat(), 0, e, cv::GEMM_2_T);
-			//cv::sortIdx(e, sort_idx, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);//cov
 
 			bbox_topK_bgr.clear();
-			bbox_topK_g.clear();
+
 			if (param.select_topK < sort_idx_bgr.rows)
 			{
-				cv::Mat ppg_sel_bgr, ppg_sel_g;//清空
+				cv::Mat ppg_sel_bgr;//清空
 				for (int i = 0; i < param.select_topK; i++)
 				{
 					ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-					ppg_sel_g.push_back(ppg_trace_g.row(sort_idx_g.at<int>(i, 0)));
-					//bbox_topK.push_back(bbox_select.at(sort_idx.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
 					bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
-					bbox_topK_g.push_back(bbox.at(sort_idx_g.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
+
 				}
 				cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-				cv::reduce(ppg_sel_g, ppg_g, 0, cv::REDUCE_AVG);
+
 			}
 			else
 			{
 				cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-				cv::reduce(ppg_trace_g, ppg_g, 0, cv::REDUCE_AVG);
+
 			}
 
 			// normalize
 			cv::Scalar avg, stddev;
 			cv::meanStdDev(ppg_bgr, avg, stddev);
 			ppg_bgr = (ppg_bgr - avg[0]) / (stddev[0]);
-
-			cv::meanStdDev(ppg_g, avg, stddev);
-			ppg_g = (ppg_g - avg[0]) / (stddev[0]);
 		}
 		else
 		{
 			ppg_bgr = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
-			ppg_g = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
 		}
 
 		// overlap add
 		overlap_add(ppg_bgr, PPG_bgr, param.rate_len);
-		overlap_add(ppg_g, PPG_g, param.rate_len);
 		// overlap_add((std::vector<float>)(ppg.reshape(1, 1)), PPG, rate_len);
 
 		// calculate HR and Q
-		int heartrate_bgr, heartrate_g;
-		float ppg_qual_bgr, ppg_qual_g;
+		int heartrate_bgr;
+		float ppg_qual_bgr;
 
 		calc_heartrate(PPG_bgr, heartrate_bgr, ppg_qual_bgr);
-		calc_heartrate(PPG_g, heartrate_g, ppg_qual_g);
 
-		if (ppg_qual_bgr > ppg_qual_g)
-		{
 			pi.ppg_qual = ppg_qual_bgr;
-		}
-		else
-		{
-			pi.ppg_qual = ppg_qual_g;
-		}
 
-		pi.heartrate = heartrate_bgr == 0 ? heartrate_bgr : heartrate_g;
+		pi.heartrate = heartrate_bgr;
 		pi.ppg_signal = (std::vector<float>)(PPG_bgr.reshape(1, 1));
-
-		//if (pi.ppg_qual < 0.01)//防止图片
-		//	pi.heartrate = 0;
-
-		//pi.bbox_select = bbox_select;
 	}
 
 	return pi;
@@ -232,7 +185,8 @@ void pulse::gen_bbox(const int frame_width, const int frame_height, std::vector<
 	std::vector<int> x_range = std::vector<int>{ 0, frame_width };
 	std::vector<int> y_range = std::vector<int>{ 0, frame_height };
 
-	for (int i = 0; i < param.bbox_size.size(); i++)
+    int bbox_size_size = param.bbox_size.size();
+	for (int i = 0; i < bbox_size_size; i++)
 	{
 		for (int x = x_range.at(0); x <= x_range.at(1) - param.bbox_size.at(i); x = x + floor(param.bbox_size.at(i) * param.bbox_step.at(i)))
 		{
@@ -320,7 +274,8 @@ cv::Mat pulse::gen_color_triplet(const cv::Mat rgb, const std::vector<cv::Rect> 
 
 		cv::Mat rgb_triplet = cv::Mat::zeros(bbox.size(), 1, CV_32FC3);
 
-		for (int i = 0; i < bbox.size(); i++)
+        int bbox_size = bbox.size();
+		for (int i = 0; i < bbox_size; i++)
 		{
 			int x1 = bbox.at(i).x; int x2 = bbox.at(i).x + bbox.at(i).width - 1;
 			int y1 = bbox.at(i).y; int y2 = bbox.at(i).y + bbox.at(i).height - 1;
@@ -351,52 +306,9 @@ void normalize_dc(cv::Mat trace)
 	cv::divide(trace, trace_avg_mat, trace);
 }
 
-//cv::Mat pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
-//{
-//	// processing
-//	std::vector<cv::Mat> s = std::vector<cv::Mat>(3);
-//
-//	for (int i = 0; i < s.size(); i++)
-//	{
-//		cv::extractChannel(rgb_trace, s.at(i), i);
-//		normalize_dc(s.at(i));
-//		bandpass(s.at(i), param.bandpassfilt);
-//	}
-//
-//	// pulse extraction
-//	cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
-//	cv::Mat ppg_trace;
-//
-//	for (int i = 0; i < rgb_trace.rows; i++)
-//	{
-//		s.at(0).row(i).copyTo(trace.row(0));
-//		s.at(1).row(i).copyTo(trace.row(1));
-//		s.at(2).row(i).copyTo(trace.row(2));
-//
-//		cv::Mat ppg;
-//
-//		if (night_flag)
-//		{
-//			// MEAN method
-//			cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
-//		}
-//		else
-//		{
-//			// PBV method
-//			cv::gemm(param.pbv, trace.inv(cv::DecompTypes::DECOMP_SVD), 1, cv::Mat(), 0, ppg, cv::GEMM_2_T); 	//p = param.pbv * pinv(c * c') * c;
-//		}
-//
-//		cv::Scalar avg, stddev;
-//		cv::meanStdDev(ppg, avg, stddev);
-//		ppg = (ppg - avg[0]) / (1e-3 + stddev[0]); // biasing
-//
-//		ppg_trace.push_back(ppg);
-//	}
-//
-//	return ppg_trace;
-//}
 
-PPGResult pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
+
+cv::Mat pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
 {
 	// Extract and preprocess color channels
 	std::vector<cv::Mat> color_channels(3);
@@ -411,7 +323,6 @@ PPGResult pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
 	// Initialize matrices for processing
 	cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
 	cv::Mat ppg_trace;
-	cv::Mat green_channel_trace;
 
 	// Process each row
 	for (int i = 0; i < rgb_trace.rows; i++)
@@ -430,7 +341,13 @@ PPGResult pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
 		else
 		{
 			// PBV method
-			cv::gemm(param.pbv, trace.inv(cv::DecompTypes::DECOMP_SVD), 1, cv::Mat(), 0, ppg, cv::GEMM_2_T);
+			double bias = 1e-8; // this parameter can be tuned
+			cv::Mat A, B, C;
+			cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
+			B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
+			cv::scaleAdd(B, bias, A, C);
+			cv::gemm(param.pbv.colRange(0, 3), C.inv(cv::DecompTypes::DECOMP_SVD), 1, cv::Mat(), 0, C);
+			cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
 		}
 
 		// Normalize PPG signal
@@ -439,16 +356,9 @@ PPGResult pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
 		ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
 
 		ppg_trace.push_back(ppg);
-
-		// Normalize Green Channel signal
-		cv::Mat green_channel_ppg = color_channels[1].row(i);
-		cv::meanStdDev(green_channel_ppg, avg, stddev);
-		green_channel_ppg = (green_channel_ppg - avg[0]) / (1e-3 + stddev[0]);
-
-		green_channel_trace.push_back(green_channel_ppg);
 	}
 
-	return { ppg_trace, green_channel_trace };
+	return  ppg_trace ;
 }
 
 void pulse::overlap_add(const cv::Mat val, cv::Mat& buf, int len)
@@ -490,8 +400,8 @@ void pulse::overlap_add(const std::vector<float> val, std::vector<float>& buf, i
 	else
 	{
 		buf.push_back(0);
-
-		for (int i = 0; i < val.size(); i++)
+        int val_size = val.size();
+		for (int i = 0; i < val_size; i++)
 		{
 			buf.at(buf.size() - val.size() + i) += val.at(i);
 		}
@@ -534,7 +444,8 @@ cv::Mat pulse::plot_signal(const cv::Mat im, const std::vector<float> ppg_signal
 
 		panel = cv::Mat(H, W, CV_8UC3, cv::Scalar(255, 255, 255));
 
-		for (int idx = x_offset; idx < ppg_signal.size() - 1; idx++)
+        int pp_signal_size = ppg_signal.size();
+		for (int idx = x_offset; idx < pp_signal_size - 1; idx++)
 		{
 			cv::Point2f pt1((idx - x_offset) * x_scale, (y_max - ppg_signal[idx]) * y_scale + y_offset);
 			cv::Point2f pt2((idx - x_offset + 1) * x_scale, (y_max - ppg_signal[idx + 1]) * y_scale + y_offset);
@@ -601,7 +512,8 @@ void pulse::refine_mask(cv::Mat& heatmap, cv::Mat& weight)
 	{
 		heatmap = cv::Mat::zeros(param.frame_size, CV_32FC1);
 		cv::Mat accumap = cv::Mat::zeros(param.frame_size, CV_32FC1);
-		for (int i = 0; i < bbox.size(); i++)
+        int bbox_size = bbox.size();
+		for (int i = 0; i < bbox_size; i++)
 		{
 			cv::add(heatmap(bbox.at(i)), cv::Scalar(weight.at<float>(i, 0)), heatmap(bbox.at(i)));
 			cv::add(accumap(bbox.at(i)), cv::Scalar(1), accumap(bbox.at(i)));
@@ -612,7 +524,7 @@ void pulse::refine_mask(cv::Mat& heatmap, cv::Mat& weight)
 		cv::integral(heatmap, iheatmap, CV_32FC1);
 
 		float* iheatmap_data = (float*)iheatmap.data;
-		for (int i = 0; i < bbox.size(); i++)
+		for (int i = 0; i < bbox_size; i++)
 		{
 			int x1 = bbox.at(i).x; int x2 = bbox.at(i).x + bbox.at(i).width - 1;
 			int y1 = bbox.at(i).y; int y2 = bbox.at(i).y + bbox.at(i).height - 1;
@@ -621,13 +533,6 @@ void pulse::refine_mask(cv::Mat& heatmap, cv::Mat& weight)
 				- iheatmap_data[(y2 + 1) * iheatmap.cols + (x1)] - iheatmap_data[(y1)*iheatmap.cols + (x2 + 1)];
 		}
 
-		/*
-		cv::Mat mask_refine = cv::Mat::zeros(mask.size(), CV_32FC1);
-		for (int i = 0; i < this->bbox.size(); i++)
-		{
-			mask_refine.at<float>(i, 0) = (float) cv::mean(heatmap(bbox.at(i))).val[0];
-		}
-		*/
 		accumap.release();
 		iheatmap.release();
 	}

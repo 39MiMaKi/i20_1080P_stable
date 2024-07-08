@@ -5,7 +5,8 @@
 
 vector<int> removePeaksBelowMinPeakHeight(vector<float> data, vector<int> ipk, float minph) {
     vector<int> ans;
-    for (int i = 0; i < ipk.size(); ++i) {
+    int ipk_size = ipk.size();
+    for (int i = 0; i < ipk_size; ++i) {
         if (data[ipk[i]] > minph)
             ans.push_back(ipk[i]);
     }
@@ -15,10 +16,12 @@ vector<int> removePeaksBelowMinPeakHeight(vector<float> data, vector<int> ipk, f
 vector<int> removePeaksBelowMinPeakProminence(vector<float> data, vector<int> ipk, float minpp) {
     vector<int> ans, base_loc;
     vector<float> prominence;
-    for (int i = 0; i < ipk.size(); ++i) {  // get_prominence
+    int ipk_size = ipk.size();
+    for (int i = 0; i < ipk_size; ++i) {  // get_prominence
         float min_right = 10000;
         int min_right_loc = 0;
-        for (int j = ipk[i] + 1; j < data.size(); ++j) {  // 向右找波谷/边界
+        int data_size = data.size();
+        for (int j = ipk[i] + 1; j < data_size; ++j) {  // 向右找波谷/边界
             if (data[j] <= data[ipk[i]]) {
                 if (data[j] < min_right) {
                     min_right = data[j];
@@ -46,7 +49,7 @@ vector<int> removePeaksBelowMinPeakProminence(vector<float> data, vector<int> ip
             prominence.push_back(data[ipk[i]] - min_left);
         }
     }
-    for (int i = 0; i < ipk.size(); ++i) {
+    for (int i = 0; i < ipk_size; ++i) {
         if (prominence[i] >= minpp) {
             ans.push_back(ipk[i]);
         }
@@ -97,27 +100,19 @@ findPeaksSeparatedByMoreThanMinPeakDistance(vector<float> data, vector<int> ipk,
     vector<float> peaks;
     ipk_copy.assign(ipk.begin(), ipk.end());
     reverse(ipk_copy.begin(), ipk_copy.end());
-    for (int i = 0; i < ipk_copy.size(); ++i) {
+    int ipk_copy_size = ipk_copy.size();
+    for (int i = 0; i < ipk_copy_size; ++i) {
         peaks.push_back(data[ipk_copy[i]]);
     }
     insertion_sort(peaks, ipk_copy, 0, peaks.size() - 1);
     reverse(ipk_copy.begin(), ipk_copy.end());
-//    iota(temp.begin(), temp.end(), 0);
-//    sort(temp.begin(), temp.end(),  // 按data的大小，给ipk_copy降序排序
-//              [&peaks](size_t i1, size_t i2) { return peaks[i1] > peaks[i2]; });
-//    for (int i = 0; i < temp.size(); ++i) {
-//        ipk_copy.push_back(ipk[temp[i]]);
-//    }
-//    reverse(ipk_copy.begin(), ipk_copy.end());
-//    for (int i = 0; i < ipk_copy.size(); ++i) {
-//        cout << ipk_copy[i] << "  " << data[ipk_copy[i]] << endl;
-//    }
-    for (int i = 0; i < ipk_copy.size(); ++i) {
+    for (int i = 0; i < ipk_copy_size; ++i) {
         if (i == 0) {
             ans.push_back(ipk_copy[i]);
         } else {
             bool flag = true;
-            for (int j = 0; j < ans.size(); ++j) {
+            int ans_size = ans.size();
+            for (int j = 0; j < ans_size; ++j) {
                 if (abs(ipk_copy[i] - ans[j]) <= minpd)
                     flag = false;
             }
@@ -135,17 +130,19 @@ findPeaksSeparatedByMoreThanMinPeakDistance(vector<double> data, vector<int> ipk
     vector<double> peaks;
     ipk_copy.assign(ipk.begin(), ipk.end());
     reverse(ipk_copy.begin(), ipk_copy.end());
-    for (int i = 0; i < ipk_copy.size(); ++i) {
+    int ipk_copy_size = ipk_copy.size();
+    for (int i = 0; i < ipk_copy_size; ++i) {
         peaks.push_back(data[ipk_copy[i]]);
     }
     insertion_sort(peaks, ipk_copy, 0, peaks.size() - 1);
     reverse(ipk_copy.begin(), ipk_copy.end());
-    for (int i = 0; i < ipk_copy.size(); ++i) {
+    for (int i = 0; i < ipk_copy_size; ++i) {
         if (i == 0) {
             ans.push_back(ipk_copy[i]);
         } else {
             bool flag = true;
-            for (int j = 0; j < ans.size(); ++j) {
+            int ans_size = ans.size();
+            for (int j = 0; j < ans_size; ++j) {
                 if (abs(ipk_copy[i] - ans[j]) <= minpd)
                     flag = false;
             }
@@ -160,13 +157,13 @@ findPeaksSeparatedByMoreThanMinPeakDistance(vector<double> data, vector<int> ipk
 vector<int> find_all_peaks(vector<float> data) {
     vector<int> ans;
     int start_peak = -1;
-    int end_peak = -1;
-    for (int i = 0; i < data.size(); i++) {
+//    int end_peak = -1;
+    int data_size = data.size();
+    for (int i = 0; i < data_size; i++) {
         if (i >= 1 && data[i] > data[i - 1])
             start_peak = i;
         if (i >= 1 && data[i] < data[i - 1] && start_peak >= 0) {
-            end_peak = i - 1;
-//            ans.push_back(floor((end_peak + start_peak) / 2.0));
+//            end_peak = i - 1;
             ans.push_back(start_peak);
             start_peak = -1;
         }
@@ -177,12 +174,13 @@ vector<int> find_all_peaks(vector<float> data) {
 vector<int> find_all_peaks(vector<double> data) {
     vector<int> ans;
     int start_peak = -1;
-    int end_peak = -1;
-    for (int i = 0; i < data.size(); i++) {
+//    int end_peak = -1;
+    int data_size = data.size();
+    for (int i = 0; i < data_size; i++) {
         if (i >= 1 && data[i] > data[i - 1])
             start_peak = i;
         if (i >= 1 && data[i] < data[i - 1] && start_peak >= 0) {
-            end_peak = i - 1;
+//            end_peak = i - 1;
 //            ans.push_back(floor((end_peak + start_peak) / 2.0));
             ans.push_back(start_peak);
             start_peak = -1;
@@ -219,14 +217,10 @@ vector<int> find_peaks(vector<float> data, float minpd) {
 
 vector<double> get_peaks(vector<double> data, double minpd) {
     vector<int> max_loc = find_peaks(data, minpd);
-    // print max_loc
-//    for (int i = 0; i < max_loc.size(); ++i) {
-//        cout << max_loc[i] << "  " << data[max_loc[i]] << endl;
-//    }
-//    cout << max_loc << endl;
     vector<double> peaks;
     peaks.reserve(max_loc.size());
-    for (int i = 0; i < max_loc.size(); ++i) {
+    int max_loc_size = max_loc.size();
+    for (int i = 0; i < max_loc_size; ++i) {
         peaks.push_back(data[max_loc[i]]);
     }
     return peaks;
@@ -236,7 +230,8 @@ vector<float> get_peaks(vector<float> data, float minpd) {
     vector<int> max_loc = find_peaks(data, minpd);
     vector<float> peaks;
     peaks.reserve(max_loc.size());
-    for (int i = 0; i < max_loc.size(); ++i) {
+    int max_loc_size = max_loc.size();
+    for (int i = 0; i < max_loc_size; ++i) {
         peaks.push_back(data[max_loc[i]]);
     }
     return peaks;
@@ -250,7 +245,8 @@ vector<double> get_valley(vector<double> data, double minpd) {
     vector<int> min_loc = find_peaks(temp, minpd);
     vector<double> valley;
     valley.reserve(min_loc.size());
-    for (int i = 0; i < min_loc.size(); ++i) {
+    int min_loc_size = min_loc.size();
+    for (int i = 0; i < min_loc_size; ++i) {
         valley.push_back(data[min_loc[i]]);
     }
     return valley;
@@ -263,7 +259,8 @@ vector<float> get_valley(vector<float> data, float minpd) {
     vector<int> min_loc = find_peaks(temp, minpd);
     vector<float> valley;
     valley.reserve(min_loc.size());
-    for (int i = 0; i < min_loc.size(); ++i) {
+    int min_loc_size = min_loc.size();
+    for (int i = 0; i < min_loc_size; ++i) {
         valley.push_back(data[min_loc[i]]);
     }
     return valley;

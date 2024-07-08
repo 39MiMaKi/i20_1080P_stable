@@ -50,7 +50,7 @@
 
 /*custom*/
 #include "sample-common.h"
-#include "parameter.h"//Õâ¸ö·ÅÔÚcore.hÎÄ¼şÖĞ¸üºÏÊÊ
+#include "parameter.h"//è¿™ä¸ªæ”¾åœ¨core.hæ–‡ä»¶ä¸­æ›´åˆé€‚
 #include "plug_in.h"
 #include "pulse.h"
 #include "breath.h"
@@ -78,7 +78,7 @@ const uint fps = 15;
 const uint vote_size = fps * 10;
 const int grp_num = 0;
 const int chn_for_npu = 0;
-const int num_iterations = 5;  // ÀıÈç£¬½øĞĞ5´Îµü´ú
+const int num_iterations = 5;  // ä¾‹å¦‚ï¼Œè¿›è¡Œ5æ¬¡è¿­ä»£
 
 static float real_fps_read_raw = 0.0;
 static float real_fps_pre_proc = 0.0;
@@ -117,18 +117,18 @@ struct Data_of_bgr {
 	cv::Rect face;
 	float votescore;
 
-	// Ä¬ÈÏ¹¹Ôìº¯Êı
+	// é»˜è®¤æ„é€ å‡½æ•°
 	Data_of_bgr()
 		: im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), votescore(0.0f) {}
 
-	// Éî¿½±´·½·¨
+	// æ·±æ‹·è´æ–¹æ³•
 	Data_of_bgr clone() const {
 		Data_of_bgr copy;
-		copy.im_face = this->im_face.clone();  // Éî¿½±´ cv::Mat
-		copy.im_chest = this->im_chest.clone();  // Éî¿½±´ cv::Mat
+		copy.im_face = this->im_face.clone();  // æ·±æ‹·è´ cv::Mat
+		copy.im_chest = this->im_chest.clone();  // æ·±æ‹·è´ cv::Mat
 		copy.raw_FPS = this->raw_FPS;
 		copy.frame_idx = this->frame_idx;
-		copy.face = this->face;  // Éî¿½±´ cv::Rect
+		copy.face = this->face;  // æ·±æ‹·è´ cv::Rect
 		copy.votescore = this->votescore;
 		return copy;
 	}
@@ -142,17 +142,17 @@ struct Data_of_NPU
 	cv::Rect face_ROI;
 	cv::Rect chest_ROI;
 	float vote_result;
-	int rotation_angle;  // ĞÂÌí¼ÓµÄ³ÉÔ±±äÁ¿
-	float ISP_D_gain;  // ÔöÒæ³ÉÔ±±äÁ¿
+	int rotation_angle;  // æ–°æ·»åŠ çš„æˆå‘˜å˜é‡
+	uchar ISP_brightness_gain;  // å¢ç›Šæˆå‘˜å˜é‡
 
-	// Ä¬ÈÏ¹¹Ôìº¯Êı
+	// é»˜è®¤æ„é€ å‡½æ•°
 	Data_of_NPU()
-		: face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f), rotation_angle(0), ISP_D_gain(1.0f)  // ³õÊ¼»¯ËùÓĞ³ÉÔ±±äÁ¿£¬°üÀ¨Ä¬ÈÏ¾ØĞÎºÍÄ¬ÈÏÖµ
+		: face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f), rotation_angle(0), ISP_brightness_gain(128)  // åˆå§‹åŒ–æ‰€æœ‰æˆå‘˜å˜é‡ï¼ŒåŒ…æ‹¬é»˜è®¤çŸ©å½¢å’Œé»˜è®¤å€¼
 	{}
 
-	// ²ÎÊı»¯¹¹Ôìº¯Êı
-	Data_of_NPU(const cv::Rect& face, const cv::Rect& chest, float vote, int angle = 0, float ispDgain = 1.0f)
-		: face_ROI(face), chest_ROI(chest), vote_result(vote), rotation_angle(angle), ISP_D_gain(ispDgain)  // ³õÊ¼»¯ËùÓĞ±äÁ¿£¬°üÀ¨ISP_D_gain
+	// å‚æ•°åŒ–æ„é€ å‡½æ•°
+	Data_of_NPU(const cv::Rect& face, const cv::Rect& chest, float vote, int angle = 0, uchar ISP_brightness_gain = 128)
+		: face_ROI(face), chest_ROI(chest), vote_result(vote), rotation_angle(angle), ISP_brightness_gain(ISP_brightness_gain)  // åˆå§‹åŒ–æ‰€æœ‰å˜é‡ï¼ŒåŒ…æ‹¬ISP_D_gain
 	{}
 };
 
@@ -160,10 +160,10 @@ Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f);
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
 
-alignas(std::atomic<bool>) std::atomic<bool> run_flag(false); // È·±£ÄÚ´æ¶ÔÆë
-alignas(std::atomic<bool>) std::atomic<bool> night_flag(false); // È·±£ÄÚ´æ¶ÔÆë
-alignas(std::atomic<bool>) std::atomic<bool> algorithm_init_done_flag(false); // È·±£ÄÚ´æ¶ÔÆë
-alignas(std::atomic<bool>) std::atomic<bool> det_angle_flag(true); // È·±£ÄÚ´æ¶ÔÆë
+alignas(std::atomic<bool>) std::atomic<bool> run_flag(false); // ç¡®ä¿å†…å­˜å¯¹é½
+alignas(std::atomic<bool>) std::atomic<bool> night_flag(false); // ç¡®ä¿å†…å­˜å¯¹é½
+alignas(std::atomic<bool>) std::atomic<bool> algorithm_init_done_flag(false); // ç¡®ä¿å†…å­˜å¯¹é½
+alignas(std::atomic<bool>) std::atomic<bool> det_angle_flag(true); // ç¡®ä¿å†…å­˜å¯¹é½
 
 /*socket*/
 //socket_server server(PORT_of_video);
@@ -178,13 +178,13 @@ private:
 
 public:
 	void updateVote(const cv::Point2f& point) {
-		// ¸ù¾İµãµÄxºÍyÖµ¸üĞÂÍ¶Æ±
+		// æ ¹æ®ç‚¹çš„xå’Œyå€¼æ›´æ–°æŠ•ç¥¨
 		if (point.x > point.y) {
 			currentVote = std::max(currentVote - 0.01f, -1.0f);
 		}
 		else if (point.x < point.y) {
 			currentVote = std::min(currentVote + 0.01f, 1.0f);
-		} // Èç¹ûx=y£¬Ôò²»×öÈÎºÎÊÂÇé£¨¼´Ôö¼Ó0£©
+		} // å¦‚æœx=yï¼Œåˆ™ä¸åšä»»ä½•äº‹æƒ…ï¼ˆå³å¢åŠ 0ï¼‰
 	}
 
 	float getCurrentVote() const {
@@ -202,7 +202,7 @@ void OnP2pReadBreathe(uint32_t conid, uint8_t* data, int len) {
 	connid = conid;
 }
 
-/*Æ½»¬*/
+/*å¹³æ»‘*/
 class DataProcessor {
 public:
 	DataProcessor(size_t buffer_length) : buffer_length(buffer_length) {}
@@ -215,14 +215,14 @@ public:
 	}
 
 	double calculateAverage() const {
-		// ¼ÆËã·ÇÁãÔªËØµÄ×ÜºÍ
+		// è®¡ç®—éé›¶å…ƒç´ çš„æ€»å’Œ
 		double sum = std::accumulate(data_buffer.begin(), data_buffer.end(), 0.0,
 			[](double a, int b) { return b != 0 ? a + b : a; });
 
-		// ¼ÆËã·ÇÁãÔªËØµÄÊıÁ¿
+		// è®¡ç®—éé›¶å…ƒç´ çš„æ•°é‡
 		int non_zero_count = std::count_if(data_buffer.begin(), data_buffer.end(), [](int i) { return i != 0; });
 
-		// ¼ÆËã·ÇÁãÔªËØµÄÆ½¾ùÖµ£¬±ÜÃâ³ıÒÔÁã
+		// è®¡ç®—éé›¶å…ƒç´ çš„å¹³å‡å€¼ï¼Œé¿å…é™¤ä»¥é›¶
 		return non_zero_count > 0 ? sum / non_zero_count : 0;
 	}
 
@@ -230,3 +230,39 @@ private:
 	std::deque<int> data_buffer;
 	size_t buffer_length;
 };
+
+// å°†RAWæ•°æ®è½¬æ¢ä¸ºBGRå›¾åƒ
+inline void raw2bgr(cv::Mat src, int rows, int cols, uchar *dst) {
+    for (int y = 0, i = 0; y < (rows >> 1); y++) {
+        uchar *S = src.data + ((cols * y) << 1);
+        uchar *nextS = S + cols;
+        for (int x = 0; x < (cols >> 1); x++) {
+            int index = x << 1;
+            uchar r = nextS[index + 1];
+            uchar g1 = S[index + 1];
+            uchar g2 = nextS[index];
+            uchar b = S[index];
+            uchar g = cv::saturate_cast<uchar>((g1 + g2) >> 1);
+            *(dst++) = r; // R
+            *(dst++) = g; // G
+            *(dst++) = b; // B
+        }
+    }
+}
+
+// å°†RAWæ•°æ®è½¬æ¢ä¸ºç°åº¦å›¾åƒ
+inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
+    for (int y = 0; y < (rows >> 1); y++) {
+        uchar *S = src.data + ((cols * y) << 1);
+        uchar *nextS = S + cols;
+        for (int x = 0; x < (cols >> 1); x++) {
+            int index = x << 1;
+            uchar r = nextS[index + 1]; // R
+            uchar g1 = S[index + 1];    // G1
+            uchar g2 = nextS[index];    // G2
+            uchar b = S[index];         // B
+            uchar gray = cv::saturate_cast<uchar>((r + g1 + g2 + b) >> 2); // RGGBå¹³å‡
+            *(dst++) = gray;
+        }
+    }
+}

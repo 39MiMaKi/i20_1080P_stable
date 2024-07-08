@@ -158,7 +158,8 @@ std::vector<cv::Mat> breath::gen_xy_shifts(const std::deque<cv::Mat> imbuf, cons
 		cv::Mat localda = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
 		cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
 
-		for (int i = 0; i < param.bbox.size(); i++)
+        int param_bbox_size = param.bbox.size();
+		for (int i = 0; i < param_bbox_size; i++)
 		{
 			int x1 = param.bbox.at(i).x; int x2 = param.bbox.at(i).x + param.bbox.at(i).width - 1;
 			int y1 = param.bbox.at(i).y; int y2 = param.bbox.at(i).y + param.bbox.at(i).height - 1;
@@ -214,7 +215,8 @@ std::vector<cv::Mat> breath::gen_y_shifts(const cv::Mat frame_pre, const cv::Mat
 		float* idydy_data = (float*)idydy.data;
 		float* idydt_data = (float*)idydt.data;
 
-		for (int i = 0; i < param.bbox.size(); i++)
+        int param_bbox_size = param.bbox.size();
+		for (int i = 0; i < param_bbox_size; i++)
 		{
 			int x1 = param.bbox.at(i).x; int x2 = param.bbox.at(i).x + param.bbox.at(i).width - 1;
 			int y1 = param.bbox.at(i).y; int y2 = param.bbox.at(i).y + param.bbox.at(i).height - 1;
@@ -265,7 +267,8 @@ cv::Mat breath::gen_breath_trace(const cv::Mat localshift, const cv::Rect facero
 	else
 	{
 		bbox_select.clear();
-		for (int i = 0; i < param.bbox.size(); i++)
+        int param_bbox_size = param.bbox.size();
+		for (int i = 0; i < param_bbox_size; i++)
 		{
 			//float ratio_chest = ((float)(chestroi & param.bbox.at(i)).area() / (float)param.bbox.at(i).area());
 			//float ratio_face = ((float)(faceroi & param.bbox.at(i)).area() / (float)param.bbox.at(i).area());
@@ -382,77 +385,6 @@ void breath::detrend(cv::Mat& trace, const cv::Mat A)
 	cv::gemm(trace, A, 1, cv::Mat(), 0, trace);
 }
 
-//int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
-//{
-//	if (breath_trace.empty())
-//	{
-//		return 0;
-//	}
-//
-//	//std::vector<float> breath_trace_vec, IBI;
-//	//std::vector<int> peaks_loc, peaks_diff;
-//	//int breathrate = 0;
-//	//cv::Mat breath_trace_minus = breath_trace * -1;
-//	//breath_trace_minus.copyTo(breath_trace_vec);
-//	////peaks_loc = find_peaks(breath_trace_vec, 0.7, 1, 15);
-//	//peaks_loc = find_peaks(breath_trace_vec, 0.7, 1, (float)param.fps);
-//	//if (peaks_loc.size()) {
-//	//	for (int i = 1; i < peaks_loc.size(); i++) {
-//	//		peaks_diff.push_back(peaks_loc[i] - peaks_loc[i - 1]);
-//	//		IBI.push_back((peaks_loc[i] - peaks_loc[i - 1]) / (float)param.fps);
-//	//	}
-//	//	float mean_IBI = cv::mean(cv::Mat(IBI))[0];
-//	//	if (mean_IBI)
-//	//		breathrate = (int)round(60.0 / mean_IBI);
-//	//}
-//
-//	// zero mean
-//	cv::Mat breath_trace_n;
-//	cv::subtract(breath_trace, cv::mean(breath_trace), breath_trace_n);
-//
-//	// hanning windowing
-//	cv::Mat breath_trace_hann;
-//	cv::multiply(breath_trace_n, param.hann, breath_trace_hann);
-//
-//	// zero padding
-//	cv::Mat breath_trace_zp;
-//	cv::hconcat(breath_trace_hann, cv::Mat::zeros(breath_trace_hann.rows, param.fps * 60 - breath_trace_hann.cols, CV_32FC1), breath_trace_zp);
-//
-//	// spectrum
-//	cv::Mat spec = gen_spectrum(breath_trace_zp);
-//
-//	// breath rate
-//	int breathrate = -1; double maxval = 0;
-//	cv::minMaxIdx(spec.t(), 0, &maxval, 0, &breathrate);
-//
-//	// breath quality
-//	float quality = (float)maxval;
-//
-//	// check and update buffer
-//	if (breathrate <= 5 || breathrate >= 100 || activity > param.activity_thr_hig || activity < param.activity_thr_low)// || quality < qual_thr)
-//	{
-//		breathrate = 0;
-//		//globaltrace_resprate = cv::Mat();
-//	}
-//	else
-//	{
-//		update_buf(cv::Mat(1, 1, CV_32FC1, (float)breathrate), globaltrace_resprate, param.globaltrace_resprate_len, false);
-//	}
-//
-//	if (globaltrace_resprate.cols == param.globaltrace_resprate_len)
-//	{
-//		// check resprate buffer contrast (max-min)
-//		double min_breathrate = -1, max_breathrate = -1;
-//		cv::minMaxIdx(globaltrace_resprate, &min_breathrate, &max_breathrate);
-//		int breathrate_dif = (int)(max_breathrate - min_breathrate);
-//
-//		// calculate average respiratory rate
-//		breathrate = breathrate_dif < param.breathrate_minmax_thr ? (int)cv::mean(globaltrace_resprate)[0] : 0;
-//	}
-//
-//	return breathrate;
-//}
-
 int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
 {
 	if (breath_trace.empty())
@@ -460,31 +392,31 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
 		return 0;
 	}
 
-	// Áã¾ùÖµ»¯
+	// ï¿½ï¿½ï¿½Öµï¿½ï¿½
 	cv::Mat breath_trace_n;
 	cv::subtract(breath_trace, cv::mean(breath_trace), breath_trace_n);
 
-	// ººÄþ´°´¦Àí
+	// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	cv::Mat breath_trace_hann;
 	cv::multiply(breath_trace_n, param.hann, breath_trace_hann);
 
-	// ÁãÌî³ä
+	// ï¿½ï¿½ï¿½ï¿½ï¿½
 	cv::Mat breath_trace_zp;
 	cv::hconcat(breath_trace_hann, cv::Mat::zeros(breath_trace_hann.rows, param.fps * 60 - breath_trace_hann.cols, CV_32FC1), breath_trace_zp);
 
-	// ÆµÆ×Éú³É
+	// Æµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	cv::Mat spec = gen_spectrum(breath_trace_zp);
 
-	// ¼ÆËãFFTºôÎüÂÊ
+	// ï¿½ï¿½ï¿½ï¿½FFTï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	int breathrate_fft = -1;
 	double maxval = 0;
 	cv::minMaxIdx(spec.t(), 0, &maxval, 0, &breathrate_fft);
 
-	// ºôÎüÖÊÁ¿¼ì²é
+	// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	float quality = (float)maxval;
 	bool valid_fft = breathrate_fft > 5 && breathrate_fft < 100 && activity <= param.activity_thr_hig && activity >= param.activity_thr_low;
 
-	// Èç¹ûFFT½á¹ûÎÞÐ§£¬¼ÆËãIBIºôÎüÂÊ
+	// ï¿½ï¿½ï¿½FFTï¿½ï¿½ï¿½ï¿½ï¿½Ð§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½IBIï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	int breathrate_ibi = 0;
 	if (!valid_fft)
 	{
@@ -495,7 +427,8 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
 		if (peaks_loc.size() > 1)
 		{
 			std::vector<float> IBI;
-			for (int i = 1; i < peaks_loc.size(); i++) {
+            int peaks_loc_size = peaks_loc.size();
+			for (int i = 1; i < peaks_loc_size; i++) {
 				IBI.push_back((peaks_loc[i] - peaks_loc[i - 1]) / (float)param.fps);
 			}
 			float mean_IBI = cv::mean(cv::Mat(IBI))[0];
@@ -506,7 +439,7 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
 
 	int breathrate = valid_fft ? breathrate_fft : breathrate_ibi;
 
-	// ¸üÐÂÈ«¾ÖºôÎüÂÊ»º³åÇø
+	// ï¿½ï¿½ï¿½ï¿½È«ï¿½Öºï¿½ï¿½ï¿½ï¿½Ê»ï¿½ï¿½ï¿½ï¿½ï¿½
 	if (breathrate > 0)
 	{
 		update_buf(cv::Mat(1, 1, CV_32FC1, (float)breathrate), globaltrace_resprate, param.globaltrace_resprate_len, false);
@@ -514,12 +447,12 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
 
 	if (globaltrace_resprate.cols == param.globaltrace_resprate_len)
 	{
-		// ¼ì²é»º³åÇøÖÐµÄ×î´óÖµºÍ×îÐ¡ÖµÖ®²î
+		// ï¿½ï¿½é»ºï¿½ï¿½ï¿½ï¿½ï¿½Ðµï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½Ð¡ÖµÖ®ï¿½ï¿½
 		double min_breathrate = -1, max_breathrate = -1;
 		cv::minMaxIdx(globaltrace_resprate, &min_breathrate, &max_breathrate);
 		int breathrate_dif = (int)(max_breathrate - min_breathrate);
 
-		// ¼ÆËãÆ½¾ùºôÎüÂÊ
+		// ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		breathrate = breathrate_dif < param.breathrate_minmax_thr ? (int)cv::mean(globaltrace_resprate)[0] : 0;
 	}
 
@@ -591,7 +524,8 @@ void breath::gen_bbox(const int frame_width, const int frame_height, std::vector
 	std::vector<int> x_range = std::vector<int>{ 0, frame_width };
 	std::vector<int> y_range = std::vector<int>{ 0, frame_height };
 
-	for (int i = 0; i < param.bbox_size.size(); i++)
+    int param_bbox_size = param.bbox_size.size();
+	for (int i = 0; i < param_bbox_size; i++)
 	{
 		for (int x = x_range.at(0); x <= x_range.at(1) - param.bbox_size.at(i); x = x + floor(param.bbox_size.at(i) * param.bbox_step.at(i)))
 		{
@@ -604,15 +538,6 @@ void breath::gen_bbox(const int frame_width, const int frame_height, std::vector
 
 	x_range.clear();
 	y_range.clear();
-
-	/*
-	cv::Mat im_plot = frame_raw.clone();
-	for (int i = 0; i < this->bbox.size(); i++)
-	{
-		cv::rectangle(im_plot, this->bbox.at(i), cv::Scalar(255, 0, 0), 1);
-	}
-	cv::imshow("Sampling", im_plot);
-	*/
 }
 
 cv::Mat breath::createA(const int framelen, const float lambda)
@@ -715,20 +640,14 @@ cv::Mat breath::refine_mask(const cv::Mat mask)
 	}
 	else
 	{
-		//double st = (double)cv::getTickCount();
 		cv::Mat heatmap = cv::Mat::zeros(param.frame_size, CV_32FC1);
-		//cv::Mat accumap = cv::Mat::zeros(frame_size, CV_32FC1);
-		for (int i = 0; i < param.bbox.size(); i++)
+        int param_bbox_size = param.bbox.size();
+		for (int i = 0; i < param_bbox_size; i++)
 		{
 			cv::add(heatmap(param.bbox.at(i)), cv::Scalar(mask.at<float>(i, 0)), heatmap(param.bbox.at(i)));
-			//cv::add(accumap(bbox.at(i)), cv::Scalar(1), accumap(bbox.at(i)));//¶àÓà
 		}
-		//double en = (double)cv::getTickCount();
-		//double T = (en - st) / cv::getTickFrequency();
-		//std::cout << "TTTTTTTTTTT = " << T << std::endl;
 
 		cv::divide(heatmap, accumap_global + 1e-6, heatmap);
-		//cv::divide(heatmap, accumap + 1e-6, heatmap);
 
 		cv::Mat iheatmap;
 		cv::integral(heatmap, iheatmap, CV_32FC1);
@@ -736,7 +655,7 @@ cv::Mat breath::refine_mask(const cv::Mat mask)
 		cv::Mat mask_refine = cv::Mat::zeros(mask.size(), CV_32FC1);
 
 		float* iheatmap_data = (float*)iheatmap.data;
-		for (int i = 0; i < param.bbox.size(); i++)
+		for (int i = 0; i < param_bbox_size; i++)
 		{
 			int x1 = param.bbox.at(i).x; int x2 = param.bbox.at(i).x + param.bbox.at(i).width - 1;
 			int y1 = param.bbox.at(i).y; int y2 = param.bbox.at(i).y + param.bbox.at(i).height - 1;
@@ -745,16 +664,7 @@ cv::Mat breath::refine_mask(const cv::Mat mask)
 				- iheatmap_data[(y2 + 1) * iheatmap.cols + (x1)] - iheatmap_data[(y1)*iheatmap.cols + (x2 + 1)];
 		}
 
-		/*
-		cv::Mat mask_refine = cv::Mat::zeros(mask.size(), CV_32FC1);
-		for (int i = 0; i < this->bbox.size(); i++)
-		{
-			mask_refine.at<float>(i, 0) = (float) cv::mean(heatmap(bbox.at(i))).val[0];
-		}
-		*/
-
 		heatmap.release();
-		//accumap.release();
 		iheatmap.release();
 
 		return mask_refine;
@@ -765,7 +675,8 @@ void breath::gen_accumap()
 {
 	accumap_global = cv::Mat::zeros(param.frame_size, CV_32FC1);
 
-	for (int i = 0; i < param.bbox.size(); i++)
+    int param_bbox_size = param.bbox.size();
+	for (int i = 0; i < param_bbox_size; i++)
 	{
 		cv::add(accumap_global(param.bbox.at(i)), cv::Scalar(1), accumap_global(param.bbox.at(i)));
 	}
@@ -782,7 +693,8 @@ cv::Mat breath::plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Re
 		double st = (double)cv::getTickCount();
 		cv::Mat heatmap = cv::Mat::zeros(frame.size(), CV_32FC1);
 		cv::Mat accumap = cv::Mat::zeros(frame.size(), CV_32FC1);
-		for (int i = 0; i < param.bbox.size(); i++)
+        int param_bbox_size = param.bbox.size();
+		for (int i = 0; i < param_bbox_size; i++)
 		{
 			cv::add(heatmap(param.bbox.at(i)), cv::Scalar(softmask.at<float>(i, 0)), heatmap(param.bbox.at(i)));
 			cv::add(accumap(param.bbox.at(i)), cv::Scalar(1), accumap(param.bbox.at(i)));
@@ -808,22 +720,6 @@ cv::Mat breath::plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Re
 		}
 
 		cv::addWeighted(heatmap, 0.75, frame_heatmap, 0.25, 0, frame_heatmap);
-
-		/*
-		for (int i = 0; i < this->bbox.size(); i++)
-		{
-			float ratio = ((float)(roi & bbox.at(i)).area() / (float)bbox.at(i).area());
-
-
-			if (ratio > faceroi_thr)
-			{
-				cv::rectangle(frame_heatmap, bbox.at(i), cv::Scalar(255, 255, 255), 1);
-			}
-			//else
-			//cv::rectangle(frame_heatmap, bbox.at(i), cv::Scalar(0, 0, 255), 1);
-		}
-		*/
-
 		return frame_heatmap;
 	}
 }
@@ -854,7 +750,8 @@ cv::Mat breath::plot_signal(const cv::Mat im, const std::vector<float> breath_si
 
 		cv::Mat panel = cv::Mat(H, W, CV_8UC3, cv::Scalar(255, 255, 255));
 
-		for (int idx = x_offset; idx < breath_signal.size() - 1; idx++)
+        int breath_signal_size = breath_signal.size();
+		for (int idx = x_offset; idx < breath_signal_size - 1; idx++)
 		{
 			cv::Point2f pt1((idx - x_offset) * x_scale, (y_max - breath_signal[idx]) * y_scale + y_offset);
 			cv::Point2f pt2((idx - x_offset + 1) * x_scale, (y_max - breath_signal[idx + 1]) * y_scale + y_offset);

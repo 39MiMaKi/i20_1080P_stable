@@ -342,7 +342,7 @@ float get_conf(facedet_param_output_t *result_det, float &max_area_out) {//其�
     }
 
     max_area_out = max_area;  // 更新外部变量
-    std::cout << "conf = " << corresponding_metric << "," << result_det->count << std::endl;//每个方向找面积最大的人脸对应的置信度
+//    std::cout << "conf = " << corresponding_metric << "," << result_det->count << std::endl;//每个方向找面积最大的人脸对应的置信度
     return corresponding_metric;
 }
 
@@ -522,12 +522,13 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
 }
 
 int Auto_brightness_control(cv::Mat gray, int frame_idx) {
+    float P = 0.2,I,D;
     // 增益调节范围为1-255，218为保持不变，大于128变亮，小于128变暗
     static float currentGain = 128;  // 当前增益值
     const int frameCount = 5;  // 每次处理的帧数
     const float minGain = 80;   // 增益的最小值
     const float maxGain = 200;  // 增益的最大值
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 120;  // 目标平均亮度
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 140;  // 目标平均亮度
     const float threshold = 1;  // 亮度调节阈值
 
     if (frame_idx % frameCount == 0) {
@@ -549,7 +550,7 @@ int Auto_brightness_control(cv::Mat gray, int frame_idx) {
         // 根据加权平均亮度与目标亮度的差值决定是否调节增益
         int error = targetBrightness - averageBrightness;
         if (std::abs(error) > threshold) {
-            currentGain += error >> 1;  // 尝试增加或减少增益
+            currentGain += error*P;  // 尝试增加或减少增益
         }
 
         // 限制增益值在合理的范围内
@@ -559,48 +560,8 @@ int Auto_brightness_control(cv::Mat gray, int frame_idx) {
     return currentGain;
 }
 
-float Auto_IspD_gain_control(cv::Mat gray, int frame_idx) {
-    static float currentGain = 1.0; // 当前增益值
-    const int frameCount = 5; // 每次处理的帧数
-    const float minGain = 1.0f; // 增益的最小值
-    const float maxGain = 10.0f; // 增益的最大值
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 40 : 70; // 目标平均亮度
-    const float threshold = 20.0f; // 亮度调节阈值
-
-    if (frame_idx % frameCount == 0) {
-        // 计算直方图
-        int histSize = 256;
-        float range[] = {0, 256};
-        const float *histRange = {range};
-        cv::Mat hist;
-        cv::calcHist(&gray, 1, 0, cv::Mat(), hist, 1, &histSize, &histRange, true, false);
-
-        // 计算加权平均亮度
-        float weightedSum = 0;
-        int totalPixels = gray.rows * gray.cols;
-        for (int i = 0; i < histSize; ++i) {
-            weightedSum += i * hist.at<float>(i);
-        }
-        float averageBrightness = weightedSum / totalPixels;
-
-        // 根据加权平均亮度与目标亮度的差值决定是否调节增益
-        if (std::abs(averageBrightness - targetBrightness) > threshold) {
-            if (averageBrightness < targetBrightness) {
-                currentGain += 0.2; // 尝试增加增益
-            } else {
-                currentGain -= 0.2; // 尝试减少增益
-            }
-        }
-
-        // 限制增益值在合理的范围内
-        currentGain = std::max(minGain, std::min(currentGain, maxGain));
-    }
-
-    return currentGain;
-}
 
 void set_Auto_EXP(uchar brightnessGain) {
-//    uchar brightnessGain = 128;
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
@@ -812,7 +773,9 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-                set_Auto_EXP(128);//防止过曝欠曝导致检测不到
+                cv::Mat gray = cv::Mat(npu_size.height, npu_size.width, CV_8UC1, (void *) frame->virAddr);
+                ISP_brightness_gain = Auto_brightness_control(gray, frame_idx);
+                set_Auto_EXP(129);//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
 
@@ -1150,8 +1113,8 @@ void set_EXP(int exp, uchar ISP_brightness_gain) {
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
 
-    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
-              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
+//    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
+//              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
 
     EXP_info.AeAGain = 1 * 1024;
     EXP_info.AeDGain = 1 * 1024;
@@ -1238,7 +1201,7 @@ static int thread_pre_proc() {
 
             if (!face_roi.empty() && (angle != -1)) {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
-                cout << "face_rect:  " << face_rect << endl;
+//                cout << "face_rect:  " << face_rect << endl;
                 chest_rect = calculateChestBox_2(face_rect);
 
 
@@ -1599,7 +1562,7 @@ void OnP2pWriteBreathe(uint8_t *data, int len) {
     if (fpOnP2pWriteBreathe)
         fpOnP2pWriteBreathe(-1, data, len);
 
-    printf("P2pw %u\n", fpOnP2pWriteBreathe);
+//    printf("P2pw %u\n", fpOnP2pWriteBreathe);
 }
 
 void NotifyOverFile(std::vector <std::string> tmp) {

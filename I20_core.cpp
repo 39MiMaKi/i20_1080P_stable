@@ -342,7 +342,7 @@ float get_conf(facedet_param_output_t *result_det, float &max_area_out) {//其�
     }
 
     max_area_out = max_area;  // 更新外部变量
-    std::cout << "conf = " << corresponding_metric << "," << result_det->count << std::endl;//每个方向找面积最大的人脸对应的置信度
+//    std::cout << "conf = " << corresponding_metric << "," << result_det->count << std::endl;//每个方向找面积最大的人脸对应的置信度
     return corresponding_metric;
 }
 
@@ -419,7 +419,6 @@ int check_rotation_angle(IMPIVSInterface *facedet_interface, magik::venus::Tenso
     // 对每个旋转角度执行一次检测
     for (int i = 0; i < matrixs.size(); i++) {
         float max_area = 0.0f;  // 每次旋转初始化
-
         ret = warp_affine(padding_tensor, affine_tensor, matrixs.at(i), &affine_param);
 
         IMPFrameInfo nv12_frameinfo;
@@ -522,12 +521,13 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
 }
 
 int Auto_brightness_control(cv::Mat gray, int frame_idx) {
+    float P = 0.2f;
     // 增益调节范围为1-255，218为保持不变，大于128变亮，小于128变暗
     static float currentGain = 128;  // 当前增益值
     const int frameCount = 5;  // 每次处理的帧数
     const float minGain = 80;   // 增益的最小值
     const float maxGain = 200;  // 增益的最大值
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 120;  // 目标平均亮度
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 130;  // 目标平均亮度
     const float threshold = 1;  // 亮度调节阈值
 
     if (frame_idx % frameCount == 0) {
@@ -549,7 +549,7 @@ int Auto_brightness_control(cv::Mat gray, int frame_idx) {
         // 根据加权平均亮度与目标亮度的差值决定是否调节增益
         int error = targetBrightness - averageBrightness;
         if (std::abs(error) > threshold) {
-            currentGain += error >> 1;  // 尝试增加或减少增益
+            currentGain += error * P;  // 尝试增加或减少增益
         }
 
         // 限制增益值在合理的范围内
@@ -599,8 +599,8 @@ float Auto_IspD_gain_control(cv::Mat gray, int frame_idx) {
     return currentGain;
 }
 
-void set_Auto_EXP(uchar brightnessGain) {
-//    uchar brightnessGain = 128;
+void set_Auto_EXP() {
+    uchar brightnessGain = 128;
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
@@ -619,6 +619,59 @@ void set_Auto_EXP(uchar brightnessGain) {
 
     IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
     IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &brightnessGain);
+}
+
+static int thread_exposure() {
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    CPU_SET(0, &mask);
+    if (sched_setaffinity(0, sizeof(mask), &mask) == -1) {
+        printf("warning: could not set CPU affinity, continuing...\n");
+    }
+
+    prctl(PR_SET_NAME, "thread_exposure");
+    printf("\nExposure start!");
+
+    IMPFrameInfo *frame;
+    Data_of_yuv frame_temp;
+    int ret;
+    double t_last = (double) cv::getTickCount();
+    for (int frame_idx = 0;run_flag.load(std::memory_order_acquire);frame_idx++) {
+        if (!exp_flag.load(std::memory_order_acquire)) {
+            // get NV12 frame
+            ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+            if (ret < 0) {
+                IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
+                return NULL;
+            }
+
+            // calculate FPS
+            double t_now_ = (double) cv::getTickCount();
+            double t_s = (t_now_ - t_last) / cv::getTickFrequency();
+            real_fps_exposure = 1 / t_s;
+            t_last = t_now_;
+
+            cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *)frame->virAddr);
+            uchar YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
+            frame_temp.im_yuv = cv::Mat(1,frame->size, CV_32SC1, (void *)frame->virAddr);
+            frame_temp.size = frame->size;
+            frame_temp.timeStamp = frame->timeStamp;
+
+            /*release frame*/
+            ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+            if (ret < 0) {
+                IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
+                return NULL;
+            }
+            IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
+            video_buf_exposure.push_back(frame_temp.clone());
+            if (video_buf_exposure.size() > 3) {
+                video_buf_exposure.pop_front(frame_temp);
+            }
+//            cout << "real fps of exposure: " << real_fps_exposure << endl;
+        }
+
+    }
 }
 
 static int thread_NPU() {
@@ -642,6 +695,7 @@ static int thread_NPU() {
     int ret = 0;
 
     IMPFrameInfo *frame = NULL;//意义不明
+    IMPFrameInfo frame_exp;
     IMPFrameInfo rotation_frameinfo;
     IMPIVSInterface *facecap_interface = NULL;
     facedet_param_output_t *facedet_result = NULL;
@@ -651,6 +705,7 @@ static int thread_NPU() {
     static int64_t t_now = 0;
     static int previous_largest_face_id = -1; // Assuming -1 means no face detected previously
     static int rotation_angle = -1;
+    static Data_of_yuv yuv_data;
     magik::venus::Bbox_t roi = {0, 0, 0, 0};
     magik::venus::Bbox_t roi_nopad = {0, 0, 0, 0};
     cv::Point2f *scores = new cv::Point2f(0.0f, 0.0f);
@@ -745,11 +800,12 @@ static int thread_NPU() {
     std::vector <magik::venus::Tensor> patch_rotation_matrices;
 
     bool detect_face = true; // 初始设置为 true，意味着第一帧执行人脸检测
+    int detect_face_count = 0;
+//    mosseTracker tracker;
+    KCFTracker tracker( true, false);
+    cv::Rect roi_rect = cv::Rect(0, 0, 0, 0);
     float vote_score = -2;//意义不明的-2
-    float ISP_brightness_gain;
-    uchar YUVBrightnessGain = 128;
     double t_last = (double) cv::getTickCount();
-
     for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
         /*check rotation angle*/
         if (best_face_box.track_id != previous_largest_face_id) {
@@ -757,7 +813,13 @@ static int thread_NPU() {
                       << std::endl;
             rotation_angle = -1;
             face_boxes.clear();
+            detect_face_count = 0;
+            while (!video_buf_exposure.empty()) {
+                video_buf_exposure.pop_front(yuv_data);
+            }
+            tracker = KCFTracker(true, false);
 
+            exp_flag.store(true, std::memory_order_release);
             det_angle_flag.store(true, std::memory_order_release);
             /*ID has changed, detect direction*/
             std::map<int, int> angleVotes;
@@ -812,7 +874,7 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-                set_Auto_EXP(128);//防止过曝欠曝导致检测不到
+                set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
 
@@ -896,16 +958,15 @@ static int thread_NPU() {
             }
             previous_largest_face_id = mostVotedId; // Update the previous ID
             std::cout << "Selected ID: " << mostVotedId << " with " << maxVotesId << " votes." << std::endl;
+            exp_flag.store(false, std::memory_order_release);
             continue;
         }
-
         /*下面是正常流程*/
         /*get a NV12 frame*/
-        ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-        if (ret < 0) {
-            IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
-            return NULL;
+        if (video_buf_exposure.empty()) {
+            continue;
         }
+        video_buf_exposure.pop_front_clone(yuv_data);
 
         // calculate FPS
         double t_now_ = (double) cv::getTickCount();
@@ -914,27 +975,20 @@ static int thread_NPU() {
         t_last = t_now_;
 
         /*这步copy可能是不必要的 是否可以让tensor直接指向viraddr answer:不能，tensor只能指向nmem上的地址*/
-        magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
-        t_now = frame->timeStamp;
-
-        //ISP D gain control
-        cv::Mat gray = cv::Mat(npu_size.height, npu_size.width, CV_8UC1, (void *) frame->virAddr);
-        YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
-
-        /*release frame*/
-        ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-        if (ret < 0) {
-            IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
-            return NULL;
-        }
+//        magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
+//        t_now = frame->timeStamp;
+        magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) yuv_data.im_yuv.data, NV12_mem_size);
+        t_now = yuv_data.timeStamp;
 
         /*padding & affine*/
         ret = warp_resize(full_image, padding_full_image, &padding_param);
         ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
                           &full_rotation_param);
 
-        //if (detect_face)
-        {
+        cv::Mat gray = cv::Mat(padding_wh, padding_wh, CV_8UC1, (void *) affine_full_image.mudata<uint8_t>());
+        gray.convertTo(gray, CV_32F, 1.0f / 255.0f);
+
+//        if (!detect_face_count) {
             rotation_frameinfo.width = padding_wh;
             rotation_frameinfo.height = padding_wh;
             rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
@@ -951,10 +1005,32 @@ static int thread_NPU() {
 
             if (calculateArea(roi) != 0) {
                 roi = face_filter.calculate(roi, t_now);
+//                roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+////                std::cout << "tracker initing" << endl;
+//                tracker.init(roi_rect, gray);
+////                std::cout << "tracker inited!" << "roi_rect = " << roi_rect << endl;
+//                detect_face_count++;
                 roi_nopad = roi;//要传给其他线程
-            } else
+            } else {
+//                detect_face_count = 0;
                 roi_nopad = roi;// 0,0,0,0
-        }
+            }
+//        } else {
+////            std::cout << "tracker updating!" << endl;
+//            roi_rect = tracker.update(gray);
+////            std::cout << "tracker updated!" << "roi_rect = " << roi_rect << endl;
+//            roi.x0 = roi_rect.x;
+//            roi.y0 = roi_rect.y;
+//            roi.x1 = roi_rect.x + roi_rect.width;
+//            roi.y1 = roi_rect.y + roi_rect.height;
+//            roi_nopad = roi;//要传给其他线程
+//            detect_face_count++;
+//        }
+//        if (detect_face_count > 10) {
+//            detect_face_count = 0;
+//        }
+//        roi_nopad = roi;
+//        cout << "real_fps_NPU = " << real_fps_NPU << endl;
         //else
         //{
         //    //加一个判断吧
@@ -1020,7 +1096,6 @@ static int thread_NPU() {
             NPU_data.chest_ROI = cv::Rect(chest_roi.x, chest_roi.y, chest_roi.width, chest_roi.height);//960 -> 960
             NPU_data.rotation_angle = rotation_angle;
             NPU_data.vote_result = vote_score;
-            NPU_data.ISP_brightness_gain = (float) YUVBrightnessGain;
         }
     }
 
@@ -1090,8 +1165,8 @@ static int thread_read_raw() {
             video_buf_raw.clear();
         }
 
-        /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU;
-          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;*/
+        /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
+//          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
     }
 
     return 0;
@@ -1145,13 +1220,13 @@ cv::Rect adjust_rect(const cv::Rect &currentRect, const cv::Rect &detectedFaceRe
     return currentRect;
 }
 
-void set_EXP(int exp, uchar ISP_brightness_gain) {
+void set_EXP(int exp) {
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
 
-    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
-              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
+//    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
+//              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
 
     EXP_info.AeAGain = 1 * 1024;
     EXP_info.AeDGain = 1 * 1024;
@@ -1169,7 +1244,6 @@ void set_EXP(int exp, uchar ISP_brightness_gain) {
 
     IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
 
-    IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &ISP_brightness_gain);
 }
 
 // 计算胸部框函数
@@ -1211,7 +1285,6 @@ static int thread_pre_proc() {
     float votescore = -2;//意义不明的-2
 
     cv::Rect face_rect, chest_rect;
-    uchar ISP_brightness_gain = 128;
     cv::Mat face_im, chest_im;
 
     while (run_flag) {
@@ -1231,16 +1304,12 @@ static int thread_pre_proc() {
                 chest_roi = cv::Rect(NPU_data.chest_ROI.x, NPU_data.chest_ROI.y, NPU_data.chest_ROI.width,
                                      NPU_data.chest_ROI.height);
                 angle = NPU_data.rotation_angle;
-                ISP_brightness_gain = NPU_data.ISP_brightness_gain;
                 votescore = NPU_data.vote_result;
             }
 
-
             if (!face_roi.empty() && (angle != -1)) {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
-                cout << "face_rect:  " << face_rect << endl;
                 chest_rect = calculateChestBox_2(face_rect);
-
 
                 bgr_data.raw_FPS = raw_data.raw_FPS;
                 bgr_data.frame_idx = raw_data.frame_idx;
@@ -1256,7 +1325,8 @@ static int thread_pre_proc() {
 
                     int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
                                                              raw_data.frame_idx, false);//不用全图
-                    set_EXP(exp, ISP_brightness_gain);
+                    set_EXP(exp);
+                    bgr_data.exposure_time = exp;
                 }
 
                 if (!(chest_rect.empty())) {
@@ -1274,9 +1344,10 @@ static int thread_pre_proc() {
                 if (!night_flag.load(std::memory_order_acquire)) {
                     int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx,
                                                              true);//白天没人就用全图
-                    set_EXP(exp, ISP_brightness_gain);
+                    set_EXP(exp);
+                    bgr_data.exposure_time = exp;
                 } else
-                    set_Auto_EXP(ISP_brightness_gain);//夜视全图我搞不定
+                    set_Auto_EXP();//夜视全图我搞不定
             }
 
             // calculate FPS
@@ -1289,6 +1360,10 @@ static int thread_pre_proc() {
     return 0;
 }
 
+// 打包版本号函数
+unsigned int pack_version(unsigned char major, unsigned char minor, unsigned char patch, unsigned char build) {
+    return ((unsigned int)major << 24) | ((unsigned int)minor << 16) | ((unsigned int)patch << 8) | (unsigned int)build;
+}
 
 static int thread_algorithm() {
     /*set CPU affinity*/
@@ -1303,7 +1378,7 @@ static int thread_algorithm() {
     printf("\nDET start!");
 
     //plug
-    IBABY_MsgBreathResp_V5 ibaby123;
+    IBABY_MsgBreathResp_V7 ibaby123;
     memset(&ibaby123, 0, sizeof(ibaby123));//没有这个会导致无法传输的bug
 
     uint pack_idx = 0;
@@ -1347,7 +1422,7 @@ static int thread_algorithm() {
 
             if (!det_angle_flag.load(std::memory_order_acquire)) {
 
-                //breath_info bi = bre.gen_breath(bgr_data.im_chest, algorithm_imageRect);
+//                breath_info bi = bre.gen_breath(bgr_data.im_chest, algorithm_imageRect);
                 breath_info bi = bre.detect(bgr_data.im_chest, algorithm_imageRect, cv::Rect(0, 0, 0, 0));
                 //breath_info bi;
                 pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
@@ -1359,6 +1434,7 @@ static int thread_algorithm() {
                 RRProcessor.addDataPoint(bi.breath_rates.back());
 
                 face_roi = bgr_data.face;
+                chest_roi = bgr_data.chest;
                 vote_score = bgr_data.votescore;
 
                 if (face_roi.empty())//这个没用了
@@ -1371,6 +1447,11 @@ static int thread_algorithm() {
                     ibaby123.face_y = static_cast<float>(face_roi.y) * 1.325;
                     ibaby123.face_w = static_cast<float>(face_roi.width) * 1.325;
                     ibaby123.face_h = static_cast<float>(face_roi.height) * 1.325;
+                    ibaby123.chest_x = static_cast<float>(chest_roi.x) * 1.325;
+                    ibaby123.chest_y = static_cast<float>(chest_roi.y) * 1.325;
+                    ibaby123.chest_w = static_cast<float>(chest_roi.width) * 1.325;
+                    ibaby123.chest_h = static_cast<float>(chest_roi.height) * 1.325;
+
 #else
                     ibaby123.face_x = static_cast<float>(face_roi.x);
                     ibaby123.face_y = static_cast<float>(face_roi.y);
@@ -1378,22 +1459,20 @@ static int thread_algorithm() {
                     ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-                    ibaby123.bre_quality = ACTProcessor.calculateAverage();
-                    ibaby123.pul_quality = vote_score;
+                    ibaby123.avg_act = ACTProcessor.calculateAverage();
+                    ibaby123.vote = vote_score;
 
                     if (!bi.breath_signal.empty()) {
-                        //ibaby123.bpm_value = bi.breathrate == 0 ? bi.breathrate : int(RRProcessor.calculateAverage());
                         ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
                                 RRProcessor.calculateAverage());
 
                         ibaby123.bpm_pp = bi.breath_signal.back();
 
-                        //ibaby123.activity = bi.activity;
                         ibaby123.activity = bi.activity_signal.back();
                         if (vote_score != -2)//这里会导致闪烁
-                            ibaby123.sleep_score = (vote_score > 0 || ACTProcessor.calculateAverage() > 3) ? -1 : 1;
+                            ibaby123.sleep_score = (vote_score > 0 || ACTProcessor.calculateAverage() > 3) ? 2 : 1;
                         else
-                            ibaby123.sleep_score = (ACTProcessor.calculateAverage() > 3) ? -1 : 1;
+                            ibaby123.sleep_score = (ACTProcessor.calculateAverage() > 3) ? 2 : 1;
                     }
 
                     if (pi.ppg_signal.size() == 150) {
@@ -1405,9 +1484,16 @@ static int thread_algorithm() {
 
                 ibaby123.timestamp = cv::getTickCount() / cv::getTickFrequency();
                 ibaby123.fps = bgr_data.raw_FPS;
-                ibaby123.bufferSize = video_buf_bgr.size();
-                ibaby123.sn = pack_idx++;
-
+                ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
+                ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
+                ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
+                unsigned char major = 24;
+                unsigned char minor = 7;
+                unsigned char patch = 11;
+                unsigned char build = 1;
+                // 打包版本号
+                unsigned int packed_version = pack_version(major, minor, patch, build);
+                ibaby123.version = packed_version;
 #ifdef LOG
                 FrameData frame_data(ibaby123.bpm_value, ibaby123.pul_value, ibaby123.activity, ibaby123.sleep_score, ibaby123.is_on_bed);
                 logger.accumulateAndProcessFrameData(frame_data);
@@ -1509,6 +1595,7 @@ int main(int argc, char *argv[]) {
     std::thread *FACE = new std::thread(&thread_NPU);
     std::thread *RAW = new std::thread(&thread_read_raw);
     std::thread *PROC = new std::thread(&thread_pre_proc);
+    std::thread *EXP = new std::thread(&thread_exposure);
     thread_algorithm();
     //thread_NPU();
     ret = sample_framesource_streamoff(chn_for_npu);
@@ -1599,7 +1686,7 @@ void OnP2pWriteBreathe(uint8_t *data, int len) {
     if (fpOnP2pWriteBreathe)
         fpOnP2pWriteBreathe(-1, data, len);
 
-    printf("P2pw %u\n", fpOnP2pWriteBreathe);
+//    printf("P2pw %u\n", fpOnP2pWriteBreathe);
 }
 
 void NotifyOverFile(std::vector <std::string> tmp) {
@@ -1624,6 +1711,7 @@ int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
     std::thread *FACE = new std::thread(&thread_NPU);
     std::thread *RAW = new std::thread(&thread_read_raw);
     std::thread *PROC = new std::thread(&thread_pre_proc);
+    std::thread *EXP = new std::thread(&thread_exposure);
     std::thread *DETE = new std::thread(&thread_algorithm);
 
     //  printf("--------\n");

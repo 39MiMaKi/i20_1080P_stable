@@ -62,6 +62,7 @@
 #include "_1EuroFilter.h"
 #include "data_logger.h"
 #include "file_manager.h"
+#include "kcftracker.h"
 
 #define TAG "Sample-ibabyI20"//Used to print logs
 #define APP //run as APP
@@ -80,90 +81,122 @@ const int grp_num = 0;
 const int chn_for_npu = 0;
 const int num_iterations = 5;  // 例如，进行5次迭代
 
-static float real_fps_read_raw = 0.0;
-static float real_fps_pre_proc = 0.0;
-static float real_fps_NPU = 0.0;
-static float real_fps_algorithm = 0.0;
+static float real_fps_read_raw = 0.0f;
+static float real_fps_pre_proc = 0.0f;
+static float real_fps_NPU = 0.0f;
+static float real_fps_algorithm = 0.0f;
+static float real_fps_exposure = 0.0f;
 
-const float face_conf = 0.2;
+const float face_conf = 0.2f;
 
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
-	cv::Mat im_raw;
-	float raw_FPS;
-	int frame_idx;
+    cv::Mat im_raw;
+    float raw_FPS;
+    int frame_idx;
 
-	// Constructor
-	Data_of_raw() : im_raw(), raw_FPS(0.0f), frame_idx(0) {}
+    // Constructor
+    Data_of_raw() : im_raw(), raw_FPS(0.0f), frame_idx(0) {}
 
-	// Method to clone the data (for deep copy)
-	Data_of_raw clone() const {
-		Data_of_raw copy;
-		copy.im_raw = this->im_raw.clone();  // Deep copy of cv::Mat
-		copy.raw_FPS = this->raw_FPS;
-		copy.frame_idx = this->frame_idx;
-		return copy;
-	}
+    // Method to clone the data (for deep copy)
+    Data_of_raw clone() const {
+        Data_of_raw copy;
+        copy.im_raw = this->im_raw.clone();  // Deep copy of cv::Mat
+        copy.raw_FPS = this->raw_FPS;
+        copy.frame_idx = this->frame_idx;
+        return copy;
+    }
+};
+
+/*This structure is used to transfer data between read_raw and pre_proc threads*/
+struct Data_of_yuv {
+    cv::Mat im_yuv;  // YUV图像
+    int frame_idx;  // 帧索引
+
+    uint32_t size;  // 帧所占用空间大小
+
+    int64_t timeStamp;  // 时间戳
+
+    // Constructor
+    Data_of_yuv() : im_yuv(), frame_idx(0), size(0), timeStamp(0) {}
+
+    // Method to clone the data (for deep copy)
+    Data_of_yuv clone() const {
+        Data_of_yuv copy;
+        copy.im_yuv = this->im_yuv.clone();  // Deep copy of cv::Mat
+        copy.frame_idx = this->frame_idx;
+        copy.size = this->size;
+        copy.timeStamp = this->timeStamp;
+        return copy;
+    }
 };
 
 lock_free_queue<Data_of_raw> video_buf_raw;//read to preproc
+lock_free_queue<Data_of_yuv> video_buf_exposure;  // 用于曝光调整
 
 /*This structure is used to transfer data between pre_proc and algorithm threads*/
 struct Data_of_bgr {
-	cv::Mat im_face;
-	cv::Mat im_chest;
-	float raw_FPS;
-	int frame_idx;
-	cv::Rect face;
-	float votescore;
+    cv::Mat im_face;
+    cv::Mat im_chest;
+    float raw_FPS;
+    int frame_idx;
+    cv::Rect face;
+    cv::Rect chest;
+    float votescore;
+    int exposure_time;
+    // 默认构造函数
+    Data_of_bgr()
+            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),exposure_time(0) {}
 
-	// 默认构造函数
-	Data_of_bgr()
-		: im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), votescore(0.0f) {}
-
-	// 深拷贝方法
-	Data_of_bgr clone() const {
-		Data_of_bgr copy;
-		copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
-		copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
-		copy.raw_FPS = this->raw_FPS;
-		copy.frame_idx = this->frame_idx;
-		copy.face = this->face;  // 深拷贝 cv::Rect
-		copy.votescore = this->votescore;
-		return copy;
-	}
+    // 深拷贝方法
+    Data_of_bgr clone() const {
+        Data_of_bgr copy;
+        copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
+        copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
+        copy.raw_FPS = this->raw_FPS;
+        copy.frame_idx = this->frame_idx;
+        copy.face = this->face;  // 深拷贝 cv::Rect
+        copy.chest = this->chest;  // 深拷贝 cv::Rect
+        copy.votescore = this->votescore;
+        copy.exposure_time = this->exposure_time;
+        return copy;
+    }
 };
 
 lock_free_queue<Data_of_bgr> video_buf_bgr;//preproc to algorithm
 
 /*This structure is used to transfer data between NPU and algorithm threads*/
-struct Data_of_NPU
-{
-	cv::Rect face_ROI;
-	cv::Rect chest_ROI;
-	float vote_result;
-	int rotation_angle;  // 新添加的成员变量
-	uchar ISP_brightness_gain;  // 增益成员变量
+struct Data_of_NPU {
+    cv::Rect face_ROI;
+    cv::Rect chest_ROI;
+    float vote_result;
+    int rotation_angle;  // 新添加的成员变量
 
-	// 默认构造函数
-	Data_of_NPU()
-		: face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f), rotation_angle(0), ISP_brightness_gain(128)  // 初始化所有成员变量，包括默认矩形和默认值
-	{}
+    // 默认构造函数
+    Data_of_NPU()
+            : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f), rotation_angle(0)// 初始化所有成员变量，包括默认矩形和默认值
+    {}
 
-	// 参数化构造函数
-	Data_of_NPU(const cv::Rect& face, const cv::Rect& chest, float vote, int angle = 0, uchar ISP_brightness_gain = 128)
-		: face_ROI(face), chest_ROI(chest), vote_result(vote), rotation_angle(angle), ISP_brightness_gain(ISP_brightness_gain)  // 初始化所有变量，包括ISP_D_gain
-	{}
+    // 参数化构造函数
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, int angle = 0, uchar ISP_brightness_gain = 128)
+            : face_ROI(face), chest_ROI(chest), vote_result(vote), rotation_angle(angle)// 初始化所有变量
+    {}
 };
 
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f);
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0),0.0f, 0);//NPU to algorithm
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
 
-alignas(std::atomic<bool>) std::atomic<bool> run_flag(false); // 确保内存对齐
-alignas(std::atomic<bool>) std::atomic<bool> night_flag(false); // 确保内存对齐
-alignas(std::atomic<bool>) std::atomic<bool> algorithm_init_done_flag(false); // 确保内存对齐
-alignas(std::atomic<bool>) std::atomic<bool> det_angle_flag(true); // 确保内存对齐
+alignas(std::atomic<bool>)
+std::atomic<bool> run_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>)
+std::atomic<bool> night_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>)
+std::atomic<bool> algorithm_init_done_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>)
+std::atomic<bool> det_angle_flag(true); // 确保内存对齐
+alignas(std::atomic<bool>)
+std::atomic<bool> exp_flag(true); // 确保内存对齐
 
 /*socket*/
 //socket_server server(PORT_of_video);
@@ -174,61 +207,62 @@ Data_of_video data_to_pc;
 /*vote*/
 class VoteSystem {
 private:
-	float currentVote = 0.0f;
+    float currentVote = 0.0f;
 
 public:
-	void updateVote(const cv::Point2f& point) {
-		// 根据点的x和y值更新投票
-		if (point.x > point.y) {
-			currentVote = std::max(currentVote - 0.01f, -1.0f);
-		}
-		else if (point.x < point.y) {
-			currentVote = std::min(currentVote + 0.01f, 1.0f);
-		} // 如果x=y，则不做任何事情（即增加0）
-	}
+    void updateVote(const cv::Point2f &point) {
+        // 根据点的x和y值更新投票
+        if (point.x > point.y) {
+            currentVote = std::max(currentVote - 0.01f, -1.0f);
+        } else if (point.x < point.y) {
+            currentVote = std::min(currentVote + 0.01f, 1.0f);
+        } // 如果x=y，则不做任何事情（即增加0）
+    }
 
-	float getCurrentVote() const {
-		return currentVote;
-	}
+    float getCurrentVote() const {
+        return currentVote;
+    }
 };
 
 /*APP plugin*/
 uint32_t connid;
-PluginInfo* plugin;
+PluginInfo *plugin;
 
-void  OnP2pWriteBreathe(uint8_t* data, int len);
-void NotifyOverFile(std::vector<std::string> tmp);
-void OnP2pReadBreathe(uint32_t conid, uint8_t* data, int len) {
-	connid = conid;
+void OnP2pWriteBreathe(uint8_t *data, int len);
+
+void NotifyOverFile(std::vector <std::string> tmp);
+
+void OnP2pReadBreathe(uint32_t conid, uint8_t *data, int len) {
+    connid = conid;
 }
 
 /*平滑*/
 class DataProcessor {
 public:
-	DataProcessor(size_t buffer_length) : buffer_length(buffer_length) {}
+    DataProcessor(size_t buffer_length) : buffer_length(buffer_length) {}
 
-	void addDataPoint(int data_point) {
-		data_buffer.push_back(data_point);
-		if (data_buffer.size() > buffer_length) {
-			data_buffer.pop_front();
-		}
-	}
+    void addDataPoint(int data_point) {
+        data_buffer.push_back(data_point);
+        if (data_buffer.size() > buffer_length) {
+            data_buffer.pop_front();
+        }
+    }
 
-	double calculateAverage() const {
-		// 计算非零元素的总和
-		double sum = std::accumulate(data_buffer.begin(), data_buffer.end(), 0.0,
-			[](double a, int b) { return b != 0 ? a + b : a; });
+    double calculateAverage() const {
+        // 计算非零元素的总和
+        double sum = std::accumulate(data_buffer.begin(), data_buffer.end(), 0.0,
+                                     [](double a, int b) { return b != 0 ? a + b : a; });
 
-		// 计算非零元素的数量
-		int non_zero_count = std::count_if(data_buffer.begin(), data_buffer.end(), [](int i) { return i != 0; });
+        // 计算非零元素的数量
+        int non_zero_count = std::count_if(data_buffer.begin(), data_buffer.end(), [](int i) { return i != 0; });
 
-		// 计算非零元素的平均值，避免除以零
-		return non_zero_count > 0 ? sum / non_zero_count : 0;
-	}
+        // 计算非零元素的平均值，避免除以零
+        return non_zero_count > 0 ? sum / non_zero_count : 0;
+    }
 
 private:
-	std::deque<int> data_buffer;
-	size_t buffer_length;
+    std::deque<int> data_buffer;
+    size_t buffer_length;
 };
 
 // 将RAW数据转换为BGR图像

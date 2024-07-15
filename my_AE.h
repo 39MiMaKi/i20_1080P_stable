@@ -8,8 +8,8 @@ const int min_exp = 4;
 
 const int target_brightness = 100;
 const int target_brightness_global = 40;
-const int SMALL_THRESHOLD = 5;  // Ğ¡ãĞÖµ£¬Äú¿ÉÒÔ¸ù¾İÊµ¼ÊĞèÒªµ÷Õû
-const int LARGE_THRESHOLD = 20; // ´óãĞÖµ£¬Äú¿ÉÒÔ¸ù¾İÊµ¼ÊĞèÒªµ÷Õû
+const int SMALL_THRESHOLD = 5;  // å°é˜ˆå€¼ï¼Œæ‚¨å¯ä»¥æ ¹æ®å®é™…éœ€è¦è°ƒæ•´
+const int LARGE_THRESHOLD = 20; // å¤§é˜ˆå€¼ï¼Œæ‚¨å¯ä»¥æ ¹æ®å®é™…éœ€è¦è°ƒæ•´
 
 double compute_normalized_brightness(const cv::Mat frame);
 
@@ -28,10 +28,10 @@ private:
     double Kp, Ki, Kd, last_t;
     double last_error;
     std::deque<double> errors;
-    bool needsAdjustment = true;  // ³õÊ¼×´Ì¬£¬±íÊ¾ĞèÒªµ÷Õû
-    int exposure_time = max_exp; //µ¥·½Ïò±Æ½ü ÆäÊµ²»±ØÒª
-    int consecutive_small_errors = 0; // ÓÃÓÚ¼ÆÊıÁ¬ĞøÎó²îĞ¡ÓÚĞ¡ãĞÖµµÄÖ¡Êı
-    const int CONSECUTIVE_COUNT_THRESHOLD = 5; // Á¬ĞøÖ¡ÊıµÄãĞÖµ£¬¿ÉÒÔ¸ù¾İĞèÒªµ÷Õû
+    bool needsAdjustment = true;  // åˆå§‹çŠ¶æ€ï¼Œè¡¨ç¤ºéœ€è¦è°ƒæ•´
+    int exposure_time = max_exp; //å•æ–¹å‘é€¼è¿‘ å…¶å®ä¸å¿…è¦
+    int consecutive_small_errors = 0; // ç”¨äºè®¡æ•°è¿ç»­è¯¯å·®å°äºå°é˜ˆå€¼çš„å¸§æ•°
+    const int CONSECUTIVE_COUNT_THRESHOLD = 5; // è¿ç»­å¸§æ•°çš„é˜ˆå€¼ï¼Œå¯ä»¥æ ¹æ®éœ€è¦è°ƒæ•´
 };
 
 double compute_normalized_brightness(const cv::Mat frame)
@@ -73,17 +73,17 @@ double PIDController::compute_new_exp(cv::Mat src, const cv::Rect face, double t
     double dt = t_now - last_t;
 
     if (abs(error) > LARGE_THRESHOLD) {
-        needsAdjustment = true;  // µ±Îó²î³¬¹ı´óãĞÖµÊ±£¬±ê¼ÇÎªĞèÒªµ÷Õû
-        consecutive_small_errors = 0;  // ÖØÖÃÁ¬ĞøĞ¡Îó²î¼ÆÊı
+        needsAdjustment = true;  // å½“è¯¯å·®è¶…è¿‡å¤§é˜ˆå€¼æ—¶ï¼Œæ ‡è®°ä¸ºéœ€è¦è°ƒæ•´
+        consecutive_small_errors = 0;  // é‡ç½®è¿ç»­å°è¯¯å·®è®¡æ•°
     }
     else if (abs(error) < SMALL_THRESHOLD) {
-        consecutive_small_errors++;  // µ±Îó²îĞ¡ÓÚĞ¡ãĞÖµÊ±£¬Ôö¼ÓÁ¬ĞøĞ¡Îó²î¼ÆÊı
+        consecutive_small_errors++;  // å½“è¯¯å·®å°äºå°é˜ˆå€¼æ—¶ï¼Œå¢åŠ è¿ç»­å°è¯¯å·®è®¡æ•°
         if (consecutive_small_errors >= CONSECUTIVE_COUNT_THRESHOLD) {
-            needsAdjustment = false;  // µ±Á¬ĞøÎó²îĞ¡ÓÚĞ¡ãĞÖµµÄÖ¡Êı³¬¹ıÉè¶¨ãĞÖµÊ±£¬±ê¼ÇÎª²»ĞèÒªµ÷Õû
+            needsAdjustment = false;  // å½“è¿ç»­è¯¯å·®å°äºå°é˜ˆå€¼çš„å¸§æ•°è¶…è¿‡è®¾å®šé˜ˆå€¼æ—¶ï¼Œæ ‡è®°ä¸ºä¸éœ€è¦è°ƒæ•´
         }
     }
     else {
-        consecutive_small_errors = 0;  // Îó²îÔÚ´óãĞÖµºÍĞ¡ãĞÖµÖ®¼äÔòÖØÖÃ¼ÆÊı
+        consecutive_small_errors = 0;  // è¯¯å·®åœ¨å¤§é˜ˆå€¼å’Œå°é˜ˆå€¼ä¹‹é—´åˆ™é‡ç½®è®¡æ•°
     }
 
     if (needsAdjustment) {
@@ -98,15 +98,15 @@ double PIDController::compute_new_exp(cv::Mat src, const cv::Rect face, double t
         double derivative = (error - last_error) / dt; //D
         double output = Kp * error + Ki * integral + Kd * derivative;
 
-        if (abs(error) > SMALL_THRESHOLD) {  // Ö»ÓĞµ±Îó²î³¬¹ıĞ¡ãĞÖµÊ±²Å½øĞĞµ÷Õû
+        if (abs(error) > SMALL_THRESHOLD) {  // åªæœ‰å½“è¯¯å·®è¶…è¿‡å°é˜ˆå€¼æ—¶æ‰è¿›è¡Œè°ƒæ•´
             exposure_time += output;
-            exposure_time = clamp(exposure_time, min_exp, max_exp);// ÏŞÖÆÆØ¹âÊ±¼ä·¶Î§
+            exposure_time = clamp(exposure_time, min_exp, max_exp);// é™åˆ¶æ›å…‰æ—¶é—´èŒƒå›´
         }
 
         last_error = error;
         last_t = t_now;
 
-        std::cout << "proposed exp = " << exposure_time << " error = " << error << " bright = " << current_brightness << " P = " << Kp * error << " I = " << Ki * integral << " D = " << Kd * derivative << std::endl;
+//        std::cout << "proposed exp = " << exposure_time << " error = " << error << " bright = " << current_brightness << " P = " << Kp * error << " I = " << Ki * integral << " D = " << Kd * derivative << std::endl;
     }
 
     return exposure_time;

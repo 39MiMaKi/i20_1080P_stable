@@ -26,22 +26,30 @@ typedef struct
 
     float activity;
 
-    float bre_quality;
-    float pul_quality;
+    float avg_act;
+    float vote;
 
     float face_x;
     float face_y;
     float face_w;
     float face_h;
 
-    float sleep_score;
-    float is_on_bed;
+    float chest_x;
+    float chest_y;
+    float chest_w;
+    float chest_h;
+
+    unsigned char sleep_score;
+    unsigned char is_on_bed;
     double timestamp;
 
     float fps;
-    int sn;
-    int bufferSize;
-}IBABY_MsgBreathResp_V5;//send to APP
+    unsigned short  exposure_time;
+    unsigned int sequence_number;
+    unsigned int buffer_size;
+    unsigned int version;
+    unsigned char reserved[8];
+}IBABY_MsgBreathResp_V7;//send to APP
 #pragma pack()
 
 struct Data_of_video
@@ -52,11 +60,11 @@ struct Data_of_video
     int state;
     int frame_idx;
 
-    IBABY_MsgBreathResp_V5 data_pack;
+    IBABY_MsgBreathResp_V7 data_pack;
 
     // 构造函数
     Data_of_video()
-        : timestamp(0.0), state(0), frame_idx(0)
+            : timestamp(0.0), state(0), frame_idx(0)
     {
         memset(im_bgr, 0, sizeof(im_bgr));
         memset(eyes_coor, 0, sizeof(eyes_coor));
@@ -74,13 +82,11 @@ struct send_to_i20
 
     // 构造函数
     send_to_i20(int e_time = 0, int f = 0, int f0 = 0, int f1 = 0, int f2 = 0, int f3 = 0, bool run_mon = false, bool use_static = false)
-        : exp_time(e_time), fps(f), run_monitoring(run_mon), use_static_face(use_static) {
+            : exp_time(e_time), fps(f), run_monitoring(run_mon), use_static_face(use_static) {
         face[0] = f0;
         face[1] = f1;
         face[2] = f2;
         face[3] = f3;
     }
 };
-
-
 

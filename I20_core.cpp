@@ -835,9 +835,7 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-                cv::Mat gray = cv::Mat(npu_size.height, npu_size.width, CV_8UC1, (void *) frame->virAddr);
-                ISP_brightness_gain = Auto_brightness_control(gray, frame_idx);
-                set_Auto_EXP(129);//防止过曝欠曝导致检测不到
+                set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
 

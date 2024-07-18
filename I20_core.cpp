@@ -561,7 +561,6 @@ int Auto_brightness_control(cv::Mat gray, int frame_idx) {
 
 
 void set_Auto_EXP() {
-    uchar brightnessGain = 128;
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
@@ -579,7 +578,6 @@ void set_Auto_EXP() {
     EXP_info.AeIntegrationTimeUnit = IMPISPAEIntegrationTimeUnit::ISP_CORE_EXPR_UNIT_LINE;
 
     IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
-    IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &brightnessGain);
 }
 
 static int thread_exposure() {
@@ -597,41 +595,36 @@ static int thread_exposure() {
     Data_of_yuv frame_temp;
     int ret;
     double t_last = (double) cv::getTickCount();
-    for (int frame_idx = 0;run_flag.load(std::memory_order_acquire);frame_idx++) {
-        if (!exp_flag.load(std::memory_order_acquire)) {
-            // get NV12 frame
-            ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-            if (ret < 0) {
-                IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
-                return NULL;
-            }
-
-            // calculate FPS
-            double t_now_ = (double) cv::getTickCount();
-            double t_s = (t_now_ - t_last) / cv::getTickFrequency();
-            real_fps_exposure = 1 / t_s;
-            t_last = t_now_;
-
-            cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *)frame->virAddr);
-            uchar YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
-            frame_temp.im_yuv = cv::Mat(1,frame->size, CV_32SC1, (void *)frame->virAddr);
-            frame_temp.size = frame->size;
-            frame_temp.timeStamp = frame->timeStamp;
-
-            /*release frame*/
-            ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-            if (ret < 0) {
-                IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
-                return NULL;
-            }
-            IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
-            video_buf_exposure.push_back(frame_temp.clone());
-            if (video_buf_exposure.size() > 3) {
-                video_buf_exposure.pop_front(frame_temp);
-            }
-//            cout << "real fps of exposure: " << real_fps_exposure << endl;
+    for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
+        // get NV12 frame
+        ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+        if (ret < 0) {
+            IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
+            return NULL;
         }
+        // calculate FPS
+        double t_now_ = (double) cv::getTickCount();
+        double t_s = (t_now_ - t_last) / cv::getTickFrequency();
+        real_fps_exposure = 1 / t_s;
+        t_last = t_now_;
 
+        cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *) frame->virAddr);
+        uchar YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
+        frame_temp.im_yuv = cv::Mat(1, frame->size, CV_32SC1, (void *) frame->virAddr);
+        frame_temp.size = frame->size;
+        frame_temp.timeStamp = frame->timeStamp;
+
+        /*release frame*/
+        ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+        if (ret < 0) {
+            IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
+            return NULL;
+        }
+        IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
+        video_buf_exposure.push_back(frame_temp.clone());
+        if (video_buf_exposure.size() > 2) {
+            video_buf_exposure.pop_front(frame_temp);
+        }
     }
 }
 
@@ -762,8 +755,8 @@ static int thread_NPU() {
 
     bool detect_face = true; // 初始设置为 true，意味着第一帧执行人脸检测
     int detect_face_count = 0;
-//    mosseTracker tracker;
-    KCFTracker tracker( true, false);
+
+    KCFTracker tracker(true, false);
     cv::Rect roi_rect = cv::Rect(0, 0, 0, 0);
     float vote_score = -2;//意义不明的-2
     double t_last = (double) cv::getTickCount();
@@ -772,15 +765,15 @@ static int thread_NPU() {
         if (best_face_box.track_id != previous_largest_face_id) {
             std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
                       << std::endl;
+//            exp_flag.store(false, std::memory_order_release);
             rotation_angle = -1;
             face_boxes.clear();
             detect_face_count = 0;
-            while (!video_buf_exposure.empty()) {
-                video_buf_exposure.pop_front(yuv_data);
-            }
-            tracker = KCFTracker(true, false);
-
-            exp_flag.store(true, std::memory_order_release);
+//            while (!video_buf_exposure.empty()) {
+//                video_buf_exposure.pop_front(yuv_data);
+//            }
+            tracker.init_flag = false;
+            roi_rect = cv::Rect(0, 0, 0, 0);
             det_angle_flag.store(true, std::memory_order_release);
             /*ID has changed, detect direction*/
             std::map<int, int> angleVotes;
@@ -790,22 +783,24 @@ static int thread_NPU() {
                 for (int i = 0; i < fps / 3; i++)//检测5次 并不是连续5帧，因为每次检测耗时较长
                 {
                     /*get a NV12 frame*/
-                    ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-                    if (ret < 0) {
-                        IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
-                        return NULL;
+                    if (video_buf_exposure.empty()) {
+                        continue;
                     }
-
-                    magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
+                    video_buf_exposure.pop_front_clone(yuv_data);
+//                    ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+//                    if (ret < 0) {
+//                        IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
+//                        return NULL;
+//                    }
+                    magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) yuv_data.im_yuv.data,
                                           NV12_mem_size);
 
                     /*release frame*/
-                    ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-                    if (ret < 0) {
-                        IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
-                        return NULL;
-                    }
-
+//                    ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+//                    if (ret < 0) {
+//                        IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
+//                        return NULL;
+//                    }
                     /*padding & affine*/
                     ret = warp_resize(full_image, padding_full_image, &padding_param);
                     ret = warp_affine(padding_full_image, affine_full_image,
@@ -835,6 +830,9 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
+                cv::Mat gray = cv::Mat(yuv_data.height, yuv_data.width, CV_8UC1, (void *) yuv_data.im_yuv.data);
+                uchar YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
+                IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
                 set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
@@ -846,20 +844,22 @@ static int thread_NPU() {
             std::map<int, int> faceIdVotes;
             for (int i = 0; i < fps; ++i) {
                 /*get a NV12 frame*/
-                ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-                if (ret < 0) {
-                    IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
-                    return NULL;
+                if (video_buf_exposure.empty()) {
+                    usleep(10);
+                    continue;
                 }
-                t_now = frame->timeStamp;
-                magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
+                video_buf_exposure.pop_front_clone(yuv_data);
+
+                t_now = yuv_data.timeStamp;
+                magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) yuv_data.im_yuv.data,
+                                      NV12_mem_size);
 
                 /*release frame*/
-                ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-                if (ret < 0) {
-                    IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
-                    return NULL;
-                }
+//                ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+//                if (ret < 0) {
+//                    IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
+//                    return NULL;
+//                }
 
                 /*padding & affine*/
                 ret = warp_resize(full_image, padding_full_image, &padding_param);
@@ -919,7 +919,7 @@ static int thread_NPU() {
             }
             previous_largest_face_id = mostVotedId; // Update the previous ID
             std::cout << "Selected ID: " << mostVotedId << " with " << maxVotesId << " votes." << std::endl;
-            exp_flag.store(false, std::memory_order_release);
+//            exp_flag.store(true, std::memory_order_release);
             continue;
         }
         /*下面是正常流程*/
@@ -936,10 +936,8 @@ static int thread_NPU() {
         t_last = t_now_;
 
         /*这步copy可能是不必要的 是否可以让tensor直接指向viraddr answer:不能，tensor只能指向nmem上的地址*/
-//        magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
-//        t_now = frame->timeStamp;
         magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) yuv_data.im_yuv.data, NV12_mem_size);
-        t_now = yuv_data.timeStamp;
+//        t_now = yuv_data.timeStamp;
 
         /*padding & affine*/
         ret = warp_resize(full_image, padding_full_image, &padding_param);
@@ -949,7 +947,8 @@ static int thread_NPU() {
         cv::Mat gray = cv::Mat(padding_wh, padding_wh, CV_8UC1, (void *) affine_full_image.mudata<uint8_t>());
         gray.convertTo(gray, CV_32F, 1.0f / 255.0f);
 
-//        if (!detect_face_count) {
+        // detect_face_count == 0检测人脸
+        if (!detect_face_count) {
             rotation_frameinfo.width = padding_wh;
             rotation_frameinfo.height = padding_wh;
             rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
@@ -964,85 +963,44 @@ static int thread_NPU() {
 
             roi = best_face_box.face_roi;
 
-            if (calculateArea(roi) != 0) {
-                roi = face_filter.calculate(roi, t_now);
-//                roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
-////                std::cout << "tracker initing" << endl;
-//                tracker.init(roi_rect, gray);
-////                std::cout << "tracker inited!" << "roi_rect = " << roi_rect << endl;
-//                detect_face_count++;
-                roi_nopad = roi;//要传给其他线程
+            if (calculateArea(roi) != 0) {  // 检测到人脸
+//                roi = face_filter.calculate(roi, t_now);
+                if (tracker.init_flag) {  // 如果已经初始化过tracker
+                    cv::Rect temp_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+                    cv::Rect intersection = temp_rect & roi_rect;
+                    cv::Rect unionRect = temp_rect | roi_rect;
+                    float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
+                    if (iou > 0.8f) {  // 当交集/并集大于0.8时，更新tracker，否则重新初始化tracker
+                        roi_rect = tracker.update(gray);
+//                        tracker.tracking(gray, roi_rect);
+                    } else {
+                        roi_rect = temp_rect;
+                        tracker.init(roi_rect, gray);
+//                        tracker.init(gray,roi_rect);
+                    }
+                } else {
+                    roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+                    tracker.init(roi_rect, gray);
+//                    tracker.init(gray,roi_rect);
+                    detect_face_count++;
+                }
             } else {
-//                detect_face_count = 0;
-                roi_nopad = roi;// 0,0,0,0
+                detect_face_count = 0;
             }
-//        } else {
-////            std::cout << "tracker updating!" << endl;
-//            roi_rect = tracker.update(gray);
-////            std::cout << "tracker updated!" << "roi_rect = " << roi_rect << endl;
-//            roi.x0 = roi_rect.x;
-//            roi.y0 = roi_rect.y;
-//            roi.x1 = roi_rect.x + roi_rect.width;
-//            roi.y1 = roi_rect.y + roi_rect.height;
-//            roi_nopad = roi;//要传给其他线程
-//            detect_face_count++;
-//        }
-//        if (detect_face_count > 10) {
-//            detect_face_count = 0;
-//        }
-//        roi_nopad = roi;
-//        cout << "real_fps_NPU = " << real_fps_NPU << endl;
-        //else
-        //{
-        //    //加一个判断吧
-        //    {
-        //        checkAndCorrectBox(roi, padding_wh, padding_wh);
-
-        //        /*start crop_resize*/
-        //        boxs.clear();
-        //        boxs.push_back(roi);
-
-        //        tensors.clear();
-        //        tensors.push_back(crop_resize_patch);//这里其实有一点笨
-        //        ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
-
-        //        uint8_t* gray_addr = crop_resize_patch.mudata<uint8_t>();
-        //        for (int i = 0; i < patch_mem_size; ++i)
-        //            model_input_addr[i * 4] = gray_addr[i];
-
-        //        //debug看模型输入
-        //        /*cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
-        //        std::vector<cv::Mat> channels(3);
-        //        cv::split(im, channels);
-        //        std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
-        //        cv::imwrite(file_name, channels.at(0));*/
-
-        //        struct timeval tv;
-        //        uint64_t time_last;
-        //        double time_ms;
-
-        //        gettimeofday(&tv, NULL);
-        //        time_last = tv.tv_sec * 1000000 + tv.tv_usec;
-
-        //        /*run mobile net*/
-        //        model->run();
-
-        //        gettimeofday(&tv, NULL);
-        //        time_last = tv.tv_sec * 1000000 + tv.tv_usec - time_last;
-        //        time_ms = time_last * 1.0 / 1000;
-
-        //        /*get output*/
-        //        std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
-        //        magik::venus::memcopy(scores, (void*)output_ptr.get()->mudata<float>(), 2 * sizeof(float));
-
-        //        softmax(scores);
-        //        voteSystem.updateVote(*scores);
-        //        vote_score = voteSystem.getCurrentVote();
-
-        //        std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = " << scores->x << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
-        //    }
-        //}
-        //detect_face = !detect_face;
+        } else {
+            roi_rect = tracker.update(gray);
+//            tracker.tracking(gray, roi_rect);
+            detect_face_count++;
+        }
+        if (detect_face_count > 10) {
+            detect_face_count = 0;
+        }
+        roi.x0 = roi_rect.x;
+        roi.y0 = roi_rect.y;
+        roi.x1 = roi_rect.x + roi_rect.width;
+        roi.y1 = roi_rect.y + roi_rect.height;
+        roi_nopad = roi;//要传给其他线程
+        cout << "real_fps_NPU = " << real_fps_NPU << endl;
 
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
         int y = static_cast<int>(roi_nopad.y0);
@@ -1060,14 +1018,17 @@ static int thread_NPU() {
         }
     }
 
-    sample_ivs_facedet_stop(chn_for_npu, facecap_interface);
+    sample_ivs_facedet_stop(chn_for_npu, facecap_interface
+    );
 
     sample_ivs_facedet_exit(grp_num);
 
     ret = venus::venus_deinit();
     if (0 != ret) {
-        fprintf(stderr, "venus deinit failed.\n");
-        return ret;
+        fprintf(stderr,
+                "venus deinit failed.\n");
+        return
+                ret;
     }
 
     return 0;
@@ -1324,7 +1285,8 @@ static int thread_pre_proc() {
 
 // 打包版本号函数
 unsigned int pack_version(unsigned char major, unsigned char minor, unsigned char patch, unsigned char build) {
-    return ((unsigned int)major << 24) | ((unsigned int)minor << 16) | ((unsigned int)patch << 8) | (unsigned int)build;
+    return ((unsigned int) major << 24) | ((unsigned int) minor << 16) | ((unsigned int) patch << 8) |
+           (unsigned int) build;
 }
 
 static int thread_algorithm() {

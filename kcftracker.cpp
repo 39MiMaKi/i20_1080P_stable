@@ -117,6 +117,7 @@ KCFTracker::KCFTracker(bool hog, bool fixed_window, bool multiscale, bool lab) {
 
 // Initialize tracker 
 void KCFTracker::init(const cv::Rect &roi, cv::Mat image) {
+    init_flag = true;
     _roi = roi;
     assert(roi.width >= 0 && roi.height >= 0);
     _tmpl = getFeatures(image, true);

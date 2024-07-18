@@ -78,7 +78,7 @@ cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 const uint fps = 15;
 const uint vote_size = fps * 10;
 const int grp_num = 0;
-const int chn_for_npu = 0;
+const int chn_for_npu = 2;
 const int num_iterations = 5;  // 例如，进行5次迭代
 
 static float real_fps_read_raw = 0.0f;
@@ -113,18 +113,24 @@ struct Data_of_yuv {
     cv::Mat im_yuv;  // YUV图像
     int frame_idx;  // 帧索引
 
+    uint32_t width;            /**< 帧宽 */
+    uint32_t height;            /**< 帧高 */
+    uint32_t pixfmt;            /**< 帧的图像格式 */
     uint32_t size;  // 帧所占用空间大小
 
     int64_t timeStamp;  // 时间戳
 
     // Constructor
-    Data_of_yuv() : im_yuv(), frame_idx(0), size(0), timeStamp(0) {}
+    Data_of_yuv() : im_yuv(), frame_idx(0), width(0), height(0), pixfmt(0), size(0), timeStamp(0) {}
 
     // Method to clone the data (for deep copy)
     Data_of_yuv clone() const {
         Data_of_yuv copy;
         copy.im_yuv = this->im_yuv.clone();  // Deep copy of cv::Mat
         copy.frame_idx = this->frame_idx;
+        copy.width = this->width;
+        copy.height = this->height;
+        copy.pixfmt = this->pixfmt;
         copy.size = this->size;
         copy.timeStamp = this->timeStamp;
         return copy;
@@ -144,9 +150,10 @@ struct Data_of_bgr {
     cv::Rect chest;
     float votescore;
     int exposure_time;
+
     // 默认构造函数
     Data_of_bgr()
-            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),exposure_time(0) {}
+            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f), exposure_time(0) {}
 
     // 深拷贝方法
     Data_of_bgr clone() const {
@@ -183,7 +190,7 @@ struct Data_of_NPU {
     {}
 };
 
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0),0.0f, 0);//NPU to algorithm
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0);//NPU to algorithm
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
 
@@ -196,8 +203,9 @@ std::atomic<bool> algorithm_init_done_flag(false); // 确保内存对齐
 alignas(std::atomic<bool>)
 std::atomic<bool> det_angle_flag(true); // 确保内存对齐
 alignas(std::atomic<bool>)
-std::atomic<bool> exp_flag(true); // 确保内存对齐
-
+std::atomic<bool> exp_flag(false); // 确保内存对齐
+alignas(std::atomic<bool>)
+std::atomic<bool> exp_finished_flag(true); // 确保内存对齐
 /*socket*/
 //socket_server server(PORT_of_video);
 

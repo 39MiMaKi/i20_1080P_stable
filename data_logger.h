@@ -34,9 +34,9 @@ std::string format_time(const std::chrono::system_clock::time_point& time, const
     struct tm timeinfo;
 
 #ifdef _WIN32
-    localtime_s(&timeinfo, &as_time_t); // Windows Ê¹ÓÃ localtime_s
+    localtime_s(&timeinfo, &as_time_t); // Windows ä½¿ç”¨ localtime_s
 #else
-    localtime_r(&as_time_t, &timeinfo); // Linux Ê¹ÓÃ localtime_r
+    localtime_r(&as_time_t, &timeinfo); // Linux ä½¿ç”¨ localtime_r
 #endif
 
     std::ostringstream oss;
@@ -48,26 +48,26 @@ std::string format_time(const std::chrono::system_clock::time_point& time, const
 // Class responsible for data management and file operations
 class DataLogger {
 private:
-    const std::string Path; // Â·¾¶ÓÃÓÚ´æ·ÅÎÄ¼ş
-    std::string Filename; // ¸ßÆµÎÄ¼şÃû
+    const std::string Path; // è·¯å¾„ç”¨äºå­˜æ”¾æ–‡ä»¶
+    std::string Filename; // é«˜é¢‘æ–‡ä»¶å
     std::ofstream File;
-    std::vector<FrameData> frameBuffer; // ÓÃÓÚ´æ´¢Êı¾İµÄ»º³åÇø
-    std::vector<std::string> processedFiles; // ÓÃÓÚ´æ´¢´¦Àí¹ıµÄÎÄ¼şÃû
-    const int highFreqInterval = 60; // ¸ßÆµÎÄ¼şĞ´Èë¼ä¸ô£¨Ãë£©
-    const int frameRate = 15; // Ö¡ÂÊ
-    const int framesPerInterval = frameRate * highFreqInterval; // Ã¿¸ö¼ä¸ôµÄÖ¡Êı
+    std::vector<FrameData> frameBuffer; // ç”¨äºå­˜å‚¨æ•°æ®çš„ç¼“å†²åŒº
+    std::vector<std::string> processedFiles; // ç”¨äºå­˜å‚¨å¤„ç†è¿‡çš„æ–‡ä»¶å
+    const int highFreqInterval = 60; // é«˜é¢‘æ–‡ä»¶å†™å…¥é—´éš”ï¼ˆç§’ï¼‰
+    const int frameRate = 15; // å¸§ç‡
+    const int framesPerInterval = frameRate * highFreqInterval; // æ¯ä¸ªé—´éš”çš„å¸§æ•°
 
-    int frameCounter = 0; // Ö¡¼ÆÊıÆ÷
+    int frameCounter = 0; // å¸§è®¡æ•°å™¨
 
     FileManager fileManager;
     system_clock::time_point lastUpdate;
 
     FrameData processFrameData(const std::vector<FrameData>& dataBuffer) {
         if (dataBuffer.empty()) {
-            return FrameData(0, 0, 0.0f, false, false); // ·µ»ØÒ»¸ö¿ÕµÄ FrameData ¶ÔÏó
+            return FrameData(0, 0, 0.0f, false, false); // è¿”å›ä¸€ä¸ªç©ºçš„ FrameData å¯¹è±¡
         }
 
-        // ³õÊ¼»¯¾ÛºÏÊı¾İµÄ±äÁ¿
+        // åˆå§‹åŒ–èšåˆæ•°æ®çš„å˜é‡
         int totalRespRate = 0;
         int totalHeartRate = 0;
         float totalActivityLevel = 0.0;
@@ -77,7 +77,7 @@ private:
         int sleepStateCount = 0;
         int inViewCount = 0;
 
-        // ±éÀú dataBuffer ÖĞµÄËùÓĞÖ¡Êı¾İ
+        // éå† dataBuffer ä¸­çš„æ‰€æœ‰å¸§æ•°æ®
         for (const auto& data : dataBuffer) {
             if (data.respirationRate > 0) {
                 totalRespRate += data.respirationRate;
@@ -95,7 +95,7 @@ private:
             inViewCount += data.inView;
         }
 
-        // ¼ÆËãÆ½¾ùÖµºÍ¶àÊıÖµ
+        // è®¡ç®—å¹³å‡å€¼å’Œå¤šæ•°å€¼
         int avgRespRate = (countRespRate > 0) ? totalRespRate / countRespRate : 0;
         int avgHeartRate = (countHeartRate > 0) ? totalHeartRate / countHeartRate : 0;
         float avgActivityLevel = (countActivityLevel > 0) ? totalActivityLevel / countActivityLevel : 0.0f;
@@ -126,27 +126,27 @@ private:
         for (const std::string& tmpFile : tmpFiles) {
             if (!tmpFile.empty()) {
                 Filename = tmpFile;
-                std::string finalName = finalizeFile();  // ´¦ÀíÎÄ¼ş²¢»ñÈ¡×îÖÕÎÄ¼şÃû
-                processedFiles.push_back(finalName);  // ´æ´¢×îÖÕÎÄ¼şÃû
+                std::string finalName = finalizeFile();  // å¤„ç†æ–‡ä»¶å¹¶è·å–æœ€ç»ˆæ–‡ä»¶å
+                processedFiles.push_back(finalName);  // å­˜å‚¨æœ€ç»ˆæ–‡ä»¶å
             }
         }
     }
 
     // Writes data to file
     void writeData(const FrameData& data) {
-        // ¼ì²éÎÄ¼şÊÇ·ñÒÑ¾­´ò¿ª
+        // æ£€æŸ¥æ–‡ä»¶æ˜¯å¦å·²ç»æ‰“å¼€
         if (!File.is_open()) {
-            // ³¢ÊÔ´ò¿ªÎÄ¼ş£¬ÒÔ×·¼ÓÄ£Ê½
+            // å°è¯•æ‰“å¼€æ–‡ä»¶ï¼Œä»¥è¿½åŠ æ¨¡å¼
             File.open(Filename, std::ios::out | std::ios::app);
 
-            // ¼ì²éÎÄ¼şÊÇ·ñÊÇĞÂ´´½¨µÄ£¨ÎÄ¼ş´óĞ¡Îª0£©
+            // æ£€æŸ¥æ–‡ä»¶æ˜¯å¦æ˜¯æ–°åˆ›å»ºçš„ï¼ˆæ–‡ä»¶å¤§å°ä¸º0ï¼‰
             if (File.tellp() == 0) {
-                // Ğ´Èë±êÌâĞĞ
+                // å†™å…¥æ ‡é¢˜è¡Œ
                 File << "timestamp,rr,hr,act,awake,inbed\n";
             }
         }
 
-        // Ğ´ÈëÊı¾İ
+        // å†™å…¥æ•°æ®
         File << format_time(data.timestamp, "%Y-%m-%d %H:%M:%S") << "," << data.respirationRate << ","
             << data.heartRate << "," << data.activityLevel << ","
             << data.sleepState << "," << data.inView << "\n";
@@ -160,18 +160,18 @@ private:
         if (newHour) {
             lastUpdate = now;
 
-            // Èç¹ûÎÄ¼şÊÇ¿ªÆôµÄ£¬ÏÈ¹Ø±ÕËü
+            // å¦‚æœæ–‡ä»¶æ˜¯å¼€å¯çš„ï¼Œå…ˆå…³é—­å®ƒ
             if (File.is_open()) {
                 File.close();
             }
 
-            std::string finalName = finalizeFile();  // ´¦ÀíÎÄ¼ş²¢»ñÈ¡×îÖÕÎÄ¼şÃû
-            processedFiles.push_back(finalName);  // ´æ´¢×îÖÕÎÄ¼şÃû
+            std::string finalName = finalizeFile();  // å¤„ç†æ–‡ä»¶å¹¶è·å–æœ€ç»ˆæ–‡ä»¶å
+            processedFiles.push_back(finalName);  // å­˜å‚¨æœ€ç»ˆæ–‡ä»¶å
 
-            updateFilename();  // ´´½¨ĞÂÎÄ¼şÃû
+            updateFilename();  // åˆ›å»ºæ–°æ–‡ä»¶å
         }
 
-        // Ğ´ÈëÊı¾İ
+        // å†™å…¥æ•°æ®
         writeData(data);
     }
 
@@ -187,8 +187,8 @@ public:
         : Path(Path),
         lastUpdate(system_clock::now()),
         fileManager(Path) {
-        processAllTmpFiles();  // ´¦ÀíËùÓĞ.tmpÎÄ¼ş
-        updateFilename();  // ´´½¨ĞÂÎÄ¼ş
+        processAllTmpFiles();  // å¤„ç†æ‰€æœ‰.tmpæ–‡ä»¶
+        updateFilename();  // åˆ›å»ºæ–°æ–‡ä»¶
     }
 
     void accumulateAndProcessFrameData(const FrameData& data) {
@@ -196,13 +196,13 @@ public:
         frameCounter++;
 
         if (frameCounter >= framesPerInterval) {
-            // ´¦ÀíÕâÀÛ¼ÆµÄÖ¡Êı¾İ²¢»ñÈ¡¾ÛºÏ½á¹û
+            // å¤„ç†è¿™ç´¯è®¡çš„å¸§æ•°æ®å¹¶è·å–èšåˆç»“æœ
             FrameData aggregatedData = processFrameData(frameBuffer);
 
-            // µ÷ÓÃ logData ´«Èë¾ÛºÏºóµÄÊı¾İ
+            // è°ƒç”¨ logData ä¼ å…¥èšåˆåçš„æ•°æ®
             logData(aggregatedData);
 
-            // ÖØÖÃ¼ÆÊıÆ÷ºÍÇå¿Õ»º³åÇø
+            // é‡ç½®è®¡æ•°å™¨å’Œæ¸…ç©ºç¼“å†²åŒº
             frameCounter = 0;
             frameBuffer.clear();
         }
@@ -212,10 +212,10 @@ public:
         std::vector<std::string> temp;
         if (!processedFiles.empty())
         {
-            temp = processedFiles; // ¸´ÖÆÎÄ¼şÃûÁĞ±í
-            processedFiles.clear(); // Çå¿ÕÔ­ÁĞ±í
+            temp = processedFiles; // å¤åˆ¶æ–‡ä»¶ååˆ—è¡¨
+            processedFiles.clear(); // æ¸…ç©ºåŸåˆ—è¡¨
         }
-        return temp; // ·µ»Ø¸´ÖÆµÄÁĞ±í
+        return temp; // è¿”å›å¤åˆ¶çš„åˆ—è¡¨
     }
 
     // Destructor

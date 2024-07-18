@@ -21,36 +21,36 @@ class FileManager {
 public:
     FileManager(const std::string& directory) : dirPath(directory) {}
 
-    // Windows °æ±¾µÄ GetAllFiles ºÍ GetAllFormatFiles
+    // Windows ç‰ˆæœ¬çš„ GetAllFiles å’Œ GetAllFormatFiles
 #ifdef _WIN32
-     // »ñÈ¡ËùÓĞµÄÎÄ¼şÃû
+     // è·å–æ‰€æœ‰çš„æ–‡ä»¶å
     void GetAllFiles(const std::string& path, std::vector<std::string>& files) {
-        intptr_t hFile;  // Ê¹ÓÃ intptr_t ÀàĞÍ
+        intptr_t hFile;  // ä½¿ç”¨ intptr_t ç±»å‹
         _finddata_t fileinfo;
-        std::string searchPath = path + "\\*";  // ¹¹½¨ËÑË÷Â·¾¶
+        std::string searchPath = path + "\\*";  // æ„å»ºæœç´¢è·¯å¾„
 
         hFile = _findfirst(searchPath.c_str(), &fileinfo);
-        if (hFile == -1L) {  // ¼ì²éÊÇ·ñ³É¹¦´ò¿ªÄ¿Â¼
+        if (hFile == -1L) {  // æ£€æŸ¥æ˜¯å¦æˆåŠŸæ‰“å¼€ç›®å½•
             std::cerr << "Error opening directory: " << searchPath << std::endl;
             return;
         }
 
         do {
             if (strcmp(fileinfo.name, ".") != 0 && strcmp(fileinfo.name, "..") != 0) {
-                std::string fullPath = path + "\\" + fileinfo.name;  // ¹¹½¨ÍêÕûÂ·¾¶
+                std::string fullPath = path + "\\" + fileinfo.name;  // æ„å»ºå®Œæ•´è·¯å¾„
                 if (fileinfo.attrib & _A_SUBDIR) {
-                    GetAllFiles(fullPath, files);  // µİ¹éµ÷ÓÃÒÔ±éÀú×ÓÄ¿Â¼
+                    GetAllFiles(fullPath, files);  // é€’å½’è°ƒç”¨ä»¥éå†å­ç›®å½•
     }
                 else {
-                    files.push_back(fullPath);  // ½«ÎÄ¼şÂ·¾¶Ìí¼Óµ½ÏòÁ¿ÖĞ
+                    files.push_back(fullPath);  // å°†æ–‡ä»¶è·¯å¾„æ·»åŠ åˆ°å‘é‡ä¸­
                 }
 }
-        } while (_findnext(hFile, &fileinfo) == 0);  // ¼ÌĞøÑ°ÕÒÏÂÒ»¸öÎÄ¼ş»òÄ¿Â¼
+        } while (_findnext(hFile, &fileinfo) == 0);  // ç»§ç»­å¯»æ‰¾ä¸‹ä¸€ä¸ªæ–‡ä»¶æˆ–ç›®å½•
 
-        _findclose(hFile);  // ¹Ø±Õ²éÕÒ¾ä±ú
+        _findclose(hFile);  // å…³é—­æŸ¥æ‰¾å¥æŸ„
     }
 
-    // »ñÈ¡ÌØ¶¨¸ñÊ½µÄÎÄ¼şÃû
+    // è·å–ç‰¹å®šæ ¼å¼çš„æ–‡ä»¶å
     void GetAllFormatFiles(const std::string& path, std::vector<std::string>& files, const std::string& format) {
         intptr_t hFile;
         _finddata_t fileinfo;
@@ -71,7 +71,7 @@ public:
         _findclose(hFile);
     }
 #else
-// Linux °æ±¾µÄ GetAllFiles ºÍ GetAllFormatFiles
+// Linux ç‰ˆæœ¬çš„ GetAllFiles å’Œ GetAllFormatFiles
     void GetAllFiles(const std::string& path, std::vector<std::string>& files) {
         DIR* dir = opendir(path.c_str());
         if (dir == nullptr) {
@@ -81,13 +81,13 @@ public:
 
         struct dirent* entry;
         while ((entry = readdir(dir)) != nullptr) {
-            if (entry->d_type == DT_REG) { // Èç¹ûÊÇÒ»¸öÎÄ¼ş
+            if (entry->d_type == DT_REG) { // å¦‚æœæ˜¯ä¸€ä¸ªæ–‡ä»¶
                 files.push_back(path + "/" + entry->d_name);
             }
-            else if (entry->d_type == DT_DIR) { // Èç¹ûÊÇÒ»¸öÄ¿Â¼
+            else if (entry->d_type == DT_DIR) { // å¦‚æœæ˜¯ä¸€ä¸ªç›®å½•
                 std::string name = entry->d_name;
                 if (name != "." && name != "..") {
-                    GetAllFiles(path + "/" + name, files); // µİ¹éµ÷ÓÃ
+                    GetAllFiles(path + "/" + name, files); // é€’å½’è°ƒç”¨
                 }
             }
         }
@@ -104,16 +104,16 @@ public:
 
         struct dirent* entry;
         while ((entry = readdir(dir)) != nullptr) {
-            if (entry->d_type == DT_REG) { // Èç¹ûÊÇÒ»¸öÎÄ¼ş
+            if (entry->d_type == DT_REG) { // å¦‚æœæ˜¯ä¸€ä¸ªæ–‡ä»¶
                 std::string filename = entry->d_name;
-                if (filename.find(format) != std::string::npos) { // ¼ì²éÎÄ¼ş¸ñÊ½
+                if (filename.find(format) != std::string::npos) { // æ£€æŸ¥æ–‡ä»¶æ ¼å¼
                     files.push_back(path + "/" + filename);
                 }
             }
-            else if (entry->d_type == DT_DIR) { // Èç¹ûÊÇÒ»¸öÄ¿Â¼
+            else if (entry->d_type == DT_DIR) { // å¦‚æœæ˜¯ä¸€ä¸ªç›®å½•
                 std::string name = entry->d_name;
                 if (name != "." && name != "..") {
-                    GetAllFormatFiles(path + "/" + name, files, format); // µİ¹éµ÷ÓÃ
+                    GetAllFormatFiles(path + "/" + name, files, format); // é€’å½’è°ƒç”¨
                 }
             }
         }
@@ -122,7 +122,7 @@ public:
     }
 #endif
 
-    // ÖØÔØgetAllFilesº¯Êı£¬½ÓÊÜ¿ÉÑ¡µÄÎÄ¼ş¸ñÊ½²ÎÊı
+    // é‡è½½getAllFileså‡½æ•°ï¼Œæ¥å—å¯é€‰çš„æ–‡ä»¶æ ¼å¼å‚æ•°
     std::vector<std::string> getAllFiles(const std::string& path, const std::string& format = "") {
         std::vector<std::string> files;
         if (format.empty()) {
@@ -134,36 +134,36 @@ public:
         return files;
     }
 
-    // É¾³ı¹ı¾ÉµÄÎÄ¼ş
+    // åˆ é™¤è¿‡æ—§çš„æ–‡ä»¶
     void deleteOldCSVFiles(int daysToKeep) {
-        auto files = getAllFiles(dirPath, ".csv"); // Ö¸¶¨¸ñÊ½Îª.csv
+        auto files = getAllFiles(dirPath, ".csv"); // æŒ‡å®šæ ¼å¼ä¸º.csv
         deleteOldFiles(files, daysToKeep);
     }
 
 private:
     std::string dirPath;
 
-    // ½âÎöÎÄ¼şÃûÖĞµÄÈÕÆÚ£¬²¢·µ»Øtime_t¸ñÊ½µÄÊ±¼ä
+    // è§£ææ–‡ä»¶åä¸­çš„æ—¥æœŸï¼Œå¹¶è¿”å›time_tæ ¼å¼çš„æ—¶é—´
     time_t parseFilenameToTime(const std::string& filepath) {
-        // ²éÕÒ×îºóÒ»¸ö·´Ğ±¸ÜµÄÎ»ÖÃ
+        // æŸ¥æ‰¾æœ€åä¸€ä¸ªåæ–œæ çš„ä½ç½®
         size_t lastSlashPos = filepath.rfind('\\');
         if (lastSlashPos == std::string::npos) {
             std::cerr << "Invalid file path: " << filepath << std::endl;
             return -1;
         }
 
-        // ´ÓÕÒµ½µÄÎ»ÖÃÌáÈ¡ÎÄ¼şÃû
+        // ä»æ‰¾åˆ°çš„ä½ç½®æå–æ–‡ä»¶å
         std::string filename = filepath.substr(lastSlashPos + 1);
 
-        // ÏÖÔÚ£¬ÌáÈ¡ÈÕÆÚ²¿·Ö
+        // ç°åœ¨ï¼Œæå–æ—¥æœŸéƒ¨åˆ†
         std::string datePart = filename.substr(5, 15);  // "YYYYMMDD_HHMM"
 
-        // ½âÎöÈÕÆÚºÍÊ±¼ä
+        // è§£ææ—¥æœŸå’Œæ—¶é—´
         std::tm tm = {};
         std::stringstream ss(datePart);
         ss >> std::get_time(&tm, "%Y%m%d_%H%M");
 
-        // ¼ì²é½âÎöÊÇ·ñ³É¹¦
+        // æ£€æŸ¥è§£ææ˜¯å¦æˆåŠŸ
         if (ss.fail()) {
             std::cerr << "Date parsing failed for: " << filename << std::endl;
             return -1;
@@ -172,10 +172,10 @@ private:
         return std::mktime(&tm);
     }
 
-    // É¾³ı¾ÉÎÄ¼ş
+    // åˆ é™¤æ—§æ–‡ä»¶
     void deleteOldFiles(const std::vector<std::string>& files, int daysToKeep) {
         std::time_t now = std::time(nullptr);
-        std::time_t cutoff = now - (daysToKeep * 24 * 60 * 60); // ½«±£ÁôÌìÊı×ª»»ÎªÃë
+        std::time_t cutoff = now - (daysToKeep * 24 * 60 * 60); // å°†ä¿ç•™å¤©æ•°è½¬æ¢ä¸ºç§’
 
         for (const std::string& file : files) {
             std::time_t fileTime = parseFilenameToTime(file);

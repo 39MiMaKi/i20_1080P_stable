@@ -6,9 +6,9 @@ socket_client::socket_client(const int port, const char* IP)
     this->server_addr.sin_port = htons(port);
    // this->server_addr.sin_addr.S_un.S_addr = inet_addr(IP);
 
-    //CInitSock(2, 2);//ÉèÖÃ°æ±¾ĞÅÏ¢
+    //CInitSock(2, 2);//è®¾ç½®ç‰ˆæœ¬ä¿¡æ¯
 
-    socket_client::socket_of_server = socket(AF_INET, SOCK_STREAM, 0);// ´´½¨Ì×½Ú×Ö 
+    socket_client::socket_of_server = socket(AF_INET, SOCK_STREAM, 0);// åˆ›å»ºå¥—èŠ‚å­— 
 
     if (socket_client::socket_of_server < 0)
     {
@@ -33,7 +33,7 @@ socket_client::socket_client(const int port, const char* IP)
 
 void socket_client::socket_close()
 {
-    close(socket_client::socket_of_server);// ¹Ø±ÕÌ×½Ú×Ö 
+    close(socket_client::socket_of_server);// å…³é—­å¥—èŠ‚å­— 
 }
 
 int socket_client::send_data(const char* buff, int len)

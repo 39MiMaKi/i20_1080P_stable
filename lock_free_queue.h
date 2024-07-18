@@ -9,7 +9,7 @@ struct qnode {
     ElemType _data;
 
     qnode() : _next(nullptr) {}
-    qnode(const ElemType& data) : _data(data), _next(nullptr) {} // Ìá¹©Ò»¸öÓÃÓÚ³õÊ¼»¯Êı¾İµÄ¹¹Ôìº¯Êı
+    qnode(const ElemType& data) : _data(data), _next(nullptr) {} // æä¾›ä¸€ä¸ªç”¨äºåˆå§‹åŒ–æ•°æ®çš„æ„é€ å‡½æ•°
 };
 
 template <typename ElemType>
@@ -17,12 +17,12 @@ class lock_free_queue {
 private:
     std::atomic<qnode<ElemType>*> _head;
     std::atomic<qnode<ElemType>*> _tail;
-    std::atomic<int> _count;  // Ô­×Ó¼ÆÊıÆ÷
+    std::atomic<int> _count;  // åŸå­è®¡æ•°å™¨
 
 public:
     lock_free_queue() {
         _head = _tail = new qnode<ElemType>;
-        _count = 0;  // ³õÊ¼»¯¼ÆÊıÆ÷
+        _count = 0;  // åˆå§‹åŒ–è®¡æ•°å™¨
     }
 
     ~lock_free_queue() {
@@ -41,11 +41,11 @@ public:
                 _tail.compare_exchange_weak(old_t, old_t->_next.load());
                 old_t = _tail.load();
             }
-            expected = nullptr;  // ÖØĞÂÉèÖÃÆÚÍûµÄÖµÎªnullptr
+            expected = nullptr;  // é‡æ–°è®¾ç½®æœŸæœ›çš„å€¼ä¸ºnullptr
         } while (!old_t->_next.compare_exchange_weak(expected, p));
 
         _tail.compare_exchange_strong(old_t, p);
-        _count.fetch_add(1, std::memory_order_relaxed);  // Ôö¼Ó¼ÆÊıÆ÷
+        _count.fetch_add(1, std::memory_order_relaxed);  // å¢åŠ è®¡æ•°å™¨
     }
 
     bool pop_front(ElemType& e) {
@@ -64,7 +64,7 @@ public:
         } while (!_head.compare_exchange_strong(head, next));
 
         delete head;
-        _count.fetch_sub(1, std::memory_order_relaxed);  // ¼õÉÙ¼ÆÊıÆ÷
+        _count.fetch_sub(1, std::memory_order_relaxed);  // å‡å°‘è®¡æ•°å™¨
         return true;
     }
 
@@ -77,14 +77,14 @@ public:
             next = head->_next.load();
 
             if (next == nullptr) {
-                return false; // ¶ÓÁĞÎª¿Õ
+                return false; // é˜Ÿåˆ—ä¸ºç©º
             }
 
-            e = next->_data.clone(); // Éî¿½±´Êı¾İ
+            e = next->_data.clone(); // æ·±æ‹·è´æ•°æ®
         } while (!_head.compare_exchange_strong(head, next));
 
-        delete head; // É¾³ı¾ÉµÄÍ·½Úµã
-        _count.fetch_sub(1, std::memory_order_relaxed); // ¼õÉÙ¼ÆÊıÆ÷
+        delete head; // åˆ é™¤æ—§çš„å¤´èŠ‚ç‚¹
+        _count.fetch_sub(1, std::memory_order_relaxed); // å‡å°‘è®¡æ•°å™¨
         return true;
     }
 

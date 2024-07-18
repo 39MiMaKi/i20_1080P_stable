@@ -3,16 +3,16 @@
 #include <iostream>
 #include <math.h>
 
-template<typename X, typename T>//X,TÊÇÂË²¨Æ÷ÊäÈë,ºÍÊ±¼ä´ÁµÄÊı¾İÀàĞÍ
+template<typename X, typename T>//X,Tæ˜¯æ»¤æ³¢å™¨è¾“å…¥,å’Œæ—¶é—´æˆ³çš„æ•°æ®ç±»å‹
 class _1EuroFilter
 {
 public:
-	_1EuroFilter(float Fcmin, float beta);//Fcmin ÊÇ×îĞ¡½ØÖ¹ÆµÂÊ  beta ÊÇËÙ¶ÈÏµÊı
+	_1EuroFilter(float Fcmin, float beta);//Fcmin æ˜¯æœ€å°æˆªæ­¢é¢‘ç‡  beta æ˜¯é€Ÿåº¦ç³»æ•°
 	X calculate(X input, T timestamp);
 
 private:
-	T this_timestamp;//ÕâÒ»¸ö²ÉÑùµãµÄÊ±¼ä´Á
-	T last_timestamp;//ÉÏÒ»¸ö²ÉÑùµãµÄÊ±¼ä´Á
+	T this_timestamp;//è¿™ä¸€ä¸ªé‡‡æ ·ç‚¹çš„æ—¶é—´æˆ³
+	T last_timestamp;//ä¸Šä¸€ä¸ªé‡‡æ ·ç‚¹çš„æ—¶é—´æˆ³
 	
 	float Fcmin;
 	float beta;
@@ -43,15 +43,15 @@ X _1EuroFilter<X, T>::calculate(X x, T timestamp)
 	last_timestamp = this_timestamp;
 	this_timestamp = timestamp;
 
-	T Te = this_timestamp - last_timestamp;//²ÉÑùÖÜÆÚ
+	T Te = this_timestamp - last_timestamp;//é‡‡æ ·å‘¨æœŸ
 
-	float dx = (x - last_output) / Te;//ÊäÈëµÄÎ¢·Ö
+	float dx = (x - last_output) / Te;//è¾“å…¥çš„å¾®åˆ†
 
-	float Fc = Fcmin + beta * abs(dx);//½ØÖ¹ÆµÂÊ
+	float Fc = Fcmin + beta * abs(dx);//æˆªæ­¢é¢‘ç‡
 
-	float t = 1 / (2 * 3.14 * Fc);//Ê±¼ä³£Êı
+	float t = 1 / (2 * 3.14 * Fc);//æ—¶é—´å¸¸æ•°
 
-	float alpha = 1 / (1 + (t / Te));//Æ½»¬Òò×Ó
+	float alpha = 1 / (1 + (t / Te));//å¹³æ»‘å› å­
 
 	last_output = alpha * x + (1 - alpha) * last_output;
 

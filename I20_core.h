@@ -75,6 +75,9 @@ cv::Size algorithm_size(raw_size.width / 4, raw_size.height / 4);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 
+cv::Scalar lower_hsv = cv::Scalar(0, 20, 50);
+cv::Scalar upper_hsv = cv::Scalar(20, 255, 255);
+
 const uint fps = 15;
 const uint vote_size = fps * 10;
 const int grp_num = 0;
@@ -108,7 +111,7 @@ struct Data_of_raw {
     }
 };
 
-/*This structure is used to transfer data between read_raw and pre_proc threads*/
+
 struct Data_of_yuv {
     cv::Mat im_yuv;  // YUV图像
     int frame_idx;  // 帧索引
@@ -202,10 +205,8 @@ alignas(std::atomic<bool>)
 std::atomic<bool> algorithm_init_done_flag(false); // 确保内存对齐
 alignas(std::atomic<bool>)
 std::atomic<bool> det_angle_flag(true); // 确保内存对齐
-alignas(std::atomic<bool>)
-std::atomic<bool> exp_flag(false); // 确保内存对齐
-alignas(std::atomic<bool>)
-std::atomic<bool> exp_finished_flag(true); // 确保内存对齐
+std::atomic<float> skin_detection_result(0);// 0 ��ʾδ���, 1 ��ʾ��⵽, -1 ��ʾδ��⵽
+
 /*socket*/
 //socket_server server(PORT_of_video);
 

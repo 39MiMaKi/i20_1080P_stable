@@ -2,167 +2,218 @@
 
 breath::breath(const cv::Size frame_size, const int fps)
 {
-	param.fps = fps;
-	param.frame_size = frame_size;
+	this->fps = fps;
+	this->frame_size = frame_size;
 
-	gen_bbox(param.frame_size.width, param.frame_size.height, param.bbox);
+	//this->bbox_size = std::vector<int>{ 30, 60, 90 }; // {30, 40, 60}
+	//this->bbox_size = std::vector<int>{ 10, 20, 40, 80 }; // {30, 40, 60}
+	//this->bbox_size = std::vector<int>{ 15, 80, 100}; // {30, 40, 60}
+	//this->bbox_step = std::vector<double>{ 1, 0.5, 0.25 }; // {1, 0.5, 0.25}
+	//this->bbox_step = std::vector<double>{ 1, 0.5, 0.5}; // {1, 0.5, 0.25}
+	this->bbox_size = std::vector<int>{ 10, 20, 40, 80 }; // {30, 40, 60}
+	this->bbox_step = std::vector<double>{ 1, 1, 1, 0.5 }; // {1, 0.5, 0.25}
+	gen_bbox(frame_size.width, frame_size.height, bbox);
+	cv::createHanningWindow(hann_im, frame_size, CV_32FC1);
+	// std::cout << bbox.size() << std::endl;
 
-	//gen_accumap();
-	param.motion_len = 3 * fps; // 3 sec length
-	param.localtrace_resp_len = 15 * fps; // 15 sec length
-	//param.localtrace_acti_len = 10 * fps; // 10 sec length
-	param.localtrace_acti_len = 5 * fps; // 10 sec length
+	gen_accumap();
 
-	param.detrend_mat = createC(param.motion_len, 1, 100);
-	param.hann = create_hann(param.localtrace_resp_len);
+	float data[3] = { 0.5, 0, -0.5 };
+	this->kernel_dy = cv::Mat(3, 1, CV_32FC1, data);
+	this->kernel_dx = cv::Mat(1, 3, CV_32FC1, data);
 
-	param.globaltrace_resprate_len = fps * 5; // 3-sec buffer
-	param.globaltrace_activity_len = fps * 1; // 3-sec buffer
+	this->kernel_dy = cv::Mat(3, 1, CV_32FC1);
+	this->kernel_dy.at<float>(0, 0) = 0.5;
+	this->kernel_dy.at<float>(1, 0) = 0.0;
+	this->kernel_dy.at<float>(2, 0) = -0.5;
 
-	param.activity_thr_low = 0.1; // activity threshold low
-	param.activity_thr_hig = 20; // activity threshold high
-	param.breathrate_minmax_thr = 10; // 5 bpm contrast
-	param.qual_thr = 5; // 5;
-	param.faceroi_thr = 0.8;
-	param.face_present_thr = fps * 60 * 2; // 2 min
+	this->kernel_dx = cv::Mat(1, 3, CV_32FC1);
+	this->kernel_dx.at<float>(0, 0) = 0.5;
+	this->kernel_dx.at<float>(0, 1) = 0.0;
+	this->kernel_dx.at<float>(0, 2) = -0.5;
+
+
+	this->motion_len = 3 * fps; // 3 sec length
+	this->localtrace_resp_len = 15 * fps; // 10 sec length
+	this->localtrace_acti_len = 10 * fps; // 10 sec length
+
+	this->detrend_mat = createC(this->motion_len, 1, 100);
+	this->hann = create_hann(localtrace_resp_len);
+
+	this->globaltrace_resprate_len = fps * 5; // 3-sec buffer
+	this->globaltrace_activity_len = fps * 1; // 3-sec buffer
+
+	this->activity_thr_low = 0; // activity threshold low
+	this->activity_thr_hig = 100; // activity threshold high
+	this->breathrate_minmax_thr = 5; // 5 bpm contrast
+	this->qual_thr = 5; // 5;
+	this->faceroi_thr = 0.8;
+	this->face_present_thr = fps * 60 * 2; // 2 min
+
 }
 
-breath_info breath::detect(const cv::Mat rgb, const cv::Rect faceroi , const cv::Rect chestroi)
+/***************************************************************
+**** generate breath informatics *******************************
+***************************************************************/
+breath_info breath::gen_breath(const cv::Mat gray, const cv::Rect roi)
 {
-	// update chest roi
-	//cv::Rect chestroi = update_chestroi(rgb, faceroi);
-
 	// update frame buffer
-	update_frame_buffer(rgb, imbuf);
+	update_frame_buffer(gray, frame_pre, frame_cur);
 
 	// generate local shifts
-	std::vector<cv::Mat> shifts = gen_xy_shifts(imbuf, chestroi);
-	
-	// generate breath trace
-	cv::Mat breath_trace = gen_breath_trace(shifts.at(0), faceroi, chestroi);
-	
-	// generate activity
-	float activity = gen_activity_trace(shifts.at(1));
+	gen_xy_shifts(frame_pre, frame_cur, roi, localshift_ang);
 
-	// generate breath rate
-	//int breathrate = calc_breathrate(breath_trace, activity);
-	int breathrate = calc_breathrate(breath_trace, 5);
+	// generate local traces
+	gen_local_traces(localshift_ang, localtrace_resp, localtrace_acti);
 
-	modify_breathshape(breath_trace);
-
-	//// face check
-	//face_flag = faceroi.empty() ? face_flag + 1 : 0;
-	//if (face_flag > param.face_present_thr)
-	//{
-	//	face_flag = param.face_present_thr;
-	//	breathrate = 0;
-	//	breath_trace.setTo(0);
-	//}
-
-	// temporal accumulate
-	concatenate(breath_trace, breath_signal, 1 * 60 * param.fps); // generate breath signal
-	concatenate(activity, activity_signal, 1 * 60 * param.fps); // generat activity signal
-	concatenate((float)breathrate, breath_rates, 1 * 60 * param.fps); // generat activity signal
-
-	// set breath_info
 	breath_info bi;
-	bi.breath_signal = breath_signal;
-	bi.breath_rates = breath_rates;
-	bi.activity_signal = activity_signal;
-	bi.faceroi = faceroi;
-	bi.chestroi = chestroi;
-	bi.bbox_select = bbox_select;
+
+	// generate breath signal
+	gen_global_breath(localtrace_resp, bi.breath);
+	/*if(!bi.breath.empty())
+		std::cout << "breath = " << bi.breath.at<float>(0,0) << std::endl;*/
+	// generate activity
+	calc_activity(localtrace_acti, bi.activity);
+	// generate breathing rate
+	calc_breathrate(bi.breath, bi.activity, bi.breathrate, bi.quality);
+	// modify breath signal shape
+	modify_breathshape(bi.breath);
+	
+	concatenate(bi.breath, bi.breath_signal, 1 * 60 * fps); // generate breath signal
+	concatenate(bi.activity, bi.activity_signal, 1 * 60 * fps); // generat activity signal
+	concatenate(bi.quality, bi.quality_signal, 1 * 60 * fps); // generat activity signal
 
 	return bi;
 }
 
-cv::Rect breath::update_chestroi(const cv::Mat frame, const cv::Rect faceroi)
-{
-	cv::Rect chestroi;
-
-	if (!faceroi.empty())
-	{
-		chestroi = cv::Rect(faceroi.x - faceroi.width * 1, faceroi.y - faceroi.height * 1, faceroi.width * 3, faceroi.height * 3);
-		//chestroi = cv::Rect(faceroi.x - faceroi.width * 1, faceroi.y + faceroi.height * 1, faceroi.width * 3, faceroi.height * 1);
-		chestroi = chestroi & cv::Rect(0, 0, frame.cols, frame.rows);
-	}
-
-	return chestroi;
-}
-
-void breath::update_frame_buffer(const cv::Mat frame, std::deque<cv::Mat>& imbuf)
+/***************************************************************
+**** update frame pairs ****************************************
+***************************************************************/
+void breath::update_frame_buffer(const cv::Mat frame, cv::Mat& frame_pre, cv::Mat& frame_cur)
 {
 	if (frame.empty()) return;
-
-	cv::Mat gray, grayf;
 
 	// check frame channel
 	if (frame.channels() > 1)
 	{
 		cv::cvtColor(frame, gray, cv::COLOR_RGB2GRAY);
-		gray.convertTo(grayf, CV_32FC1, (float)1. / 255); // convert uint8 to float32, 255 to 1
+
+		// convert uint8 to float32, 255 to 1
+		gray.convertTo(grayf, CV_32FC1, (float)1. / 255);
 	}
 	else
 	{
-		frame.convertTo(grayf, CV_32FC1, (float)1. / 255); // convert uint8 to float32, 255 to 1
+		// convert uint8 to float32, 255 to 1
+		frame.convertTo(grayf, CV_32FC1, (float)1. / 255);
 	}
+
 	// normalize local intensity
 	// cv::divide(grayf, cv::mean(grayf), grayf);
 
-	imbuf.push_back(grayf);
-	if (imbuf.size() == 4) // N-1 frames buffer
+	// update previous frame and current frame
+	if (frame_pre.empty() && frame_cur.empty())
 	{
-		imbuf.pop_front();
-	}
-}
-
-std::vector<cv::Mat> breath::gen_xy_shifts(const std::deque<cv::Mat> imbuf, const cv::Rect roi)
-{
-	if (imbuf.size() < 2)
-	{
-		cv::Mat localda = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-		cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-
-		return std::vector<cv::Mat>{localda, localdt};
+		grayf.copyTo(frame_pre);
+		grayf.copyTo(frame_cur);
 	}
 	else
 	{
-		cv::Mat frame_sub = imbuf.at(0) - imbuf.at(imbuf.size() - 1);
-		cv::Mat frame_add = (imbuf.at(0) + imbuf.at(imbuf.size() - 1)) / 2;
+		frame_cur.copyTo(frame_pre);
+		grayf.copyTo(frame_cur);
+	}
+}
 
-		cv::Mat dx, dy, dt;
-		cv::filter2D(frame_add, dx, CV_32FC1, param.kernel_dx, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
-		cv::filter2D(frame_add, dy, CV_32FC1, param.kernel_dy, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
+/***************************************************************
+**** generate local shifts *************************************
+***************************************************************/
+void breath::gen_y_shifts(const cv::Mat frame_pre, const cv::Mat frame_cur, cv::Mat& localshift)
+{
+	if (frame_pre.empty() || frame_cur.empty())
+	{
+		localshift = cv::Mat::zeros(bbox.size(), 1, CV_32FC1);
+	}
+	else
+	{
+		cv::Mat frame_sub = frame_pre - frame_cur;
+		cv::Mat frame_add = frame_pre + frame_cur;
+
+		cv::filter2D(frame_add, dy, CV_32FC1, kernel_dy, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
+		cv::divide(frame_sub, frame_add + 1e-3, dt);
+
+		cv::multiply(dy, dy, dydy); cv::integral(dydy, idydy, CV_32FC1);
+		cv::multiply(dy, dt, dydt);	cv::integral(dydt, idydt, CV_32FC1);
+
+
+		localshift = cv::Mat::zeros(bbox.size(), 1, CV_32FC1);
+
+		float* idydy_data = (float*)idydy.data;
+		float* idydt_data = (float*)idydt.data;
+        int bbox_size = bbox.size();
+		for (int i = 0; i < bbox_size; i++)
+		{
+			int x1 = bbox.at(i).x; int x2 = bbox.at(i).x + bbox.at(i).width - 1;
+			int y1 = bbox.at(i).y; int y2 = bbox.at(i).y + bbox.at(i).height - 1;
+
+			float sum_dydy = idydy_data[(y2 + 1) * idydy.cols + (x2 + 1)] + idydy_data[(y1)*idydy.cols + (x1)]
+				- idydy_data[(y2 + 1) * idydy.cols + (x1)] - idydy_data[(y1)*idydy.cols + (x2 + 1)];
+
+			float sum_dydt = idydt_data[(y2 + 1) * idydt.cols + (x2 + 1)] + idydt_data[(y1)*idydt.cols + (x1)]
+				- idydt_data[(y2 + 1) * idydt.cols + (x1)] - idydt_data[(y1)*idydt.cols + (x2 + 1)];
+
+			float a = ((y2 - y1) * (x2 - x1));
+
+			float v = sum_dydt / (sum_dydy + a * 1e-3);
+
+			localshift.at<float>(i, 0) = v;// / (1e-3 + sqrt(u * u + v * v));// ;
+
+		}
+
+	}
+}
+
+/***************************************************************
+**** generate local shifts *************************************
+***************************************************************/
+void breath::gen_xy_shifts(const cv::Mat frame_pre, const cv::Mat frame_cur, const cv::Rect roi, cv::Mat& localshift_ang)
+{
+	if (frame_pre.empty() || frame_cur.empty())
+	{
+		localshift_ang = cv::Mat::zeros(bbox.size(), 1, CV_32FC1);
+	}
+	else
+	{
+		frame_sub = frame_pre - frame_cur;
+		frame_add = (frame_pre + frame_cur) / 2;
+
+		cv::filter2D(frame_add, dx, CV_32FC1, kernel_dx, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
+		cv::filter2D(frame_add, dy, CV_32FC1, kernel_dy, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
 		cv::divide(frame_sub, frame_add + 1e-3, dt);
 
 		// check RoI
-		/*
 		if (!roi.empty())
 		{
 			cv::Mat mask = cv::Mat::zeros(dt.size(), CV_32FC1);
 			mask(roi & cv::Rect(0, 0, dx.cols, dy.rows)).setTo(1);
-			mask(faceroi2 & cv::Rect(0, 0, dx.cols, dy.rows)).setTo(0);
-			cv::multiply(dt, mask, dt);
+			cv::multiply(dt, mask, dt);//dt roi内置为1
 		}
-		*/
 
-		cv::Mat dydy, dydt, dxdx, dxdt, dxdy;
-		cv::Mat idydy, idydt, idxdx, idxdt, idxdy, idt;
 		cv::multiply(dy, dy, dydy); cv::integral(dydy, idydy, CV_32FC1);
 		cv::multiply(dy, dt, dydt);	cv::integral(dydt, idydt, CV_32FC1);
 		cv::multiply(dx, dx, dxdx); cv::integral(dxdx, idxdx, CV_32FC1);
 		cv::multiply(dx, dt, dxdt); cv::integral(dxdt, idxdt, CV_32FC1);
 		cv::multiply(dx, dy, dxdy); cv::integral(dxdy, idxdy, CV_32FC1);
+
 		cv::integral(dt, idt, CV_32FC1);
 
-		cv::Mat localda = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-		cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+		localshift_ang = cv::Mat::zeros(bbox.size(), 1, CV_32FC1);
+		localshift_mag = cv::Mat::zeros(bbox.size(), 1, CV_32FC1);
+		localdt = cv::Mat::zeros(bbox.size(), 1, CV_32FC1);
 
-        int param_bbox_size = param.bbox.size();
-		for (int i = 0; i < param_bbox_size; i++)
+        int bbox_size = bbox.size();
+		for (int i = 0; i < bbox_size; i++)
 		{
-			int x1 = param.bbox.at(i).x; int x2 = param.bbox.at(i).x + param.bbox.at(i).width - 1;
-			int y1 = param.bbox.at(i).y; int y2 = param.bbox.at(i).y + param.bbox.at(i).height - 1;
+			int x1 = bbox.at(i).x; int x2 = bbox.at(i).x + bbox.at(i).width - 1;
+			int y1 = bbox.at(i).y; int y2 = bbox.at(i).y + bbox.at(i).height - 1;
 
 			float sum_dydt = idydt.at<float>(y2 + 1, x2 + 1) + idydt.at<float>(y1, x1) - idydt.at<float>(y2 + 1, x1) - idydt.at<float>(y1, x2 + 1);
 			float sum_dydy = idydy.at<float>(y2 + 1, x2 + 1) + idydy.at<float>(y1, x1) - idydy.at<float>(y2 + 1, x1) - idydy.at<float>(y1, x2 + 1);
@@ -171,297 +222,201 @@ std::vector<cv::Mat> breath::gen_xy_shifts(const std::deque<cv::Mat> imbuf, cons
 			float sum_dxdy = idxdy.at<float>(y2 + 1, x2 + 1) + idxdy.at<float>(y1, x1) - idxdy.at<float>(y2 + 1, x1) - idxdy.at<float>(y1, x2 + 1);
 			float sum_dt = idt.at<float>(y2 + 1, x2 + 1) + idt.at<float>(y1, x1) - idt.at<float>(y2 + 1, x1) - idt.at<float>(y1, x2 + 1);
 
+			//float a  = bbox.at(i).width * bbox.at(i).height;
+			//float vy = sum_dydt / (1e-3 * a + sum_dydy);
+			//float vx = sum_dxdt / (1e-3 * a + sum_dxdx);
+
 			float ux = (-sum_dxdy * sum_dydt + sum_dydy * sum_dxdt) / (sum_dxdx * sum_dydy - sum_dxdy * sum_dxdy + 1e-6);
 			float uy = (-sum_dxdy * sum_dxdt + sum_dxdx * sum_dydt) / (sum_dxdx * sum_dydy - sum_dxdy * sum_dxdy + 1e-6);
 
 			std::complex<float> complex(ux, uy);
-			localda.at<float>(i, 0) = std::arg(complex)* std::abs(complex); // uy;
-			localdt.at<float>(i, 0) = 100 * sum_dt / param.bbox.at(i).area();
-		}
-		//localshift_mag = localshift_mag / (1e-3 + cv::norm(localshift_mag, cv::NORM_L2));
-		//cv::multiply(localshift_ang, localshift_mag, localshift_ang);
+			localshift_ang.at<float>(i, 0) = std::arg(complex);// (std::log(1 + std::abs(complex))); //(std::exp(std::abs(complex))-1);//  std::tanh(std::arg(complex));
+			localshift_mag.at<float>(i, 0) = std::abs(complex);
+			localdt.at<float>(i, 0) = 100 * sum_dt / bbox.at(i).area();
 
-		return std::vector<cv::Mat>{localda, localdt};
+
+			//localshift_ang.at<float>(i, 0) = std::arg(complex) * std::abs(complex);
+			//localshift_ang.at<float>(i, 0) = std::tanh(std::arg(complex)) * (std::log(1 + std::abs(complex)));
+
+			//std::cout << std::arg(complex) << "  " << std::tanh(std::arg(complex)) << std::endl;
+		}
+
+		// cv::normalize(localshift_mag, localshift_mag, 0, 1, cv::NORM_MINMAX);
+		localshift_mag = localshift_mag / (1e-3 + cv::norm(localshift_mag, cv::NORM_L2));
+		cv::multiply(localshift_ang, localshift_mag, localshift_ang);
+		//localshift_ang = localshift_ang / (1e-3 + cv::norm(localshift_mag, cv::NORM_L2));
+
 	}
 }
 
-std::vector<cv::Mat> breath::gen_y_shifts(const cv::Mat frame_pre, const cv::Mat frame_cur, const cv::Rect roi)
+/***************************************************************
+**** generate local traces *************************************
+***************************************************************/
+void breath::gen_local_traces(const cv::Mat localshift_ang, cv::Mat& localtrace_resp, cv::Mat& localtrace_acti)
 {
-	if (frame_pre.empty() || frame_cur.empty())
-	{
-		cv::Mat localshift = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-		cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+	//if (localshift_ang.empty()) return;
 
-		return std::vector<cv::Mat>{localshift, localdt};
-	}
-	else
-	{
-		cv::Mat frame_sub = frame_pre - frame_cur;
-		cv::Mat frame_add = frame_pre + frame_cur;
-
-		cv::Mat dy, dt, dydy, dydt;
-		cv::Mat idydy, idydt, idt;
-
-		cv::filter2D(frame_add, dy, CV_32FC1, param.kernel_dy, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
-		cv::divide(frame_sub, frame_add + 1e-3, dt);
-
-		cv::multiply(dy, dy, dydy); cv::integral(dydy, idydy, CV_32FC1);
-		cv::multiply(dy, dt, dydt);	cv::integral(dydt, idydt, CV_32FC1);
-		cv::integral(dt, idt, CV_32FC1);
-
-		cv::Mat localshift = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-		cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-
-		float* idydy_data = (float*)idydy.data;
-		float* idydt_data = (float*)idydt.data;
-
-        int param_bbox_size = param.bbox.size();
-		for (int i = 0; i < param_bbox_size; i++)
-		{
-			int x1 = param.bbox.at(i).x; int x2 = param.bbox.at(i).x + param.bbox.at(i).width - 1;
-			int y1 = param.bbox.at(i).y; int y2 = param.bbox.at(i).y + param.bbox.at(i).height - 1;
-
-			float sum_dydy = idydy_data[(y2 + 1) * idydy.cols + (x2 + 1)] + idydy_data[(y1)*idydy.cols + (x1)]
-				- idydy_data[(y2 + 1) * idydy.cols + (x1)] - idydy_data[(y1)*idydy.cols + (x2 + 1)];
-
-			float sum_dydt = idydt_data[(y2 + 1) * idydt.cols + (x2 + 1)] + idydt_data[(y1)*idydt.cols + (x1)]
-				- idydt_data[(y2 + 1) * idydt.cols + (x1)] - idydt_data[(y1)*idydt.cols + (x2 + 1)];
-
-			float sum_dt = idt.at<float>(y2 + 1, x2 + 1) + idt.at<float>(y1, x1) - idt.at<float>(y2 + 1, x1) - idt.at<float>(y1, x2 + 1);
-
-			float v = sum_dydt / (sum_dydy + 1e-6);
-
-			localshift.at<float>(i, 0) = v;// / (1e-3 + sqrt(u * u + v * v));// ;
-			localdt.at<float>(i, 0) = 100 * sum_dt / param.bbox.at(i).area();
-		}
-
-		return std::vector<cv::Mat>{localshift, localdt};
-	}
-}
-
-cv::Mat breath::gen_breath_trace(const cv::Mat localshift, const cv::Rect faceroi, const cv::Rect chestroi)
-{
-	update_buf(localshift, localtrace_shift, param.motion_len, true);
+	// update respiratory traces
+	//cv::normalize(localshift_ang, localshift_ang_n, 1, 0, cv::NORM_L2);
+	update_buf(localshift_ang, localtrace_ang, motion_len, true);
 
 	// detrend and denoise
-	if (localtrace_shift.cols == param.motion_len)
+	if (localtrace_ang.cols == motion_len)
 	{
 		// remove non-respiratory components
-		detrend(localtrace_shift, param.detrend_mat);
+		localtrace_ang_d = localtrace_ang.clone();
+		detrend(localtrace_ang_d, detrend_mat);
 
-		// generate local resp
-		update_buf(localtrace_shift, localtrace_resp, param.localtrace_resp_len, false);
-	}
-
-	if (localtrace_resp.cols != param.localtrace_resp_len)
-	{
-		return cv::Mat();
+		// update local breath & activity traces
+		update_buf(localtrace_ang_d, localtrace_resp, localtrace_resp_len, false);
 	}
 
-	// select by RoI
-	cv::Mat localtrace_sel;
-	if (faceroi.empty())
-	{
-		localtrace_sel = localtrace_resp.clone();
-	}
-	else
-	{
-		bbox_select.clear();
-        int param_bbox_size = param.bbox.size();
-		for (int i = 0; i < param_bbox_size; i++)
-		{
-			//float ratio_chest = ((float)(chestroi & param.bbox.at(i)).area() / (float)param.bbox.at(i).area());
-			//float ratio_face = ((float)(faceroi & param.bbox.at(i)).area() / (float)param.bbox.at(i).area());
-			//if (ratio_face < 0.5)
-			//{
-				bbox_select.push_back(param.bbox.at(i));
-				localtrace_sel.push_back(localtrace_resp.row(i));
-			//}
-		}
-	}
+	// update activity traces
+	update_buf(localdt, localtrace_acti, localtrace_acti_len, true);
+}
 
-	if (localtrace_sel.empty())
-	{
-		return cv::Mat();
-	}
+/***************************************************************
+**** generate global breath signal *****************************
+***************************************************************/
+void breath::gen_global_breath(const cv::Mat trace, cv::Mat& breath)
+{
+	if (trace.cols != localtrace_resp_len) return;
 
 	// normalize local signals
-	cv::Mat localtrace_sel_n = localtrace_sel.clone();
-	for (int i = 0; i < localtrace_sel_n.rows; i++)
+	trace_n = trace.clone();
+
+
+	for (int i = 0; i < trace_n.rows; i++)
 	{
-		cv::Scalar avg, stddev;
-		cv::meanStdDev(localtrace_sel_n.row(i), avg, stddev);
-		localtrace_sel_n.row(i) = (localtrace_sel_n.row(i) - avg[0]) / (1 + stddev[0]);
+		cv::meanStdDev(trace_n.row(i), avg, stddev);
+		trace_n.row(i) = (trace_n.row(i) - avg[0]) / (1 + stddev[0]);
 	}
 
 	// correct sign
-	cv::Mat trace_ac;
-	if (!breath_trace_ref.empty())
+	if (!breath_ref.empty())
 	{
-		cv::gemm(localtrace_sel_n, breath_trace_ref, 1, cv::Mat(), 0, trace_ac, cv::GEMM_2_T);
+		cv::gemm(trace_n, breath_ref, 1, cv::Mat(), 0, trace_ac, cv::GEMM_2_T);
 	}
 	else
 	{
-		trace_ac = cv::Mat::ones(localtrace_sel_n.rows, 1, CV_32FC1);
+		trace_ac = cv::Mat::ones(trace_n.rows, 1, CV_32FC1);
 	}
 
-	// refine softmask
-	cv::Mat softmask;
+	// breath signal (weighted combination & normalization)
+	
+	//cv::divide(trace_ac, cv::norm(trace_ac, cv::NORM_L2) + 1, softmask);
 	cv::normalize(trace_ac, softmask, 1, 0, cv::NORM_L2);
-	// softmask = refine_mask(softmask);
-
-	// generate breath trace
-	cv::Mat breath_trace;
-	cv::gemm(softmask, localtrace_sel_n, 1, cv::Mat(), 0, breath_trace, cv::GEMM_1_T);
+	
+	// refine softmask
+	softmask = refine_mask(softmask);
+	
+	cv::gemm(softmask, trace_n, 1, cv::Mat(), 0, breath, cv::GEMM_1_T);
+	cv::meanStdDev(breath, avg, stddev);
+	breath = (breath - avg[0]) / (1 + stddev[0]); // + 1e-6
+	
+	// update reference breath
+	// cv::hconcat(breath_ref.colRange(1, breath_ref.cols), breath.col(breath.cols - 1), breath_ref);
+	//cv::hconcat(breath.colRange(1, breath.cols), breath.col(breath.cols - 1), breath_ref);
+	//cv::hconcat(breath.colRange(1, breath.cols), cv::Mat::zeros(1, 1, CV_32FC1), breath_ref);
 
 	/*
-	cv::Mat breath_trace;
-	cv::Mat sort_idx;
-	cv::sortIdx(trace_ac, sort_idx, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
-	
-	int select_topK = 20;
-	if (select_topK < sort_idx.rows)
+	// mask quality metric
+	update_buf(softmask, softmask_acc, 10 * fps, false);
+
+	quals = cv::Mat::zeros(softmask_acc.rows, 1, CV_32FC1);
+	for (int i = 0; i < softmask_acc.rows; i++)
 	{
-		cv::Mat breath_sel;
-		for (int i = 0; i < select_topK; i++)
-		{
-			breath_sel.push_back(localtrace_sel_n.row(sort_idx.at<int>(i, 0)));
-		}
-		cv::reduce(breath_sel, breath_trace, 0, cv::REDUCE_AVG);
+		cv::meanStdDev(softmask_acc.row(i), avg, stddev);
+		quals.at<float>(i, 0) = (float)stddev.val[0];
 	}
-	else
-	{
-		cv::reduce(localtrace_sel_n, breath_trace, 0, cv::REDUCE_AVG);
-	}
+
+	// cv::sort(quals, quals_sort, cv::SORT_ASCENDING + cv::SORT_EVERY_COLUMN);
+	// int topK = (int)(0.2 * quals_sort.rows); // top-20% average energy
+	// mask_qual = (float)cv::mean(quals_sort.rowRange(0, topK))[0] * 1;
+	mask_qual = (float)cv::mean(quals)[0] * 1;
+	// std::cout << "mask quality = " << mask_qual << std::endl;
 	*/
 
-	cv::Scalar avg, stddev;
-	cv::meanStdDev(breath_trace, avg, stddev);
-	breath_trace = (breath_trace - avg[0]) / (1 + stddev[0]);
-
-	// update reference breath
-	cv::hconcat(breath_trace.colRange(1, breath_trace.cols), cv::Mat::zeros(1, 1, CV_32FC1), breath_trace_ref);
-	return breath_trace;
 }
 
-float breath::gen_activity_trace(const cv::Mat localdt)
-{
-	// update activity traces
-	update_buf(localdt, localtrace_acti, param.localtrace_acti_len, true);
-
-	// energy per trace
-	cv::Mat energy = cv::Mat(localtrace_acti.rows, 1, CV_32FC1);
-	for (int i = 0; i < localtrace_acti.rows; i++)
-	{
-		cv::Scalar avg, stddev;
-		cv::meanStdDev(localtrace_acti.row(i), avg, stddev);
-		energy.at<float>(i, 0) = (float)stddev.val[0];
-	}
-
-	// sort energy (max to min)
-	cv::Mat energy_sort;
-	cv::sort(energy, energy_sort, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
-
-	// topK 10% average energy [0, 10]
-	int topK = (int)(0.5 * energy_sort.rows);
-	float energy_topK = (float)cv::mean(energy_sort.rowRange(0, topK))[0];
-	float activity_tmp = 1 * (cv::exp(std::sqrt(energy_topK)) - 1);
-
-	if (activity_tmp > 10)
-	{
-		activity_tmp = 10;
-	}
-
-	// temporal average
-	update_buf(cv::Mat(1, 1, CV_32FC1, (float)activity_tmp), globaltrace_activity, param.globaltrace_activity_len, false);
-
-	float activity = (float)cv::mean(globaltrace_activity).val[0];
-
-	return activity;
-}
-
+/***************************************************************
+**** detrend signal ********************************************
+***************************************************************/
 void breath::detrend(cv::Mat& trace, const cv::Mat A)
 {
 	cv::gemm(trace, A, 1, cv::Mat(), 0, trace);
 }
 
-int breath::calc_breathrate(const cv::Mat breath_trace, const float activity)
+/***************************************************************
+**** calculate average breathrate ******************************
+***************************************************************/
+void breath::calc_breathrate(const cv::Mat breath, const float activity, int& breathrate, float& quality)
 {
-	if (breath_trace.empty())
+	if (breath.empty())
 	{
-		return 0;
+		breathrate = 0;
+		quality = 0;
+		return;
 	}
 
-	// ���ֵ��
-	cv::Mat breath_trace_n;
-	cv::subtract(breath_trace, cv::mean(breath_trace), breath_trace_n);
+	// zero mean
+	cv::subtract(breath, cv::mean(breath), breath_n);
 
-	// ����������
-	cv::Mat breath_trace_hann;
-	cv::multiply(breath_trace_n, param.hann, breath_trace_hann);
+	// hanning windowing
+	cv::multiply(breath_n, hann, breath_hann);
 
-	// �����
-	cv::Mat breath_trace_zp;
-	cv::hconcat(breath_trace_hann, cv::Mat::zeros(breath_trace_hann.rows, param.fps * 60 - breath_trace_hann.cols, CV_32FC1), breath_trace_zp);
+	// zero padding
+	cv::hconcat(breath_hann, cv::Mat::zeros(breath_hann.rows, fps * 60 - breath_hann.cols, CV_32FC1), breath_zp);
 
-	// Ƶ������
-	cv::Mat spec = gen_spectrum(breath_trace_zp);
+	// spectrum
+	spec = gen_spectrum(breath_zp);
 
-	// ����FFT������
-	int breathrate_fft = -1;
-	double maxval = 0;
-	cv::minMaxIdx(spec.t(), 0, &maxval, 0, &breathrate_fft);
+	// breath rate
+	int rate = -1; double maxval = 0;
+	cv::minMaxIdx(spec.t(), 0, &maxval, 0, &rate);
 
-	// �����������
-	float quality = (float)maxval;
-	bool valid_fft = breathrate_fft > 5 && breathrate_fft < 100 && activity <= param.activity_thr_hig && activity >= param.activity_thr_low;
+	// breath quality
+	breath_qual = (float)maxval; // / (cv::sum(spec).val[0] - maxval);
 
-	// ���FFT�����Ч������IBI������
-	int breathrate_ibi = 0;
-	if (!valid_fft)
+	quality = breath_qual / mask_qual;
+	//std::cout << "ALL qual = " << globaltrace_resprate.cols << std::endl;
+	//update_buf(cv::Mat(1, 1, CV_32FC1, (float)rate), globaltrace_resprate, globaltrace_resprate_len, false);
+
+	//std::cout << "QUA = " << quality << std::endl;
+
+	// check and update buffer
+	//if (rate <= 5 || rate >= 100 || activity > activity_thr_hig || activity < activity_thr_low)// || quality < qual_thr)
+	if (rate <= 5 || rate >= 100)// || quality < qual_thr)
 	{
-		std::vector<float> breath_trace_vec;
-		breath_trace_n.copyTo(breath_trace_vec);
-
-		std::vector<int> peaks_loc = find_peaks(breath_trace_vec, 0.7, 1, (float)param.fps);
-		if (peaks_loc.size() > 1)
-		{
-			std::vector<float> IBI;
-            int peaks_loc_size = peaks_loc.size();
-			for (int i = 1; i < peaks_loc_size; i++) {
-				IBI.push_back((peaks_loc[i] - peaks_loc[i - 1]) / (float)param.fps);
-			}
-			float mean_IBI = cv::mean(cv::Mat(IBI))[0];
-			if (mean_IBI > 0)
-				breathrate_ibi = (int)round(60.0 / mean_IBI);
-		}
+		rate = 0;
+		globaltrace_resprate = cv::Mat();
+	}
+	else
+	{
+		update_buf(cv::Mat(1, 1, CV_32FC1, (float)rate), globaltrace_resprate, globaltrace_resprate_len, false);
 	}
 
-	int breathrate = valid_fft ? breathrate_fft : breathrate_ibi;
-
-	// ����ȫ�ֺ����ʻ�����
-	if (breathrate > 0)
+	if (globaltrace_resprate.cols == globaltrace_resprate_len)
 	{
-		update_buf(cv::Mat(1, 1, CV_32FC1, (float)breathrate), globaltrace_resprate, param.globaltrace_resprate_len, false);
-	}
-
-	if (globaltrace_resprate.cols == param.globaltrace_resprate_len)
-	{
-		// ��黺�����е����ֵ����Сֵ֮��
+		// check resprate buffer contrast (max-min)
 		double min_breathrate = -1, max_breathrate = -1;
 		cv::minMaxIdx(globaltrace_resprate, &min_breathrate, &max_breathrate);
 		int breathrate_dif = (int)(max_breathrate - min_breathrate);
 
-		// ����ƽ��������
-		breathrate = breathrate_dif < param.breathrate_minmax_thr ? (int)cv::mean(globaltrace_resprate)[0] : 0;
+		// calculate average respiratory rate
+		breathrate = breathrate_dif < breathrate_minmax_thr ? (int)cv::mean(globaltrace_resprate)[0] : 0;
 	}
-
-	return breathrate;
+	else
+	{
+		breathrate = 0;
+	}
 }
 
+/***************************************************************
+**** generate signal spectrum **********************************
+***************************************************************/
 cv::Mat breath::gen_spectrum(const cv::Mat trace)
 {
-	cv::Mat fft, fft_mag;
 	cv::Mat tmp[2] = { trace, cv::Mat::zeros(trace.size(), trace.type()) };
 	cv::merge(tmp, 2, fft);
 	cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
@@ -469,12 +424,61 @@ cv::Mat breath::gen_spectrum(const cv::Mat trace)
 	cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
 	cv::magnitude(tmp[0], tmp[1], fft_mag);
 
+	// release
+	tmp->release();
+
 	return fft_mag;
+}
+
+/***************************************************************
+**** calculate activity ****************************************
+***************************************************************/
+void breath::calc_activity(const cv::Mat traces, float& activity)
+{
+	// 如果 traces 矩阵为空，则设置 activity 为 0 并返回
+	if (traces.empty())
+	{
+		activity = 0;
+		return;
+	}
+
+	// 为每条 trace 计算能量
+	energy = cv::Mat(traces.rows, 1, CV_32FC1);
+	for (int i = 0; i < traces.rows; i++)
+	{
+		// 计算每行的平均值和标准差
+		cv::meanStdDev(traces.row(i), avg, stddev);
+		// 将标准差作为能量存储在 energy 矩阵中
+		energy.at<float>(i, 0) = (float)stddev.val[0];
+	}
+
+	// 对能量进行排序（从大到小）
+	cv::sort(energy, energy_sort, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
+
+	// 取能量最高的前 50% 的平均能量 [0, 10]
+	int topK = (int)(0.5 * energy_sort.rows);
+	float energy_topK = (float)cv::mean(energy_sort.rowRange(0, topK))[0];
+	// 计算临时活动值
+	float activity_tmp = 1 * (cv::exp(std::sqrt(energy_topK)) - 1);
+
+	// 将临时活动值限制在最大值 10
+	if (activity_tmp > 10)
+	{
+		activity_tmp = 10;
+	}
+
+	// 更新全局活动追踪缓冲区（用于计算时间上的平均值）
+	update_buf(cv::Mat(1, 1, CV_32FC1, (float)activity_tmp), globaltrace_activity, globaltrace_activity_len, false);
+
+	// 计算全局活动的平均值并赋给 activity
+	activity = (float)cv::mean(globaltrace_activity).val[0];
 }
 
 void breath::update_buf(const cv::Mat val, cv::Mat& buf, int len, bool cumsum_flag)
 {
 	if (val.empty()) return;
+
+	static cv::Mat temp_buf;
 
 	if (buf.empty())
 	{
@@ -486,52 +490,64 @@ void breath::update_buf(const cv::Mat val, cv::Mat& buf, int len, bool cumsum_fl
 		{
 			if (buf.cols < len)
 			{
-				cv::hconcat(buf, val.col(val.cols - 1), buf);
+				cv::hconcat(buf, val.col(val.cols - 1), temp_buf);
 			}
 			else
 			{
-				cv::hconcat(buf.colRange(1, buf.cols), val.col(val.cols - 1), buf);
+				cv::hconcat(buf.colRange(1, buf.cols), val.col(val.cols - 1), temp_buf);
 			}
 		}
 		else
 		{
 			if (buf.cols < len)
 			{
-				cv::hconcat(buf, buf.col(buf.cols - 1) + val.col(val.cols - 1), buf); // cumsum
+				cv::hconcat(buf, buf.col(buf.cols - 1) + val.col(val.cols - 1), temp_buf); // cumsum
 			}
 			else
 			{
-				cv::hconcat(buf.colRange(1, buf.cols), buf.col(buf.cols - 1) + val.col(val.cols - 1), buf); // cumsum
+				cv::hconcat(buf.colRange(1, buf.cols), buf.col(buf.cols - 1) + val.col(val.cols - 1), temp_buf); // cumsum
 			}
 		}
+		buf = temp_buf.clone();
 	}
 }
 
+
+/***************************************************************
+**** modify breath shape ***************************************
+***************************************************************/
 void breath::modify_breathshape(cv::Mat& trace)
 {
 	if (trace.empty()) return;
 
+	/*
+	cv::Scalar avg, stddev;
+	cv::meanStdDev(trace, avg, stddev);
+	trace = (trace - avg[0]) / (1e-3 + stddev[0]);
+	*/
+
 	float a = 4; //2;
-	cv::Mat shape;
 	cv::pow(trace, 2, shape);
 	cv::divide(1 + (a * a), 1 + (a * a) * shape, shape);
 	cv::pow(shape, 0.5, shape);
 	cv::multiply(trace, shape, trace);
 }
 
+/***************************************************************
+**** generate bounding boxes ***********************************
+***************************************************************/
 void breath::gen_bbox(const int frame_width, const int frame_height, std::vector<cv::Rect>& bbox)
 {
 	std::vector<int> x_range = std::vector<int>{ 0, frame_width };
 	std::vector<int> y_range = std::vector<int>{ 0, frame_height };
-
-    int param_bbox_size = param.bbox_size.size();
-	for (int i = 0; i < param_bbox_size; i++)
+    int bbox_size_num = this->bbox_size.size();
+	for (int i = 0; i < bbox_size_num; i++)
 	{
-		for (int x = x_range.at(0); x <= x_range.at(1) - param.bbox_size.at(i); x = x + floor(param.bbox_size.at(i) * param.bbox_step.at(i)))
+		for (int x = x_range.at(0); x <= x_range.at(1) - bbox_size.at(i); x = x + floor(bbox_size.at(i) * bbox_step.at(i)))
 		{
-			for (int y = y_range.at(0); y <= y_range.at(1) - param.bbox_size.at(i); y = y + floor(param.bbox_size.at(i) * param.bbox_step.at(i)))
+			for (int y = y_range.at(0); y <= y_range.at(1) - bbox_size.at(i); y = y + floor(bbox_size.at(i) * bbox_step.at(i)))
 			{
-				bbox.push_back(cv::Rect(x, y, param.bbox_size.at(i), param.bbox_size.at(i)));
+				bbox.push_back(cv::Rect(x, y, bbox_size.at(i), bbox_size.at(i)));
 			}
 		}
 	}
@@ -540,6 +556,9 @@ void breath::gen_bbox(const int frame_width, const int frame_height, std::vector
 	y_range.clear();
 }
 
+/***************************************************************
+**** create detrend matrix *************************************
+***************************************************************/
 cv::Mat breath::createA(const int framelen, const float lambda)
 {
 	cv::Mat D = cv::Mat::zeros(framelen - 2, framelen, CV_32FC1);
@@ -590,6 +609,9 @@ cv::Mat breath::createC(const int framelen, const float lambda_low, const float 
 	return C;
 }
 
+/***************************************************************
+**** create hanning window *************************************
+***************************************************************/
 cv::Mat breath::create_hann(int size)
 {
 	cv::Mat hann = cv::Mat(1, size, CV_32FC1);
@@ -640,14 +662,14 @@ cv::Mat breath::refine_mask(const cv::Mat mask)
 	}
 	else
 	{
-		cv::Mat heatmap = cv::Mat::zeros(param.frame_size, CV_32FC1);
-        int param_bbox_size = param.bbox.size();
-		for (int i = 0; i < param_bbox_size; i++)
+		cv::Mat heatmap = cv::Mat::zeros(frame_size, CV_32FC1);
+        int bbox_size = bbox.size();
+		for (int i = 0; i < bbox_size; i++)
 		{
-			cv::add(heatmap(param.bbox.at(i)), cv::Scalar(mask.at<float>(i, 0)), heatmap(param.bbox.at(i)));
+			cv::add(heatmap(bbox.at(i)), cv::Scalar(mask.at<float>(i, 0)), heatmap(bbox.at(i)));
 		}
-
 		cv::divide(heatmap, accumap_global + 1e-6, heatmap);
+		//cv::divide(heatmap, accumap + 1e-6, heatmap);
 
 		cv::Mat iheatmap;
 		cv::integral(heatmap, iheatmap, CV_32FC1);
@@ -655,15 +677,14 @@ cv::Mat breath::refine_mask(const cv::Mat mask)
 		cv::Mat mask_refine = cv::Mat::zeros(mask.size(), CV_32FC1);
 
 		float* iheatmap_data = (float*)iheatmap.data;
-		for (int i = 0; i < param_bbox_size; i++)
+		for (int i = 0; i < bbox_size; i++)
 		{
-			int x1 = param.bbox.at(i).x; int x2 = param.bbox.at(i).x + param.bbox.at(i).width - 1;
-			int y1 = param.bbox.at(i).y; int y2 = param.bbox.at(i).y + param.bbox.at(i).height - 1;
+			int x1 = bbox.at(i).x; int x2 = bbox.at(i).x + bbox.at(i).width - 1;
+			int y1 = bbox.at(i).y; int y2 = bbox.at(i).y + bbox.at(i).height - 1;
 
 			mask_refine.at<float>(i, 0) = iheatmap_data[(y2 + 1) * iheatmap.cols + (x2 + 1)] + iheatmap_data[(y1)*iheatmap.cols + (x1)]
 				- iheatmap_data[(y2 + 1) * iheatmap.cols + (x1)] - iheatmap_data[(y1)*iheatmap.cols + (x2 + 1)];
 		}
-
 		heatmap.release();
 		iheatmap.release();
 
@@ -673,16 +694,15 @@ cv::Mat breath::refine_mask(const cv::Mat mask)
 
 void breath::gen_accumap()
 {
-	accumap_global = cv::Mat::zeros(param.frame_size, CV_32FC1);
-
-    int param_bbox_size = param.bbox.size();
-	for (int i = 0; i < param_bbox_size; i++)
+	accumap_global = cv::Mat::zeros(frame_size, CV_32FC1);
+    int bbox_size = bbox.size();
+	for (int i = 0; i < bbox_size; i++)
 	{
-		cv::add(accumap_global(param.bbox.at(i)), cv::Scalar(1), accumap_global(param.bbox.at(i)));
+		cv::add(accumap_global(bbox.at(i)), cv::Scalar(1), accumap_global(bbox.at(i)));
 	}
 }
 
-cv::Mat breath::plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Rect roi)
+cv::Mat breath::plot_heatmap(const cv::Mat frame, const cv::Rect roi)
 {
 	if (softmask.empty())
 	{
@@ -693,11 +713,11 @@ cv::Mat breath::plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Re
 		double st = (double)cv::getTickCount();
 		cv::Mat heatmap = cv::Mat::zeros(frame.size(), CV_32FC1);
 		cv::Mat accumap = cv::Mat::zeros(frame.size(), CV_32FC1);
-        int param_bbox_size = param.bbox.size();
-		for (int i = 0; i < param_bbox_size; i++)
+        int bbox_size = bbox.size();
+		for (int i = 0; i < bbox_size; i++)
 		{
-			cv::add(heatmap(param.bbox.at(i)), cv::Scalar(softmask.at<float>(i, 0)), heatmap(param.bbox.at(i)));
-			cv::add(accumap(param.bbox.at(i)), cv::Scalar(1), accumap(param.bbox.at(i)));
+			cv::add(heatmap(bbox.at(i)), cv::Scalar(softmask.at<float>(i, 0)), heatmap(bbox.at(i)));
+			cv::add(accumap(bbox.at(i)), cv::Scalar(1), accumap(bbox.at(i)));
 		}
 		double en = (double)cv::getTickCount();
 		double T = (en - st) / cv::getTickFrequency();
@@ -719,18 +739,21 @@ cv::Mat breath::plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Re
 			frame.copyTo(frame_heatmap);
 		}
 
-		cv::addWeighted(heatmap, 0.75, frame_heatmap, 0.25, 0, frame_heatmap);
+		cv::addWeighted(heatmap, 0.25, frame_heatmap, 0.75, 0, frame_heatmap);
+
 		return frame_heatmap;
 	}
 }
 
-cv::Mat breath::plot_signal(const cv::Mat im, const std::vector<float> breath_signal)
+
+
+cv::Mat breath::plot_signal(const cv::Mat im, const std::vector<float> breath_signal, const std::vector<float> quality_signal)
 {
 	cv::Mat result;
 	cv::Mat panel;
-	if (breath_signal.empty())
+	if (breath_signal.size() == 0)
 	{
-		panel = cv::Mat::ones(floor(im.rows / 2), im.cols, CV_8UC3);
+		panel = cv::Mat::ones(90, 320, CV_8UC3);
 		cv::vconcat(im, panel, result);
 
 		return result;
@@ -750,8 +773,7 @@ cv::Mat breath::plot_signal(const cv::Mat im, const std::vector<float> breath_si
 
 		cv::Mat panel = cv::Mat(H, W, CV_8UC3, cv::Scalar(255, 255, 255));
 
-        int breath_signal_size = breath_signal.size();
-		for (int idx = x_offset; idx < breath_signal_size - 1; idx++)
+		for (int idx = x_offset; idx < breath_signal.size() - 1; idx++)
 		{
 			cv::Point2f pt1((idx - x_offset) * x_scale, (y_max - breath_signal[idx]) * y_scale + y_offset);
 			cv::Point2f pt2((idx - x_offset + 1) * x_scale, (y_max - breath_signal[idx + 1]) * y_scale + y_offset);
@@ -764,4 +786,3 @@ cv::Mat breath::plot_signal(const cv::Mat im, const std::vector<float> breath_si
 		return result;
 	}
 }
-

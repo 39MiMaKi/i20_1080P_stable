@@ -527,7 +527,7 @@ int Auto_brightness_control(cv::Mat gray, int frame_idx) {
     const int frameCount = 5;  // 每次处理的帧数
     const float minGain = 80;   // 增益的最小值
     const float maxGain = 160;  // 增益的最大值
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 140;  // 目标平均亮度
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 130;  // 目标平均亮度
     const float threshold = 1;  // 亮度调节阈值
 
     if (frame_idx % frameCount == 0) {

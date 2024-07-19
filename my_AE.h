@@ -7,7 +7,7 @@ const int max_exp = 7496;
 const int min_exp = 4;
 
 const int target_brightness = 100;
-const int target_brightness_global = 40;
+const int target_brightness_global = 100;
 const int SMALL_THRESHOLD = 5;  // 小阈值，您可以根据实际需要调整
 const int LARGE_THRESHOLD = 20; // 大阈值，您可以根据实际需要调整
 

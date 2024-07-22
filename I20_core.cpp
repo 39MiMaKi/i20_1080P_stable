@@ -974,7 +974,7 @@ static int thread_NPU() {
         roi.x1 = roi_rect.x + roi_rect.width;
         roi.y1 = roi_rect.y + roi_rect.height;
         roi_nopad = roi;//要传给其他线程
-        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
+//        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
 
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
         int y = static_cast<int>(roi_nopad.y0);
@@ -984,7 +984,7 @@ static int thread_NPU() {
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Mat bgr_face = bgr(face_roi);
         cv::Mat hsv_image;
-              if (!bgr_face.empty() && night_flag.load(std::memory_order_acquire) == false) {
+              if (!bgr_face.empty() && !night_flag.load(std::memory_order_acquire)) {
             try {
                 cv::cvtColor(bgr_face, hsv_image, cv::COLOR_BGR2HSV);
                 cv::Mat skin_mask;
@@ -995,11 +995,11 @@ static int thread_NPU() {
 
                 // 打印肤色检测结果并更新 skin_detection_result
                 if (skin_ratio > 0.5) {
-                    std::cout << "Skin color detected" << std::endl;
+//                    std::cout << "Skin color detected" << std::endl;
                     skin_detection_result.store(1, std::memory_order_release); // 检测到
                 }
                 else {
-                    std::cout << "Skin color not detected" << std::endl;
+//                    std::cout << "Skin color not detected" << std::endl;
                     skin_detection_result.store(-1, std::memory_order_release); // 未检测到
                 }
             }
@@ -1387,12 +1387,13 @@ static int thread_algorithm() {
                         ibaby123.bpm_value = bi.breathrate == 0 ? bi.breathrate : int(RRProcessor.calculateAverage());
 
                         ibaby123.bpm_pp = (*(bi.breath_signal.rbegin()));
-
                         ibaby123.activity = bi.activity;
                         if (vote_score != -2)//这里会导致闪烁
                             ibaby123.sleep_score = (vote_score > 0 || ACTProcessor.calculateAverage() > 3) ? 2 : 1;
                         else
                             ibaby123.sleep_score = (ACTProcessor.calculateAverage() > 3) ? 2 : 1;
+                    }else{
+                        ibaby123.bpm_pp = 0.0f;
                     }
 
                     if (pi.ppg_signal.size() == 150) {

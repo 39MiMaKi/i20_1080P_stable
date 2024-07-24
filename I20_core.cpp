@@ -506,7 +506,7 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
     // 定义胸部框的大小和初始位置
     int chestWidth = faceBox.width * 3;
     int chestHeight = faceBox.height * 3;
-    cv::Point2f chestCenter(center.x, center.y + chestHeight / 4.0f);
+    cv::Point2f chestCenter(center.x, center.y );
 
     // 计算旋转后的胸部框中心点
     cv::Point2f rotatedCenter = rotatePoint(chestCenter, angle, paddingSize);
@@ -994,7 +994,7 @@ static int thread_NPU() {
                 float skin_ratio = cv::countNonZero(skin_mask) / static_cast<float>(face_roi.area());
 
                 // 打印肤色检测结果并更新 skin_detection_result
-                if (skin_ratio > 0.5) {
+                if (skin_ratio > 0.3) {
 //                    std::cout << "Skin color detected" << std::endl;
                     skin_detection_result.store(1, std::memory_order_release); // 检测到
                 }
@@ -1380,7 +1380,7 @@ static int thread_algorithm() {
                     ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-                    ibaby123.avg_act = ACTProcessor.calculateAverage();
+                    ibaby123.avg_act = pi.live_status;
                     ibaby123.vote = skin_result;
 
                     if (!bi.breath_signal.empty()) {
@@ -1410,7 +1410,7 @@ static int thread_algorithm() {
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
                 unsigned char minor = 7;
-                unsigned char patch = 19;
+                unsigned char patch = 24;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);

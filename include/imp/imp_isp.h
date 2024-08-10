@@ -21,18 +21,18 @@ extern "C"
  * ISP功能开关
  */
 typedef enum {
-	IMPISP_TUNING_OPS_MODE_DISABLE,			/**< 不使能该模块功能 */
-	IMPISP_TUNING_OPS_MODE_ENABLE,			/**< 使能该模块功能 */
-	IMPISP_TUNING_OPS_MODE_BUTT,			/**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMPISP_TUNING_OPS_MODE_DISABLE,            /**< 不使能该模块功能 */
+    IMPISP_TUNING_OPS_MODE_ENABLE,            /**< 使能该模块功能 */
+    IMPISP_TUNING_OPS_MODE_BUTT,            /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPTuningOpsMode;
 
 /**
  * ISP功能模式
  */
 typedef enum {
-	IMPISP_TUNING_OPS_TYPE_AUTO,			/**< 该模块的操作为自动模式 */
-	IMPISP_TUNING_OPS_TYPE_MANUAL,			/**< 该模块的操作为手动模式 */
-	IMPISP_TUNING_OPS_TYPE_BUTT,			/**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMPISP_TUNING_OPS_TYPE_AUTO,            /**< 该模块的操作为自动模式 */
+    IMPISP_TUNING_OPS_TYPE_MANUAL,            /**< 该模块的操作为手动模式 */
+    IMPISP_TUNING_OPS_TYPE_BUTT,            /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPTuningOpsType;
 
 /**
@@ -126,55 +126,55 @@ typedef enum {
 * 摄像头标号
 */
 typedef enum {
-	IMPVI_MAIN = 0,            /**< 主摄像头 */
-	IMPVI_SEC = 1,             /**< 次摄像头 */
-	IMPVI_THR = 2,             /**< 第三摄像头 */
-	IMPVI_BUTT,                /**< 用于判断参数有效性的值，必须小于此值 */
+    IMPVI_MAIN = 0,            /**< 主摄像头 */
+    IMPVI_SEC = 1,             /**< 次摄像头 */
+    IMPVI_THR = 2,             /**< 第三摄像头 */
+    IMPVI_BUTT,                /**< 用于判断参数有效性的值，必须小于此值 */
 } IMPVI_NUM;
 
 /**
 * 摄像头控制总线类型枚举
 */
 typedef enum {
-	TX_SENSOR_CONTROL_INTERFACE_I2C = 1,	/**< I2C控制总线 */
-	TX_SENSOR_CONTROL_INTERFACE_SPI,	/**< SPI控制总线 */
+    TX_SENSOR_CONTROL_INTERFACE_I2C = 1,    /**< I2C控制总线 */
+    TX_SENSOR_CONTROL_INTERFACE_SPI,    /**< SPI控制总线 */
 } IMPSensorControlBusType;
 
 /**
 * 摄像头控制总线类型是I2C时，需要配置的参数结构体
 */
 typedef struct {
-	char type[20];		/**< I2C设备名字，必须与摄像头驱动中struct i2c_device_id中name变量一致 */
-	int32_t addr;		/**< I2C地址 */
-	int32_t i2c_adapter_id;	/**< I2C控制器 */
+    char type[20];        /**< I2C设备名字，必须与摄像头驱动中struct i2c_device_id中name变量一致 */
+    int32_t addr;        /**< I2C地址 */
+    int32_t i2c_adapter_id;    /**< I2C控制器 */
 } IMPI2CInfo;
 
 /**
 * 摄像头控制总线类型是SPI时，需要配置的参数结构体
 */
 typedef struct {
-	char modalias[32];              /**< SPI设备名字，必须与摄像头驱动中struct spi_device_id中name变量一致 */
-	int32_t bus_num;		/**< SPI总线地址 */
+    char modalias[32];              /**< SPI设备名字，必须与摄像头驱动中struct spi_device_id中name变量一致 */
+    int32_t bus_num;        /**< SPI总线地址 */
 } IMPSPIInfo;
 
 /**
 * 摄像头输入数据接口枚举
 */
 typedef enum {
-	IMPISP_SENSOR_VI_MIPI_CSI0 = 0,		/**< MIPI CSI0 接口 */
-	IMPISP_SENSOR_VI_MIPI_CSI1 = 1,		/**< MIPI CSI1 接口 */
-	IMPISP_SENSOR_VI_DVP = 2,			/**< MDVP接口 */
-	IMPISP_SENSOR_VI_BUTT = 3,			/**< 用于判断参数有效性的值，必须小于此值 */
+    IMPISP_SENSOR_VI_MIPI_CSI0 = 0,        /**< MIPI CSI0 接口 */
+    IMPISP_SENSOR_VI_MIPI_CSI1 = 1,        /**< MIPI CSI1 接口 */
+    IMPISP_SENSOR_VI_DVP = 2,            /**< MDVP接口 */
+    IMPISP_SENSOR_VI_BUTT = 3,            /**< 用于判断参数有效性的值，必须小于此值 */
 } IMPSensorVinType;
 
 /**
 * 摄像头输入时钟源选择
 */
 typedef enum {
-	IMPISP_SENSOR_MCLK0 = 0,		/**< MCLK0时钟源 */
-	IMPISP_SENSOR_MCLK1 = 1,		/**< MCLK1时钟源 */
-	IMPISP_SENSOR_MCLK2 = 2,		/**< MCLK2时钟源 */
-	IMPISP_SENSOR_MCLK_BUTT = 3,	/**< 用于判断参数有效性的值，必须小于此值 */
+    IMPISP_SENSOR_MCLK0 = 0,        /**< MCLK0时钟源 */
+    IMPISP_SENSOR_MCLK1 = 1,        /**< MCLK1时钟源 */
+    IMPISP_SENSOR_MCLK2 = 2,        /**< MCLK2时钟源 */
+    IMPISP_SENSOR_MCLK_BUTT = 3,    /**< 用于判断参数有效性的值，必须小于此值 */
 } IMPSensorMclk;
 
 #define GPIO_PA(n) (0 * 32 + (n))
@@ -186,19 +186,19 @@ typedef enum {
 * 摄像头注册信息结构体
 */
 typedef struct {
-	char name[32];					/**< 摄像头名字 */
-	IMPSensorControlBusType cbus_type;              /**< 摄像头控制总线类型 */
-	union {
-		IMPI2CInfo i2c;				/**< I2C总线信息 */
-		IMPSPIInfo spi;				/**< SPI总线信息 */
-	};
-	int rst_gpio;		/**< 摄像头reset接口链接的GPIO */
-	int pwdn_gpio;		/**< 摄像头power down接口链接的GPIO */
-	int power_gpio;		/**< 摄像头power 接口链接的GPIO，注意：现在没有启用该参数 */
-	unsigned short sensor_id;               /**< 摄像头ID号 */
-	IMPSensorVinType video_interface;	/**< 摄像头数据输入接口 */
-	IMPSensorMclk mclk;			/**< 摄像头Mclk时钟源 */
-	int default_boot;			/**< 摄像头默认启动setting */
+    char name[32];                    /**< 摄像头名字 */
+    IMPSensorControlBusType cbus_type;              /**< 摄像头控制总线类型 */
+    union {
+        IMPI2CInfo i2c;                /**< I2C总线信息 */
+        IMPSPIInfo spi;                /**< SPI总线信息 */
+    };
+    int rst_gpio;        /**< 摄像头reset接口链接的GPIO */
+    int pwdn_gpio;        /**< 摄像头power down接口链接的GPIO */
+    int power_gpio;        /**< 摄像头power 接口链接的GPIO，注意：现在没有启用该参数 */
+    unsigned short sensor_id;               /**< 摄像头ID号 */
+    IMPSensorVinType video_interface;    /**< 摄像头数据输入接口 */
+    IMPSensorMclk mclk;            /**< 摄像头Mclk时钟源 */
+    int default_boot;            /**< 摄像头默认启动setting */
 } IMPSensorInfo;
 
 /**
@@ -340,53 +340,53 @@ int32_t IMP_ISP_DisableSensor(IMPVI_NUM num);
 * 双摄缓存模式结构体
 */
 typedef enum {
-	IMPISP_DUALSENSOR_SIGLE_BYPASS_MODE = 0,    /**< 关闭ISP的双摄模块 */
-	IMPISP_DUALSENSOR_DUAL_DIRECT_MODE,			/**< 双摄像头不缓存 */
-	IMPISP_DUALSENSOR_DUAL_SELECT_MODE,		    /**< 双摄像头选择其中某一个摄像头输出 */
-	IMPISP_DUALSENSOR_DUAL_SINGLECACHED_MODE,	/**< 双摄像头仅单摄缓存 */
-	IMPISP_DUALSENSOR_DUAL_ALLCACHED_MODE,		/**< 双摄像头都缓存 */
-	IMPISP_DUALSENSOR_MODE_BUTT,				/**< 用于判断参数有效性的值，必须大于此值 */
+    IMPISP_DUALSENSOR_SIGLE_BYPASS_MODE = 0,    /**< 关闭ISP的双摄模块 */
+    IMPISP_DUALSENSOR_DUAL_DIRECT_MODE,            /**< 双摄像头不缓存 */
+    IMPISP_DUALSENSOR_DUAL_SELECT_MODE,            /**< 双摄像头选择其中某一个摄像头输出 */
+    IMPISP_DUALSENSOR_DUAL_SINGLECACHED_MODE,    /**< 双摄像头仅单摄缓存 */
+    IMPISP_DUALSENSOR_DUAL_ALLCACHED_MODE,        /**< 双摄像头都缓存 */
+    IMPISP_DUALSENSOR_MODE_BUTT,                /**< 用于判断参数有效性的值，必须大于此值 */
 } IMPISPDualSensorMode;
 
 /**
 * 双摄输出模式
 */
 typedef struct {
-	IMPISPTuningOpsMode en;                 /**< 双摄输出模式使能 */
-	uint32_t switch_con;                    /**< 双摄输出模式组 */
-	uint32_t switch_con_num;                /**< 双摄输出模式组内帧数 */
+    IMPISPTuningOpsMode en;                 /**< 双摄输出模式使能 */
+    uint32_t switch_con;                    /**< 双摄输出模式组 */
+    uint32_t switch_con_num;                /**< 双摄输出模式组内帧数 */
 } IMPISPDualSensorSwitchAttr;
 
 /**
 * 挂载的sensor数量结构体
 */
 typedef enum {
-	IMPISP_TOTAL_ONE = 1,                   /**< 总共挂载一个sensor */
-	IMPISP_TOTAL_TWO,                       /**< 总共挂载两个sensor */
-	IMPISP_TOTAL_THR,                       /**< 总共挂载三个sensor */
-	IMPISP_TOTAL_BUTT,                      /**< 用于判断参数有效性的值，必须大于此值 */
+    IMPISP_TOTAL_ONE = 1,                   /**< 总共挂载一个sensor */
+    IMPISP_TOTAL_TWO,                       /**< 总共挂载两个sensor */
+    IMPISP_TOTAL_THR,                       /**< 总共挂载三个sensor */
+    IMPISP_TOTAL_BUTT,                      /**< 用于判断参数有效性的值，必须大于此值 */
 } IMPISPSensorNum;
 
 /**
 * 双摄拼接模式结构体
 */
-typedef enum{
-	IMPISP_NOT_JOINT = 0,                  /**< 双摄不使能拼接模式 */
-	IMPISP_MAIN_ON_THE_LEFT,               /**< 双摄使能拼接模式，主摄图像在左边 */
-	IMPISP_MAIN_ON_THE_RIGHT,              /**< 双摄使能拼接模式，主摄图像在右边 */
-	IMPISP_MIAN_ON_THE_ABOVE,              /**< 双摄使能拼接模式，主摄图像在上边 */
-	IMPISP_MAIN_ON_THE_UNDER,              /**< 双摄使能拼接模式，主摄图像在下边 */
-	IMPISP_MAIN_JOINT_BUTT,                /**< 用于判断参数有效性的值，必须大于此值 */
+typedef enum {
+    IMPISP_NOT_JOINT = 0,                  /**< 双摄不使能拼接模式 */
+    IMPISP_MAIN_ON_THE_LEFT,               /**< 双摄使能拼接模式，主摄图像在左边 */
+    IMPISP_MAIN_ON_THE_RIGHT,              /**< 双摄使能拼接模式，主摄图像在右边 */
+    IMPISP_MIAN_ON_THE_ABOVE,              /**< 双摄使能拼接模式，主摄图像在上边 */
+    IMPISP_MAIN_ON_THE_UNDER,              /**< 双摄使能拼接模式，主摄图像在下边 */
+    IMPISP_MAIN_JOINT_BUTT,                /**< 用于判断参数有效性的值，必须大于此值 */
 } IMPISPDualSensorSplitJoint;
 
 /**
 * 多摄系统参数结构体
 */
-typedef struct  {
-	IMPISPSensorNum sensor_num;		 		/**< 总共挂载sensor数量 */
-	IMPISPDualSensorMode dual_mode;		 		/**< 双摄缓存模式 */
-	IMPISPDualSensorSwitchAttr dual_mode_switch;	/**< 双摄输出模式 */
-	IMPISPDualSensorSplitJoint joint_mode;	 		/**< 双摄图像的拼接模式 */
+typedef struct {
+    IMPISPSensorNum sensor_num;                /**< 总共挂载sensor数量 */
+    IMPISPDualSensorMode dual_mode;                /**< 双摄缓存模式 */
+    IMPISPDualSensorSwitchAttr dual_mode_switch;    /**< 双摄输出模式 */
+    IMPISPDualSensorSplitJoint joint_mode;            /**< 双摄图像的拼接模式 */
 } IMPISPCameraInputMode;
 
 /**
@@ -572,11 +572,11 @@ int32_t IMP_ISP_GetSensorRegister(IMPVI_NUM num, uint32_t *reg, uint32_t *value)
  * Sensor属性参数
  */
 typedef struct {
-	uint32_t hts;       /**< sensor hts */
-	uint32_t vts;       /**< sensor vts */
-	uint32_t fps;       /**< sensor 帧率 */
-	uint32_t width;     /**< sensor输出宽度 */
-	uint32_t height;    /**< sensor输出的高度 */
+    uint32_t hts;       /**< sensor hts */
+    uint32_t vts;       /**< sensor vts */
+    uint32_t fps;       /**< sensor 帧率 */
+    uint32_t width;     /**< sensor输出宽度 */
+    uint32_t height;    /**< sensor输出的高度 */
 } IMPISPSENSORAttr;
 
 /**
@@ -646,17 +646,17 @@ int32_t IMP_ISP_Tuning_SetVideoDrop(void (*cb)(void));
  */
 
 typedef enum {
-	IMPISP_IRQ_FD = 0,	/**< 帧结束 */
-	IMPISP_IRQ_FS = 1,	/**< 帧开始(预留) */
+    IMPISP_IRQ_FD = 0,    /**< 帧结束 */
+    IMPISP_IRQ_FS = 1,    /**< 帧开始(预留) */
 } IMPISPIrqType;
 
 /**
  * ISP Wait Frame 参数。
  */
 typedef struct {
-	uint32_t timeout;		/**< 超时时间，单位ms */
-	uint64_t cnt;			/**< Frame统计 */
-	IMPISPIrqType irqtype;          /**< Frame中断类型*/
+    uint32_t timeout;        /**< 超时时间，单位ms */
+    uint64_t cnt;            /**< Frame统计 */
+    IMPISPIrqType irqtype;          /**< Frame中断类型*/
 } IMPISPWaitFrameAttr;
 
 /**
@@ -677,18 +677,18 @@ int32_t IMP_ISP_Tuning_WaitFrameDone(IMPVI_NUM num, IMPISPWaitFrameAttr *attr);
  * ISP抗闪频功能模式结构体。
  */
 typedef enum {
-	IMPISP_ANTIFLICKER_DISABLE_MODE,	/**< 不使能ISP抗闪频功能 */
-	IMPISP_ANTIFLICKER_NORMAL_MODE,         /**< 使能ISP抗闪频功能的正常模式，即曝光最小值为第一个step，不能达到sensor的最小值 */
-	IMPISP_ANTIFLICKER_AUTO_MODE,           /**< 使能ISP抗闪频功能的自动模式，最小曝光可以达到sensor曝光的最小值 */
-	IMPISP_ANTIFLICKER_BUTT,                /**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMPISP_ANTIFLICKER_DISABLE_MODE,    /**< 不使能ISP抗闪频功能 */
+    IMPISP_ANTIFLICKER_NORMAL_MODE,         /**< 使能ISP抗闪频功能的正常模式，即曝光最小值为第一个step，不能达到sensor的最小值 */
+    IMPISP_ANTIFLICKER_AUTO_MODE,           /**< 使能ISP抗闪频功能的自动模式，最小曝光可以达到sensor曝光的最小值 */
+    IMPISP_ANTIFLICKER_BUTT,                /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPAntiflickerMode;
 
 /**
  * ISP抗闪频属性参数结构体。
  */
 typedef struct {
-	IMPISPAntiflickerMode mode;             /**< ISP抗闪频功能模式选择 */
-	uint8_t freq;                           /**< 设置抗闪的工频 */
+    IMPISPAntiflickerMode mode;             /**< ISP抗闪频功能模式选择 */
+    uint8_t freq;                           /**< 设置抗闪的工频 */
 } IMPISPAntiflickerAttr;
 
 /**
@@ -725,16 +725,16 @@ int32_t IMP_ISP_Tuning_GetAntiFlickerAttr(IMPVI_NUM num, IMPISPAntiflickerAttr *
  * HV Flip 模式
  */
 typedef enum {
-	IMPISP_FLIP_NORMAL_MODE = 0,	/**< 正常模式 */
-	IMPISP_FLIP_H_MODE,				/**< ISP镜像模式 */
-	IMPISP_FLIP_V_MODE,				/**< ISP翻转模式 */
-	IMPISP_FLIP_HV_MODE,			/**< ISP镜像并翻转模式 */
-	IMPISP_FLIP_SENSOR_H_MODE,		/**< Sensor镜像模式 */
-	IMPISP_FLIP_SENSOR_V_MODE,		/**< Sensor翻转模式 */
-	IMPISP_FLIP_SENSOR_HV_MODE,		/**< Sensor镜像并翻转模式 */
-	IMPISP_FLIP_IHSV_MODE,			/**< ISP镜像Sensor翻转模式 */
-	IMPISP_FLIP_SHIV_MODE,			/**< sensor镜像ISP翻转模式 */
-	IMPISP_FLIP_MODE_BUTT,          /**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMPISP_FLIP_NORMAL_MODE = 0,    /**< 正常模式 */
+    IMPISP_FLIP_H_MODE,                /**< ISP镜像模式 */
+    IMPISP_FLIP_V_MODE,                /**< ISP翻转模式 */
+    IMPISP_FLIP_HV_MODE,            /**< ISP镜像并翻转模式 */
+    IMPISP_FLIP_SENSOR_H_MODE,        /**< Sensor镜像模式 */
+    IMPISP_FLIP_SENSOR_V_MODE,        /**< Sensor翻转模式 */
+    IMPISP_FLIP_SENSOR_HV_MODE,        /**< Sensor镜像并翻转模式 */
+    IMPISP_FLIP_IHSV_MODE,            /**< ISP镜像Sensor翻转模式 */
+    IMPISP_FLIP_SHIV_MODE,            /**< sensor镜像ISP翻转模式 */
+    IMPISP_FLIP_MODE_BUTT,          /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPHVFLIP;
 
 /**
@@ -771,10 +771,10 @@ int32_t IMP_ISP_Tuning_GetHVFlip(IMPVI_NUM num, IMPISPHVFLIP *hvflip);
  * ISP 工作模式配置，正常模式或夜视模式。
  */
 typedef enum {
-	IMPISP_RUNNING_MODE_DAY = 0,        /**< 正常模式 */
-	IMPISP_RUNNING_MODE_NIGHT = 1,      /**< 夜视模式 */
-	IMPISP_RUNNING_MODE_CUSTOM = 2,     /**< 定制模式 */
-	IMPISP_RUNNING_MODE_BUTT,           /**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMPISP_RUNNING_MODE_DAY = 0,        /**< 正常模式 */
+    IMPISP_RUNNING_MODE_NIGHT = 1,      /**< 夜视模式 */
+    IMPISP_RUNNING_MODE_CUSTOM = 2,     /**< 定制模式 */
+    IMPISP_RUNNING_MODE_BUTT,           /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPRunningMode;
 
 /**
@@ -894,21 +894,21 @@ int32_t IMP_ISP_Tuning_SetContrast(IMPVI_NUM num, unsigned char *contrast);
  */
 int32_t IMP_ISP_Tuning_GetContrast(IMPVI_NUM num, unsigned char *pcontrast);
 
- /**
-  * @fn int32_t IMP_ISP_Tuning_SetSharpness(IMPVI_NUM num, unsigned char *sharpness)
- *
- * 设置ISP 综合效果图片锐度
- *
- * @param[in] num           对应sensor的标号
- * @param[in] sharpness     图片锐度参数值
- *
- * @retval 0 成功
- * @retval 非0 失败，返回错误码
- *
- * @remark 默认值为128，大于128增加锐度，小于128降低锐度。
- *
- * @attention 在使用这个函数之前，必须保证ISP效果调试功能已使能.
- */
+/**
+ * @fn int32_t IMP_ISP_Tuning_SetSharpness(IMPVI_NUM num, unsigned char *sharpness)
+*
+* 设置ISP 综合效果图片锐度
+*
+* @param[in] num           对应sensor的标号
+* @param[in] sharpness     图片锐度参数值
+*
+* @retval 0 成功
+* @retval 非0 失败，返回错误码
+*
+* @remark 默认值为128，大于128增加锐度，小于128降低锐度。
+*
+* @attention 在使用这个函数之前，必须保证ISP效果调试功能已使能.
+*/
 int32_t IMP_ISP_Tuning_SetSharpness(IMPVI_NUM num, unsigned char *sharpness);
 
 /**
@@ -1001,32 +1001,32 @@ int32_t IMP_ISP_Tuning_GetBcshHue(IMPVI_NUM num, unsigned char *hue);
  * ISP各个模块旁路开关
  */
 typedef union {
-	uint32_t key;                          /**< 各个模块旁路开关 */
-	struct {
-		uint32_t bitBypassBLC : 1;      /**< [0] */
-		uint32_t bitBypassLSC : 1;      /**< [1] */
-		uint32_t bitBypassAWB0 : 1;     /**< [2] */
-		uint32_t bitBypassWDR : 1;      /**< [3] */
-		uint32_t bitBypassDPC : 1;      /**< [4] */
-		uint32_t bitBypassGIB : 1;      /**< [5] */
-		uint32_t bitBypassAWB1 : 1;     /**< [6] */
-		uint32_t bitBypassADR : 1;      /**< [7] */
-		uint32_t bitBypassDMSC : 1;     /**< [8] */
-		uint32_t bitBypassCCM : 1;      /**< [9] */
-		uint32_t bitBypassGAMMA : 1;    /**< [10] */
-		uint32_t bitBypassDEFOG : 1;    /**< [11] */
-		uint32_t bitBypassCSC : 1;      /**< [12] */
-		uint32_t bitBypassMDNS : 1;     /**< [13] */
-		uint32_t bitBypassYDNS : 1;     /**< [14] */
-		uint32_t bitBypassBCSH : 1;     /**< [15] */
-		uint32_t bitBypassCLM : 1;      /**< [16] */
-		uint32_t bitBypassYSP : 1;      /**< [17] */
-		uint32_t bitBypassSDNS : 1;     /**< [18] */
-		uint32_t bitBypassCDNS : 1;     /**< [19] */
-		uint32_t bitBypassHLDC : 1;     /**< [20] */
-		uint32_t bitBypassLCE : 1;      /**< [21] */
-		uint32_t bitRsv : 10;           /**< [22 ~ 30] */
-	};
+    uint32_t key;                          /**< 各个模块旁路开关 */
+    struct {
+        uint32_t bitBypassBLC: 1;      /**< [0] */
+        uint32_t bitBypassLSC: 1;      /**< [1] */
+        uint32_t bitBypassAWB0: 1;     /**< [2] */
+        uint32_t bitBypassWDR: 1;      /**< [3] */
+        uint32_t bitBypassDPC: 1;      /**< [4] */
+        uint32_t bitBypassGIB: 1;      /**< [5] */
+        uint32_t bitBypassAWB1: 1;     /**< [6] */
+        uint32_t bitBypassADR: 1;      /**< [7] */
+        uint32_t bitBypassDMSC: 1;     /**< [8] */
+        uint32_t bitBypassCCM: 1;      /**< [9] */
+        uint32_t bitBypassGAMMA: 1;    /**< [10] */
+        uint32_t bitBypassDEFOG: 1;    /**< [11] */
+        uint32_t bitBypassCSC: 1;      /**< [12] */
+        uint32_t bitBypassMDNS: 1;     /**< [13] */
+        uint32_t bitBypassYDNS: 1;     /**< [14] */
+        uint32_t bitBypassBCSH: 1;     /**< [15] */
+        uint32_t bitBypassCLM: 1;      /**< [16] */
+        uint32_t bitBypassYSP: 1;      /**< [17] */
+        uint32_t bitBypassSDNS: 1;     /**< [18] */
+        uint32_t bitBypassCDNS: 1;     /**< [19] */
+        uint32_t bitBypassHLDC: 1;     /**< [20] */
+        uint32_t bitBypassLCE: 1;      /**< [21] */
+        uint32_t bitRsv: 10;           /**< [22 ~ 30] */
+    };
 } IMPISPModuleCtl;
 
 /**
@@ -1063,27 +1063,27 @@ int32_t IMP_ISP_Tuning_GetModuleControl(IMPVI_NUM num, IMPISPModuleCtl *ispmodul
  * ISP 模块强度配置数组的下标
  */
 typedef enum {
-	IMP_ISP_MODULE_SINTER = 0, /**< 2D降噪下标 */
-	IMP_ISP_MODULE_TEMPER,     /**< 3D降噪下标 */
-	IMP_ISP_MODULE_DRC,        /**< 数字宽动态下标*/
-	IMP_ISP_MODULE_DPC,        /**< 动态去坏点下标 (ps：默认强度128，强度越小，坏点越明显；强度越大，去坏点能力越好)*/
-	IMP_ISP_MODULE_DEFOG,	   /**< 去雾模块的强度下标 */
-	IMP_ISP_MODULE_BUTT,       /**< 用于判断参数有效性的值，必须大于此值 */
+    IMP_ISP_MODULE_SINTER = 0, /**< 2D降噪下标 */
+    IMP_ISP_MODULE_TEMPER,     /**< 3D降噪下标 */
+    IMP_ISP_MODULE_DRC,        /**< 数字宽动态下标*/
+    IMP_ISP_MODULE_DPC,        /**< 动态去坏点下标 (ps：默认强度128，强度越小，坏点越明显；强度越大，去坏点能力越好)*/
+    IMP_ISP_MODULE_DEFOG,       /**< 去雾模块的强度下标 */
+    IMP_ISP_MODULE_BUTT,       /**< 用于判断参数有效性的值，必须大于此值 */
 } IMPISPModuleRatioArrayList;
 
 /**
  * ISP 模块强度配置单元
  */
 typedef struct {
-	IMPISPTuningOpsMode en;     /**< 模块强度配置功能使能 */
-	uint8_t ratio;              /**< 模块强度配置功能强度，128为默认强度，大于128增加强度，小于128降低强度 */
+    IMPISPTuningOpsMode en;     /**< 模块强度配置功能使能 */
+    uint8_t ratio;              /**< 模块强度配置功能强度，128为默认强度，大于128增加强度，小于128降低强度 */
 } IMPISPRatioUnit;
 
 /**
  * ISP 模块强度配置
  */
 typedef struct {
-	IMPISPRatioUnit ratio_attr[16];  /**< 各个模块强度配置功能属性 */
+    IMPISPRatioUnit ratio_attr[16];  /**< 各个模块强度配置功能属性 */
 } IMPISPModuleRatioAttr;
 
 /**
@@ -1120,29 +1120,29 @@ int32_t IMP_ISP_Tuning_GetModule_Ratio(IMPVI_NUM num, IMPISPModuleRatioAttr *rat
  * ISP CSC转换矩阵标准与模式结构体
  */
 typedef enum {
-	IMP_ISP_CG_BT601_FULL,          /**< BT601 full range */
-	IMP_ISP_CG_BT601_LIMITED,       /**< BT601 非full range */
-	IMP_ISP_CG_BT709_FULL,          /**< BT709 full range */
-	IMP_ISP_CG_BT709_LIMITED,       /**< BT709 非full range */
-	IMP_ISP_CG_USER,                /**< 用户自定义模式 */
-	IMP_ISP_CG_BUTT,                /**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMP_ISP_CG_BT601_FULL,          /**< BT601 full range */
+    IMP_ISP_CG_BT601_LIMITED,       /**< BT601 非full range */
+    IMP_ISP_CG_BT709_FULL,          /**< BT709 full range */
+    IMP_ISP_CG_BT709_LIMITED,       /**< BT709 非full range */
+    IMP_ISP_CG_USER,                /**< 用户自定义模式 */
+    IMP_ISP_CG_BUTT,                /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPCSCColorGamut;
 
 /**
  * ISP CSC转换矩阵结构体
  */
 typedef struct {
-	float CscCoef[9];               /**< 3x3矩阵 */
-	unsigned char CscOffset[2];     /**< [0] UV偏移值 [1] Y偏移值*/
-	unsigned char CscClip[4];       /**< 分别为Y最大值，Y最大值，UV最大值，UV最小值 */
+    float CscCoef[9];               /**< 3x3矩阵 */
+    unsigned char CscOffset[2];     /**< [0] UV偏移值 [1] Y偏移值*/
+    unsigned char CscClip[4];       /**< 分别为Y最大值，Y最大值，UV最大值，UV最小值 */
 } IMPISPCscMatrix;
 
 /**
  * ISP CSC属性结构体
  */
 typedef struct {
-	IMPISPCSCColorGamut ColorGamut;     /**< RGB转YUV的标准矩阵 */
-	IMPISPCscMatrix Matrix;             /**< 客户自定义的转换矩阵 */
+    IMPISPCSCColorGamut ColorGamut;     /**< RGB转YUV的标准矩阵 */
+    IMPISPCscMatrix Matrix;             /**< 客户自定义的转换矩阵 */
 } IMPISPCSCAttr;
 
 /**
@@ -1179,10 +1179,11 @@ int32_t IMP_ISP_Tuning_GetISPCSCAttr(IMPVI_NUM num, IMPISPCSCAttr *csc);
  * ISP 颜色矩阵属性
  */
 typedef struct {
-	IMPISPTuningOpsMode ManualEn;       /**< 手动CCM使能 */
-	IMPISPTuningOpsMode SatEn;          /**< 手动模式下饱和度使能 */
-	float ColorMatrix[9];               /**< 颜色矩阵 */
+    IMPISPTuningOpsMode ManualEn;       /**< 手动CCM使能 */
+    IMPISPTuningOpsMode SatEn;          /**< 手动模式下饱和度使能 */
+    float ColorMatrix[9];               /**< 颜色矩阵 */
 } IMPISPCCMAttr;
+
 /**
  * @fn int32_t IMP_ISP_Tuning_SetCCMAttr(IMPVI_NUM num, IMPISPCCMAttr *ccm)
  *
@@ -1217,19 +1218,19 @@ int32_t IMP_ISP_Tuning_GetCCMAttr(IMPVI_NUM num, IMPISPCCMAttr *ccm);
  * ISP Gamma模式枚举
  */
 typedef enum {
-	IMP_ISP_GAMMA_CURVE_DEFAULT,    /**< 默认gamma模式 */
-	IMP_ISP_GAMMA_CURVE_SRGB,       /**< 标准SRGB gamma模式 */
-	IMP_ISP_GAMMA_CURVE_HDR,        /**< HDR Gamma模式 */
-	IMP_ISP_GAMMA_CURVE_USER,       /**< 用户自定义gamma模式 */
-	IMP_ISP_GAMMA_CURVE_BUTT,       /**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMP_ISP_GAMMA_CURVE_DEFAULT,    /**< 默认gamma模式 */
+    IMP_ISP_GAMMA_CURVE_SRGB,       /**< 标准SRGB gamma模式 */
+    IMP_ISP_GAMMA_CURVE_HDR,        /**< HDR Gamma模式 */
+    IMP_ISP_GAMMA_CURVE_USER,       /**< 用户自定义gamma模式 */
+    IMP_ISP_GAMMA_CURVE_BUTT,       /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPGammaCurveType;
 
 /**
  * gamma属性结构体
  */
 typedef struct {
-	IMPISPGammaCurveType Curve_type; /**< gamma模式 */
-	uint16_t gamma[129];		/**< gamma参数数组，有129个点 */
+    IMPISPGammaCurveType Curve_type; /**< gamma模式 */
+    uint16_t gamma[129];        /**< gamma参数数组，有129个点 */
 } IMPISPGammaAttr;
 
 /**
@@ -1266,90 +1267,90 @@ int32_t IMP_ISP_Tuning_GetGammaAttr(IMPVI_NUM num, IMPISPGammaAttr *gamma);
  * 统计值直方图统计色域结构体
  */
 typedef enum {
-	IMP_ISP_HIST_ON_RAW,    /**< Raw域 */
-	IMP_ISP_HIST_ON_YUV,    /**< YUV域 */
+    IMP_ISP_HIST_ON_RAW,    /**< Raw域 */
+    IMP_ISP_HIST_ON_YUV,    /**< YUV域 */
 } IMPISPHistDomain;
 
 /**
  * 统计范围结构体
  */
 typedef struct {
-	unsigned int start_h;   /**< 横向起始点，单位为pixel AF统计值横向起始点：[1 ~ width]，且取奇数 */
-	unsigned int start_v;   /**< 纵向起始点，单位为pixel AF统计值垂直起始点 ：[3 ~ height]，且取奇数 */
-	unsigned char node_h;   /**< 横向统计区域块数 [默认:15]*/
-	unsigned char node_v;   /**< 纵向统计区域块数 [默认:15]*/
+    unsigned int start_h;   /**< 横向起始点，单位为pixel AF统计值横向起始点：[1 ~ width]，且取奇数 */
+    unsigned int start_v;   /**< 纵向起始点，单位为pixel AF统计值垂直起始点 ：[3 ~ height]，且取奇数 */
+    unsigned char node_h;   /**< 横向统计区域块数 [默认:15]*/
+    unsigned char node_v;   /**< 纵向统计区域块数 [默认:15]*/
 } IMPISP3AStatisLocation;
 
 /**
  * AE统计值属性结构体
  */
 typedef struct {
-	IMPISPTuningOpsMode ae_sta_en;  /**< AE统计功能开关*/
-	IMPISP3AStatisLocation local;   /**< AE统计位置 */
-	IMPISPHistDomain hist_domain;   /**< AE统计色域 */
-	unsigned char histThresh[4];    /**< AE直方图的分段 */
+    IMPISPTuningOpsMode ae_sta_en;  /**< AE统计功能开关*/
+    IMPISP3AStatisLocation local;   /**< AE统计位置 */
+    IMPISPHistDomain hist_domain;   /**< AE统计色域 */
+    unsigned char histThresh[4];    /**< AE直方图的分段 */
 } IMPISPAEStatisAttr;
 
 /**
  * AWB统计值属性结构体
  */
 typedef enum {
-	IMP_ISP_AWB_ORIGIN,     /**< 原始统计值 */
-	IMP_ISP_AWB_LIMITED,    /**< 加限制条件后的统计值 */
+    IMP_ISP_AWB_ORIGIN,     /**< 原始统计值 */
+    IMP_ISP_AWB_LIMITED,    /**< 加限制条件后的统计值 */
 } IMPISPAWBStatisMode;
 
 /**
  * AWB统计值属性结构体
  */
 typedef struct {
-	IMPISPTuningOpsMode awb_sta_en;         /**< AWB统计功能开关*/
-	IMPISP3AStatisLocation local;		/**< AWB统计范围 */
-	IMPISPAWBStatisMode mode;		/**< AWB统计属性 */
+    IMPISPTuningOpsMode awb_sta_en;         /**< AWB统计功能开关*/
+    IMPISP3AStatisLocation local;        /**< AWB统计范围 */
+    IMPISPAWBStatisMode mode;        /**< AWB统计属性 */
 } IMPISPAWBStatisAttr;
 
-typedef struct{
-	unsigned char thlow1; /*Ldg低亮度起始阈值【取值范围：0~255】*/
-	unsigned char thlow2; /*Ldg低亮度终止阈值【取值范围：0~255】*/
-	unsigned short slplow; /*Ldg低亮度斜率 [取值范围:0~4095]*/
-	unsigned char gainlow; /*Ldg低亮度增益 【取值范围：0~255】*/
-	unsigned char thhigh1; /*Ldg高亮度起始阈值 【取值范围：0~255】*/
-	unsigned char thhigh2; /*Ldg高亮度终止阈值 【取值范围：0~255】*/
-	unsigned short slphigh; /*Ldg高亮度斜率 【取值范围：0~4095】*/
-	unsigned char gainhigh; /*Ldg高亮度增益 【取值范围：0~255】*/
-}isp_af_ldg_info;
+typedef struct {
+    unsigned char thlow1; /*Ldg低亮度起始阈值【取值范围：0~255】*/
+    unsigned char thlow2; /*Ldg低亮度终止阈值【取值范围：0~255】*/
+    unsigned short slplow; /*Ldg低亮度斜率 [取值范围:0~4095]*/
+    unsigned char gainlow; /*Ldg低亮度增益 【取值范围：0~255】*/
+    unsigned char thhigh1; /*Ldg高亮度起始阈值 【取值范围：0~255】*/
+    unsigned char thhigh2; /*Ldg高亮度终止阈值 【取值范围：0~255】*/
+    unsigned short slphigh; /*Ldg高亮度斜率 【取值范围：0~4095】*/
+    unsigned char gainhigh; /*Ldg高亮度增益 【取值范围：0~255】*/
+} isp_af_ldg_info;
 
-typedef struct{
-	unsigned char fir0;
-	unsigned char fir1;
-	unsigned char iir0;
-	unsigned char iir1;
-}isp_af_ldg_en;
+typedef struct {
+    unsigned char fir0;
+    unsigned char fir1;
+    unsigned char iir0;
+    unsigned char iir1;
+} isp_af_ldg_en;
 /**
  * AF统计属性结构体
  */
 typedef struct {
-	IMPISPTuningOpsMode af_sta_en;      /**< AF统计功能开关*/
-	IMPISP3AStatisLocation local;       /**< AF统计范围 */
-	unsigned char af_metrics_shift;     /**< AF统计值缩小参数 默认是0，1代表缩小2倍*/
-	unsigned short af_delta;            /**< AF统计低通滤波器的权重 [0 ~ 64]*/
-	unsigned short af_theta;            /**< AF统计高通滤波器的权重 [0 ~ 64]*/
-	unsigned short af_hilight_th;       /**< AF高亮点统计阈值 [0 ~ 255]*/
-	unsigned short af_alpha_alt;        /**< AF统计低通滤波器的水平与垂直方向的权重 [0 ~ 64]*/
-	unsigned short af_belta_alt;        /**< AF统计高通滤波器的水平与垂直方向的权重 [0 ~ 64]*/
-	isp_af_ldg_en ldg_en;               /**< AF LDG模块的使能位*/
-	isp_af_ldg_info fir0;               /**< FIR0滤波器的LDG*/
-	isp_af_ldg_info fir1;               /**< FIR1滤波器的LDG*/
-	isp_af_ldg_info iir0;               /**< IIR0滤波器的LDG*/
-	isp_af_ldg_info iir1;               /**< IIR1滤波器的LDG*/
+    IMPISPTuningOpsMode af_sta_en;      /**< AF统计功能开关*/
+    IMPISP3AStatisLocation local;       /**< AF统计范围 */
+    unsigned char af_metrics_shift;     /**< AF统计值缩小参数 默认是0，1代表缩小2倍*/
+    unsigned short af_delta;            /**< AF统计低通滤波器的权重 [0 ~ 64]*/
+    unsigned short af_theta;            /**< AF统计高通滤波器的权重 [0 ~ 64]*/
+    unsigned short af_hilight_th;       /**< AF高亮点统计阈值 [0 ~ 255]*/
+    unsigned short af_alpha_alt;        /**< AF统计低通滤波器的水平与垂直方向的权重 [0 ~ 64]*/
+    unsigned short af_belta_alt;        /**< AF统计高通滤波器的水平与垂直方向的权重 [0 ~ 64]*/
+    isp_af_ldg_en ldg_en;               /**< AF LDG模块的使能位*/
+    isp_af_ldg_info fir0;               /**< FIR0滤波器的LDG*/
+    isp_af_ldg_info fir1;               /**< FIR1滤波器的LDG*/
+    isp_af_ldg_info iir0;               /**< IIR0滤波器的LDG*/
+    isp_af_ldg_info iir1;               /**< IIR1滤波器的LDG*/
 } IMPISPAFStatisAttr;
 
 /**
  * 统计信息属性结构体
  */
 typedef struct {
-	IMPISPAEStatisAttr ae;      /**< AE 统计信息属性 */
-	IMPISPAWBStatisAttr awb;    /**< AWB 统计信息属性 */
-	IMPISPAFStatisAttr af;      /**< AF 统计信息属性 */
+    IMPISPAEStatisAttr ae;      /**< AE 统计信息属性 */
+    IMPISPAWBStatisAttr awb;    /**< AWB 统计信息属性 */
+    IMPISPAFStatisAttr af;      /**< AF 统计信息属性 */
 } IMPISPStatisConfig;
 
 /**
@@ -1386,17 +1387,17 @@ int32_t IMP_ISP_Tuning_GetStatisConfig(IMPVI_NUM num, IMPISPStatisConfig *statis
  * 权重信息
  */
 typedef struct {
-	unsigned char weight[15][15];    /**< 各区域权重信息 [0 ~ 8]*/
+    unsigned char weight[15][15];    /**< 各区域权重信息 [0 ~ 8]*/
 } IMPISPWeight;
 
 /**
  * AE权重信息
  */
 typedef struct {
-	IMPISPTuningOpsMode roi_enable;    /**< 感兴趣区域权重设置使能 */
-	IMPISPTuningOpsMode weight_enable; /**< 全局权重设置使能 */
-	IMPISPWeight ae_roi;               /**< 感兴趣区域权重值（0 ~ 8）*/
-	IMPISPWeight ae_weight;            /**< 全局权重值 （0 ~ 8）*/
+    IMPISPTuningOpsMode roi_enable;    /**< 感兴趣区域权重设置使能 */
+    IMPISPTuningOpsMode weight_enable; /**< 全局权重设置使能 */
+    IMPISPWeight ae_roi;               /**< 感兴趣区域权重值（0 ~ 8）*/
+    IMPISPWeight ae_weight;            /**< 全局权重值 （0 ~ 8）*/
 } IMPISPAEWeightAttr;
 
 /**
@@ -1433,16 +1434,16 @@ int32_t IMP_ISP_Tuning_GetAeWeight(IMPVI_NUM num, IMPISPAEWeightAttr *ae_weight)
  * 各区域统计信息
  */
 typedef struct {
-	uint32_t statis[15][15];    /**< 各区域统计信息*/
+    uint32_t statis[15][15];    /**< 各区域统计信息*/
 }  __attribute__((packed, aligned(1))) IMPISPStatisZone;
 
 /**
  * AE统计信息
  */
 typedef struct {
-	unsigned short ae_hist_5bin[5];         /**< AE统计直方图bin值 [0 ~ 65535]*/
-	uint32_t ae_hist_256bin[256];           /**< AE统计直方图bin值, 为每个bin的实际pixel数量*/
-	IMPISPStatisZone ae_statis;             /**< AE统计信息 */
+    unsigned short ae_hist_5bin[5];         /**< AE统计直方图bin值 [0 ~ 65535]*/
+    uint32_t ae_hist_256bin[256];           /**< AE统计直方图bin值, 为每个bin的实际pixel数量*/
+    IMPISPStatisZone ae_statis;             /**< AE统计信息 */
 }  __attribute__((packed, aligned(1))) IMPISPAEStatisInfo;
 
 /**
@@ -1464,74 +1465,74 @@ int32_t IMP_ISP_Tuning_GetAeStatistics(IMPVI_NUM num, IMPISPAEStatisInfo *ae_sta
  * AE曝光时间单位
  */
 typedef enum {
-	ISP_CORE_EXPR_UNIT_LINE,			/**< 单位为曝光行 */
-	ISP_CORE_EXPR_UNIT_US,				/**< 单位为微秒 */
+    ISP_CORE_EXPR_UNIT_LINE,            /**< 单位为曝光行 */
+    ISP_CORE_EXPR_UNIT_US,                /**< 单位为微秒 */
 } IMPISPAEIntegrationTimeUnit;
 
 /**
  * AE曝光信息
  */
 typedef struct {
-	IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
-	IMPISPTuningOpsType AeMode;                         /**< AE Freezen使能 */
-	IMPISPTuningOpsType AeIntegrationTimeMode;          /**< AE曝光手动模式使能 */
-	IMPISPTuningOpsType AeAGainManualMode;              /**< AE Sensor 模拟增益手动模式使能 */
-	IMPISPTuningOpsType AeDGainManualMode;              /**< AE Sensor数字增益手动模式使能 */
-	IMPISPTuningOpsType AeIspDGainManualMode;	    /**< AE ISP 数字增益手动模式使能 */
-	uint32_t AeIntegrationTime;                         /**< AE手动模式下的曝光值 */
-	uint32_t AeAGain;                                   /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
+    IMPISPTuningOpsType AeMode;                         /**< AE Freezen使能 */
+    IMPISPTuningOpsType AeIntegrationTimeMode;          /**< AE曝光手动模式使能 */
+    IMPISPTuningOpsType AeAGainManualMode;              /**< AE Sensor 模拟增益手动模式使能 */
+    IMPISPTuningOpsType AeDGainManualMode;              /**< AE Sensor数字增益手动模式使能 */
+    IMPISPTuningOpsType AeIspDGainManualMode;        /**< AE ISP 数字增益手动模式使能 */
+    uint32_t AeIntegrationTime;                         /**< AE手动模式下的曝光值 */
+    uint32_t AeAGain;                                   /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	IMPISPTuningOpsType AeMinIntegrationTimeMode;       /**< 预留 */
-	IMPISPTuningOpsType AeMinAGainMode;                 /**< AE最小模拟增益使能位 */
-	IMPISPTuningOpsType AeMinDgainMode;                 /**< 预留 */
-	IMPISPTuningOpsType AeMinIspDGainMode;              /**< 预留 */
-	IMPISPTuningOpsType AeMaxIntegrationTimeMode;       /**< AE最大曝光使能位 */
-	IMPISPTuningOpsType AeMaxAGainMode;                 /**< AE最大sensor模拟增益使能位 */
-	IMPISPTuningOpsType AeMaxDgainMode;                 /**< AE最大sensor数字增益使能位 */
-	IMPISPTuningOpsType AeMaxIspDGainMode;              /**< AE最大ISP数字增益使能位 */
-	uint32_t AeMinIntegrationTime;                      /**< AE最小曝光时间 */
-	uint32_t AeMinAGain;                                /**< AE最小sensor模拟增益 */
-	uint32_t AeMinDgain;                                /**< AE最小sensor数字增益 */
-	uint32_t AeMinIspDGain;                             /**< AE最小ISP数字增益 */
-	uint32_t AeMaxIntegrationTime;                      /**< AE最大曝光时间 */
-	uint32_t AeMaxAGain;                                /**< AE最大sensor模拟增益 */
-	uint32_t AeMaxDgain;                                /**< AE最大sensor数字增益 */
-	uint32_t AeMaxIspDGain;                             /**< AE最大ISP数字增益 */
+    IMPISPTuningOpsType AeMinIntegrationTimeMode;       /**< 预留 */
+    IMPISPTuningOpsType AeMinAGainMode;                 /**< AE最小模拟增益使能位 */
+    IMPISPTuningOpsType AeMinDgainMode;                 /**< 预留 */
+    IMPISPTuningOpsType AeMinIspDGainMode;              /**< 预留 */
+    IMPISPTuningOpsType AeMaxIntegrationTimeMode;       /**< AE最大曝光使能位 */
+    IMPISPTuningOpsType AeMaxAGainMode;                 /**< AE最大sensor模拟增益使能位 */
+    IMPISPTuningOpsType AeMaxDgainMode;                 /**< AE最大sensor数字增益使能位 */
+    IMPISPTuningOpsType AeMaxIspDGainMode;              /**< AE最大ISP数字增益使能位 */
+    uint32_t AeMinIntegrationTime;                      /**< AE最小曝光时间 */
+    uint32_t AeMinAGain;                                /**< AE最小sensor模拟增益 */
+    uint32_t AeMinDgain;                                /**< AE最小sensor数字增益 */
+    uint32_t AeMinIspDGain;                             /**< AE最小ISP数字增益 */
+    uint32_t AeMaxIntegrationTime;                      /**< AE最大曝光时间 */
+    uint32_t AeMaxAGain;                                /**< AE最大sensor模拟增益 */
+    uint32_t AeMaxDgain;                                /**< AE最大sensor数字增益 */
+    uint32_t AeMaxIspDGain;                             /**< AE最大ISP数字增益 */
 
-	/* WDR模式下短帧的AE 手动模式属性*/
-	IMPISPTuningOpsType AeShortMode;                    /**< AE Freezen使能 */
-	IMPISPTuningOpsType AeShortIntegrationTimeMode;     /**< AE曝光手动模式使能 */
-	IMPISPTuningOpsType AeShortAGainManualMode;         /**< AE Sensor 模拟增益手动模式使能 */
-	IMPISPTuningOpsType AeShortDGainManualMode;         /**< AE Sensor数字增益手动模式使能 */
-	IMPISPTuningOpsType AeShortIspDGainManualMode;      /**< AE ISP 数字增益手动模式使能 */
-	uint32_t AeShortIntegrationTime;                    /**< AE手动模式下的曝光值 */
-	uint32_t AeShortAGain;                              /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    /* WDR模式下短帧的AE 手动模式属性*/
+    IMPISPTuningOpsType AeShortMode;                    /**< AE Freezen使能 */
+    IMPISPTuningOpsType AeShortIntegrationTimeMode;     /**< AE曝光手动模式使能 */
+    IMPISPTuningOpsType AeShortAGainManualMode;         /**< AE Sensor 模拟增益手动模式使能 */
+    IMPISPTuningOpsType AeShortDGainManualMode;         /**< AE Sensor数字增益手动模式使能 */
+    IMPISPTuningOpsType AeShortIspDGainManualMode;      /**< AE ISP 数字增益手动模式使能 */
+    uint32_t AeShortIntegrationTime;                    /**< AE手动模式下的曝光值 */
+    uint32_t AeShortAGain;                              /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	IMPISPTuningOpsType AeShortMinIntegrationTimeMode;  /**< 预留 */
-	IMPISPTuningOpsType AeShortMinAGainMode;            /**< AE最小模拟增益使能位 */
-	IMPISPTuningOpsType AeShortMinDgainMode;            /**< 预留 */
-	IMPISPTuningOpsType AeShortMinIspDGainMode;         /**< 预留 */
-	IMPISPTuningOpsType AeShortMaxIntegrationTimeMode;  /**< AE最大曝光使能位 */
-	IMPISPTuningOpsType AeShortMaxAGainMode;            /**< AE最大sensor模拟增益使能位 */
-	IMPISPTuningOpsType AeShortMaxDgainMode;            /**< AE最大sensor数字增益使能位 */
-	IMPISPTuningOpsType AeShortMaxIspDGainMode;         /**< AE最大ISP数字增益使能位 */
-	uint32_t AeShortMinIntegrationTime;                 /**< AE最小曝光时间 */
-	uint32_t AeShortMinAGain;                           /**< AE最小sensor模拟增益 */
-	uint32_t AeShortMinDgain;                           /**< AE最小sensor数字增益 */
-	uint32_t AeShortMinIspDGain;                        /**< AE最小ISP数字增益 */
-	uint32_t AeShortMaxIntegrationTime;                 /**< AE最大曝光时间 */
-	uint32_t AeShortMaxAGain;                           /**< AE最大sensor模拟增益 */
-	uint32_t AeShortMaxDgain;                           /**< AE最大sensor数字增益 */
-	uint32_t AeShortMaxIspDGain;                        /**< AE最大ISP数字增益 */
+    IMPISPTuningOpsType AeShortMinIntegrationTimeMode;  /**< 预留 */
+    IMPISPTuningOpsType AeShortMinAGainMode;            /**< AE最小模拟增益使能位 */
+    IMPISPTuningOpsType AeShortMinDgainMode;            /**< 预留 */
+    IMPISPTuningOpsType AeShortMinIspDGainMode;         /**< 预留 */
+    IMPISPTuningOpsType AeShortMaxIntegrationTimeMode;  /**< AE最大曝光使能位 */
+    IMPISPTuningOpsType AeShortMaxAGainMode;            /**< AE最大sensor模拟增益使能位 */
+    IMPISPTuningOpsType AeShortMaxDgainMode;            /**< AE最大sensor数字增益使能位 */
+    IMPISPTuningOpsType AeShortMaxIspDGainMode;         /**< AE最大ISP数字增益使能位 */
+    uint32_t AeShortMinIntegrationTime;                 /**< AE最小曝光时间 */
+    uint32_t AeShortMinAGain;                           /**< AE最小sensor模拟增益 */
+    uint32_t AeShortMinDgain;                           /**< AE最小sensor数字增益 */
+    uint32_t AeShortMinIspDGain;                        /**< AE最小ISP数字增益 */
+    uint32_t AeShortMaxIntegrationTime;                 /**< AE最大曝光时间 */
+    uint32_t AeShortMaxAGain;                           /**< AE最大sensor模拟增益 */
+    uint32_t AeShortMaxDgain;                           /**< AE最大sensor数字增益 */
+    uint32_t AeShortMaxIspDGain;                        /**< AE最大ISP数字增益 */
 
-	uint32_t TotalGainDb;                               /**< AE total gain，单位为db */
-	uint32_t TotalGainDbShort;                          /**< AE 短帧 total gain, 单位为db */
-	uint32_t ExposureValue;                             /**< AE 曝光值，为integration time x again x dgain */
-	uint32_t EVLog2;                                    /**< AE 曝光值，此值经过log运算 */
+    uint32_t TotalGainDb;                               /**< AE total gain，单位为db */
+    uint32_t TotalGainDbShort;                          /**< AE 短帧 total gain, 单位为db */
+    uint32_t ExposureValue;                             /**< AE 曝光值，为integration time x again x dgain */
+    uint32_t EVLog2;                                    /**< AE 曝光值，此值经过log运算 */
 } IMPISPAEExprInfo;
 
 /**
@@ -1568,31 +1569,31 @@ int32_t IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM num, IMPISPAEExprInfo *exprinfo);
  * AE场景模式状态
  */
 typedef enum {
-	IMP_ISP_AE_SCENCE_AUTO,        /**< 自动模式 */
-	IMP_ISP_AE_SCENCE_DISABLE,     /**< 关闭此场景模式 */
-	TISP_AE_SCENCE_ROI_ENABLE,     /**< ROI 使能此场景模式 */
-	TISP_AE_SCENCE_GLOBAL_ENABLE,  /**< GLOBAL 使能此场景模式 */
-	IMP_ISP_AE_SCENCE_BUTT,        /**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMP_ISP_AE_SCENCE_AUTO,        /**< 自动模式 */
+    IMP_ISP_AE_SCENCE_DISABLE,     /**< 关闭此场景模式 */
+    TISP_AE_SCENCE_ROI_ENABLE,     /**< ROI 使能此场景模式 */
+    TISP_AE_SCENCE_GLOBAL_ENABLE,  /**< GLOBAL 使能此场景模式 */
+    IMP_ISP_AE_SCENCE_BUTT,        /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPAEScenceMode;
 
 /**
  * AE场景模式属性
  */
 typedef struct {
-	IMPISPAEScenceMode AeHLCEn;            /**< AE 强光抑制功能使能 */
-	unsigned char AeHLCStrength;           /**< AE 强光抑制强度（0 ~ 10）*/
-	IMPISPAEScenceMode AeBLCEn;            /**< AE 背光补偿功能使能 */
-	unsigned char AeBLCStrength;           /**< AE 背光补偿强度（0 ~ 10） */
-	IMPISPAEScenceMode AeTargetCompEn;     /**< AE 目标亮度补偿使能 */
-	uint32_t AeTargetComp;                 /**< AE 目标亮度调节强度（0 ~ 255，小于128变暗，大于128变亮） */
-	IMPISPAEScenceMode AeStartEn;          /**< AE 起始点功能使能 */
-	uint32_t AeStartEv;                    /**< AE 起始点EV值 */
+    IMPISPAEScenceMode AeHLCEn;            /**< AE 强光抑制功能使能 */
+    unsigned char AeHLCStrength;           /**< AE 强光抑制强度（0 ~ 10）*/
+    IMPISPAEScenceMode AeBLCEn;            /**< AE 背光补偿功能使能 */
+    unsigned char AeBLCStrength;           /**< AE 背光补偿强度（0 ~ 10） */
+    IMPISPAEScenceMode AeTargetCompEn;     /**< AE 目标亮度补偿使能 */
+    uint32_t AeTargetComp;                 /**< AE 目标亮度调节强度（0 ~ 255，小于128变暗，大于128变亮） */
+    IMPISPAEScenceMode AeStartEn;          /**< AE 起始点功能使能 */
+    uint32_t AeStartEv;                    /**< AE 起始点EV值 */
 
-	uint32_t luma;                         /**< AE Luma值 */
-	uint32_t luma_scence;                  /**< AE 场景Luma值 */
-        bool stable;                           /**< AE 收敛状态 */   
-        uint32_t target;                       /**< 当前的目标亮度 */
-        uint32_t ae_mean;                      /**< 叠加权重之后，AE的当前的统计平均值 */
+    uint32_t luma;                         /**< AE Luma值 */
+    uint32_t luma_scence;                  /**< AE 场景Luma值 */
+    bool stable;                           /**< AE 收敛状态 */
+    uint32_t target;                       /**< 当前的目标亮度 */
+    uint32_t ae_mean;                      /**< 叠加权重之后，AE的当前的统计平均值 */
 } IMPISPAEScenceAttr;
 
 /**
@@ -1629,9 +1630,9 @@ int32_t IMP_ISP_Tuning_GetAeScenceAttr(IMPVI_NUM num, IMPISPAEScenceAttr *scence
  * AWB统计信息
  */
 typedef struct {
-	IMPISPStatisZone awb_r;    /**< AWB R通道统计值 */
-	IMPISPStatisZone awb_g;    /**< AWB G通道统计值 */
-	IMPISPStatisZone awb_b;    /**< AWB B通道统计值 */
+    IMPISPStatisZone awb_r;    /**< AWB R通道统计值 */
+    IMPISPStatisZone awb_g;    /**< AWB G通道统计值 */
+    IMPISPStatisZone awb_b;    /**< AWB B通道统计值 */
 } IMPISPAWBStatisInfo;
 
 /**
@@ -1653,16 +1654,16 @@ int32_t IMP_ISP_Tuning_GetAwbStatistics(IMPVI_NUM num, IMPISPAWBStatisInfo *awb_
  * 白平衡增益属性
  */
 typedef struct {
-	uint32_t rgain;     /**< 白平衡R通道增益 */
-	uint32_t bgain;     /**< 白平衡B通道增益 */
+    uint32_t rgain;     /**< 白平衡R通道增益 */
+    uint32_t bgain;     /**< 白平衡B通道增益 */
 } IMPISPAWBGain;
 
 /**
  * AWB 全局统计信息
  */
 typedef struct {
-	IMPISPAWBGain statis_weight_gain;	/**< 白平衡全局加权统计值 */
-	IMPISPAWBGain statis_gol_gain;		/**< 白平衡全局统计值 */
+    IMPISPAWBGain statis_weight_gain;    /**< 白平衡全局加权统计值 */
+    IMPISPAWBGain statis_gol_gain;        /**< 白平衡全局统计值 */
 } IMPISPAWBGlobalStatisInfo;
 
 /**
@@ -1684,40 +1685,40 @@ int32_t IMP_ISP_Tuning_GetAwbGlobalStatistics(IMPVI_NUM num, IMPISPAWBGlobalStat
  * 白平衡模式
  */
 typedef enum {
-	ISP_CORE_WB_MODE_AUTO = 0,			/**< 自动模式 */
-	ISP_CORE_WB_MODE_MANUAL,			/**< 手动模式 */
-	ISP_CORE_WB_MODE_DAY_LIGHT,			/**< 晴天 */
-	ISP_CORE_WB_MODE_CLOUDY,			/**< 阴天 */
-	ISP_CORE_WB_MODE_INCANDESCENT,                  /**< 白炽灯 */
-	ISP_CORE_WB_MODE_FLOURESCENT,                   /**< 荧光灯 */
-	ISP_CORE_WB_MODE_TWILIGHT,			/**< 黄昏 */
-	ISP_CORE_WB_MODE_SHADE,				/**< 阴影 */
-	ISP_CORE_WB_MODE_WARM_FLOURESCENT,              /**< 暖色荧光灯 */
-	ISP_CORE_WB_MODE_COLORTEND,			/**< 自定义模式 */
+    ISP_CORE_WB_MODE_AUTO = 0,            /**< 自动模式 */
+    ISP_CORE_WB_MODE_MANUAL,            /**< 手动模式 */
+    ISP_CORE_WB_MODE_DAY_LIGHT,            /**< 晴天 */
+    ISP_CORE_WB_MODE_CLOUDY,            /**< 阴天 */
+    ISP_CORE_WB_MODE_INCANDESCENT,                  /**< 白炽灯 */
+    ISP_CORE_WB_MODE_FLOURESCENT,                   /**< 荧光灯 */
+    ISP_CORE_WB_MODE_TWILIGHT,            /**< 黄昏 */
+    ISP_CORE_WB_MODE_SHADE,                /**< 阴影 */
+    ISP_CORE_WB_MODE_WARM_FLOURESCENT,              /**< 暖色荧光灯 */
+    ISP_CORE_WB_MODE_COLORTEND,            /**< 自定义模式 */
 } IMPISPAWBMode;
 
 /**
  * 白平衡自定义模式属性
  */
 typedef struct {
-	IMPISPTuningOpsMode customEn;   /**< 白平衡自定义模式使能 */
-	IMPISPAWBGain gainH;            /**< 白平衡高色温通道增益偏移 */
-	IMPISPAWBGain gainM;            /**< 白平衡中色温通道增益偏移 */
-	IMPISPAWBGain gainL;            /**< 白平衡低色温通道增益偏移 */
-	uint32_t ct_node[4];            /**< 白平衡通道增益偏移的节点 */
+    IMPISPTuningOpsMode customEn;   /**< 白平衡自定义模式使能 */
+    IMPISPAWBGain gainH;            /**< 白平衡高色温通道增益偏移 */
+    IMPISPAWBGain gainM;            /**< 白平衡中色温通道增益偏移 */
+    IMPISPAWBGain gainL;            /**< 白平衡低色温通道增益偏移 */
+    uint32_t ct_node[4];            /**< 白平衡通道增益偏移的节点 */
 } IMPISPAWBCustomModeAttr;
 
 /**
  * 白平衡属性
  */
-typedef struct isp_core_wb_attr{
-	IMPISPAWBMode mode;                     /**< 白平衡模式 */
-	IMPISPAWBGain gain_val;			/**< 白平衡通道增益，手动模式时有效 */
-	IMPISPTuningOpsMode awb_frz;            /**< 白平衡frzzen 使能*/
-	unsigned int ct;                        /**< 白平衡当前色温值 */
-	IMPISPAWBCustomModeAttr custom;         /**< 白平衡自定义模式属性 */
-	IMPISPTuningOpsMode awb_start_en;       /**< 白平衡收敛起始点使能 */
-	IMPISPAWBGain awb_start;                /**< 白平衡收敛起始点 */
+typedef struct isp_core_wb_attr {
+    IMPISPAWBMode mode;                     /**< 白平衡模式 */
+    IMPISPAWBGain gain_val;            /**< 白平衡通道增益，手动模式时有效 */
+    IMPISPTuningOpsMode awb_frz;            /**< 白平衡frzzen 使能*/
+    unsigned int ct;                        /**< 白平衡当前色温值 */
+    IMPISPAWBCustomModeAttr custom;         /**< 白平衡自定义模式属性 */
+    IMPISPTuningOpsMode awb_start_en;       /**< 白平衡收敛起始点使能 */
+    IMPISPAWBGain awb_start;                /**< 白平衡收敛起始点 */
 } IMPISPWBAttr;
 
 /**
@@ -1784,13 +1785,14 @@ int32_t IMP_ISP_Tuning_GetAwbWeight(IMPVI_NUM num, IMPISPWeight *awb_weight);
  * AF statistics info each area
  */
 typedef struct {
-	IMPISPStatisZone Af_Fir0;
-	IMPISPStatisZone Af_Fir1;
-	IMPISPStatisZone Af_Iir0;
-	IMPISPStatisZone Af_Iir1;
-	IMPISPStatisZone Af_YSum;           /*高亮点的亮度*/
-	IMPISPStatisZone Af_HighLumaCnt;    /*高亮点的个数*/
+    IMPISPStatisZone Af_Fir0;
+    IMPISPStatisZone Af_Fir1;
+    IMPISPStatisZone Af_Iir0;
+    IMPISPStatisZone Af_Iir1;
+    IMPISPStatisZone Af_YSum;           /*高亮点的亮度*/
+    IMPISPStatisZone Af_HighLumaCnt;    /*高亮点的个数*/
 } IMPISPAFStatisInfo;
+
 /**
  * @fn IMP_ISP_Tuning_GetAfStatistics(IMPVI_NUM num, IMPISPAFStatisInfo *af_statis)
  *
@@ -1809,13 +1811,13 @@ int32_t IMP_ISP_Tuning_GetAfStatistics(IMPVI_NUM num, IMPISPAFStatisInfo *af_sta
 /**
  * AF全局统计值信息
  */
- typedef struct {
-	 uint32_t af_metrics;       /**< AF主统计值*/
-	 uint32_t af_metrics_alt;   /**< AF次统计值*/
-	 uint8_t af_frame_num;      /**< AF帧数*/
-	 uint32_t af_wl;            /*低通滤波器输出的统计值*/
-	 uint32_t af_wh;            /*高通滤波器输出的统计值*/
- } IMPISPAFMetricsInfo;
+typedef struct {
+    uint32_t af_metrics;       /**< AF主统计值*/
+    uint32_t af_metrics_alt;   /**< AF次统计值*/
+    uint8_t af_frame_num;      /**< AF帧数*/
+    uint32_t af_wl;            /*低通滤波器输出的统计值*/
+    uint32_t af_wh;            /*高通滤波器输出的统计值*/
+} IMPISPAFMetricsInfo;
 
 /**
  * @fn int32_t IMP_ISP_Tuning_GetAFMetricesInfo(IMPVI_NUM num, IMPISPAFMetricsInfo *metric)
@@ -1846,6 +1848,7 @@ int32_t IMP_ISP_Tuning_GetAFMetricesInfo(IMPVI_NUM num, IMPISPAFMetricsInfo *met
  * @attention 在使用这个函数之前，IMP_ISP_EnableTuning已被调用。
  */
 int32_t IMP_ISP_Tuning_SetAfWeight(IMPVI_NUM num, IMPISPWeight *af_weight);
+
 /**
  * @fn int32_t IMP_ISP_Tuning_GetAfWeight(IMPVI_NUM num, IMPISPWeight *af_weight)
  *
@@ -1865,11 +1868,11 @@ int32_t IMP_ISP_Tuning_GetAfWeight(IMPVI_NUM num, IMPISPWeight *af_weight);
  * ISP AutoZoom Attribution
  */
 typedef struct {
-	int32_t zoom_chx_en[3];     /**< 数字自动对焦功能通道使能 */
-	int32_t zoom_left[3];       /**< 自动对焦区域横向起始点，需要小于原始图像的宽度 */
-	int32_t zoom_top[3];        /**< 自动对焦区域纵向起始点，需要小于原始图像的高度 */
-	int32_t zoom_width[3];      /**< 自动对焦区域的宽度 */
-	int32_t zoom_height[3];     /**< 自动对焦区域的高度 */
+    int32_t zoom_chx_en[3];     /**< 数字自动对焦功能通道使能 */
+    int32_t zoom_left[3];       /**< 自动对焦区域横向起始点，需要小于原始图像的宽度 */
+    int32_t zoom_top[3];        /**< 自动对焦区域纵向起始点，需要小于原始图像的高度 */
+    int32_t zoom_width[3];      /**< 自动对焦区域的宽度 */
+    int32_t zoom_height[3];     /**< 自动对焦区域的高度 */
 } IMPISPAutoZoom;
 
 /**
@@ -1906,44 +1909,44 @@ int32_t IMP_ISP_Tuning_GetAutoZoom(IMPVI_NUM num, IMPISPAutoZoom *ispautozoom);
  * 填充数据类型
  */
 typedef enum {
-        IMPISP_MASK_TYPE_RGB = 0, /**< RGB */
-        IMPISP_MASK_TYPE_YUV = 1, /**< YUV */
+    IMPISP_MASK_TYPE_RGB = 0, /**< RGB */
+    IMPISP_MASK_TYPE_YUV = 1, /**< YUV */
 } IMPISP_MASK_TYPE;
 
 /**
  * 填充数据
  */
 typedef struct color_value {
-	struct {
-		unsigned char r_value;	/**< R 值 */
-		unsigned char g_value;	/**< G 值 */
-		unsigned char b_value;	/**< B 值 */
-	} mask_argb;			/**< RGB */
-	struct {
-		unsigned char y_value;	/**< Y 值 */
-		unsigned char u_value;	/**< U 值 */
-		unsigned char v_value;	/**< V 值 */
-	} mask_ayuv;			/**< YUV */
+    struct {
+        unsigned char r_value;    /**< R 值 */
+        unsigned char g_value;    /**< G 值 */
+        unsigned char b_value;    /**< B 值 */
+    } mask_argb;            /**< RGB */
+    struct {
+        unsigned char y_value;    /**< Y 值 */
+        unsigned char u_value;    /**< U 值 */
+        unsigned char v_value;    /**< V 值 */
+    } mask_ayuv;            /**< YUV */
 } IMP_ISP_COLOR_VALUE;
 
 /**
  * 每个通道的填充属性
  */
 typedef struct isp_mask_block_par {
-	unsigned char mask_en;          /**< 填充使能 */
-	unsigned short mask_pos_top;    /**< 填充位置y坐标*/
-	unsigned short mask_pos_left;   /**< 填充位置x坐标  */
-	unsigned short mask_width;      /**< 填充数据宽度 */
-	unsigned short mask_height;     /**< 填充数据高度 */
-	IMPISP_MASK_TYPE mask_type;		/**< 填充数据类型 */
-	IMP_ISP_COLOR_VALUE mask_value;  /**< 填充数据值 */
+    unsigned char mask_en;          /**< 填充使能 */
+    unsigned short mask_pos_top;    /**< 填充位置y坐标*/
+    unsigned short mask_pos_left;   /**< 填充位置x坐标  */
+    unsigned short mask_width;      /**< 填充数据宽度 */
+    unsigned short mask_height;     /**< 填充数据高度 */
+    IMPISP_MASK_TYPE mask_type;        /**< 填充数据类型 */
+    IMP_ISP_COLOR_VALUE mask_value;  /**< 填充数据值 */
 } IMPISP_MASK_BLOCK_PAR;
 
 /**
  * 填充参数
  */
 typedef struct {
-	IMPISP_MASK_BLOCK_PAR mask_chx[3][4];	/**< 通道填充参数 */
+    IMPISP_MASK_BLOCK_PAR mask_chx[3][4];    /**< 通道填充参数 */
 } IMPISPMASKAttr;
 
 /**
@@ -1980,76 +1983,76 @@ int32_t IMP_ISP_Tuning_GetMask(IMPVI_NUM num, IMPISPMASKAttr *mask);
  * 填充图片类型
  */
 typedef enum {
-	IMP_ISP_OSD_PIC_FILE,	/**< 图片文件 */
-	IMP_ISP_OSD_PIC_ARRAY,	/**< 图片数组 */
-	IMP_ISP_OSD_PIC_BUTT,	/**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMP_ISP_OSD_PIC_FILE,    /**< 图片文件 */
+    IMP_ISP_OSD_PIC_ARRAY,    /**< 图片数组 */
+    IMP_ISP_OSD_PIC_BUTT,    /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPOSDPicType;
 
 /**
  * 填充图片参数
  */
 typedef struct {
-	uint8_t  osd_enable;    /**< 填充功能使能 */
-	uint16_t osd_left;      /**< 填充横向起始点 */
-	uint16_t osd_top;       /**< 填充纵向起始点 */
-	uint16_t osd_width;     /**< 填充宽度 */
-	uint16_t osd_height;    /**< 填充高度 */
-	char *osd_image;		/**< 填充图片(文件路径/数组) */
-	IMPISPOSDPicType osd_image_type; /**< 填充图片类型 */
-	uint16_t osd_stride;    /**< 填充图片的对其宽度, 以字节为单位，例如320x240的RGBA8888图片osd_stride=320*4 */
+    uint8_t osd_enable;    /**< 填充功能使能 */
+    uint16_t osd_left;      /**< 填充横向起始点 */
+    uint16_t osd_top;       /**< 填充纵向起始点 */
+    uint16_t osd_width;     /**< 填充宽度 */
+    uint16_t osd_height;    /**< 填充高度 */
+    char *osd_image;        /**< 填充图片(文件路径/数组) */
+    IMPISPOSDPicType osd_image_type; /**< 填充图片类型 */
+    uint16_t osd_stride;    /**< 填充图片的对其宽度, 以字节为单位，例如320x240的RGBA8888图片osd_stride=320*4 */
 } IMPISPOSDPicAttr;
 
 /**
  * 填充图片格式
  */
 typedef enum {
-	IMP_ISP_PIC_ARGB_8888,  /**< ARGB8888 */
-	IMP_ISP_PIC_ARGB_1555,  /**< ARBG1555 */
+    IMP_ISP_PIC_ARGB_8888,  /**< ARGB8888 */
+    IMP_ISP_PIC_ARGB_1555,  /**< ARBG1555 */
 } IMPISPPICTYPE;
 
 /**
  * 填充格式
  */
 typedef enum {
-	IMP_ISP_ARGB_TYPE_BGRA = 0,
-	IMP_ISP_ARGB_TYPE_GBRA,
-	IMP_ISP_ARGB_TYPE_BRGA,
-	IMP_ISP_ARGB_TYPE_RBGA,
-	IMP_ISP_ARGB_TYPE_GRBA,
-	IMP_ISP_ARGB_TYPE_RGBA,
+    IMP_ISP_ARGB_TYPE_BGRA = 0,
+    IMP_ISP_ARGB_TYPE_GBRA,
+    IMP_ISP_ARGB_TYPE_BRGA,
+    IMP_ISP_ARGB_TYPE_RBGA,
+    IMP_ISP_ARGB_TYPE_GRBA,
+    IMP_ISP_ARGB_TYPE_RGBA,
 
-	IMP_ISP_ARGB_TYPE_ABGR = 8,
-	IMP_ISP_ARGB_TYPE_AGBR,
-	IMP_ISP_ARGB_TYPE_ABRG,
-	IMP_ISP_ARGB_TYPE_AGRB,
-	IMP_ISP_ARGB_TYPE_ARBG,
-	IMP_ISP_ARGB_TYPE_ARGB,
+    IMP_ISP_ARGB_TYPE_ABGR = 8,
+    IMP_ISP_ARGB_TYPE_AGBR,
+    IMP_ISP_ARGB_TYPE_ABRG,
+    IMP_ISP_ARGB_TYPE_AGRB,
+    IMP_ISP_ARGB_TYPE_ARBG,
+    IMP_ISP_ARGB_TYPE_ARGB,
 } IMPISPARGBType;
 
 /**
  * 填充功能通道属性
  */
 typedef struct {
-	IMPISPPICTYPE osd_type;                        /**< 填充图片类型  */
-	IMPISPARGBType osd_argb_type;                  /**< 填充格式  */
-	IMPISPTuningOpsMode osd_pixel_alpha_disable;   /**< 填充像素Alpha禁用功能使能  */
-	IMPISPOSDPicAttr pic[8];                       /**< 填充图片属性，每个通道最多可以填充8张图片 */
+    IMPISPPICTYPE osd_type;                        /**< 填充图片类型  */
+    IMPISPARGBType osd_argb_type;                  /**< 填充格式  */
+    IMPISPTuningOpsMode osd_pixel_alpha_disable;   /**< 填充像素Alpha禁用功能使能  */
+    IMPISPOSDPicAttr pic[8];                       /**< 填充图片属性，每个通道最多可以填充8张图片 */
 } IMPISPOSDChxAttr;
 
 /**
  * 填充功能属性
  */
 typedef struct {
-	IMPISPOSDChxAttr osd_chx[2];       /**< 通道0/1的填充属性 */
+    IMPISPOSDChxAttr osd_chx[2];       /**< 通道0/1的填充属性 */
 } IMPISPOSDAttr;
 
 typedef struct {
-	int chx;
-	int pic_num;
-	IMPISPPICTYPE osd_type;                        /**< 填充图片类型  */
-	IMPISPARGBType osd_argb_type;                  /**< 填充格式  */
-	IMPISPTuningOpsMode osd_pixel_alpha_disable;   /**< 填充像素Alpha禁用功能使能  */
-	IMPISPOSDPicAttr pic;
+    int chx;
+    int pic_num;
+    IMPISPPICTYPE osd_type;                        /**< 填充图片类型  */
+    IMPISPARGBType osd_argb_type;                  /**< 填充格式  */
+    IMPISPTuningOpsMode osd_pixel_alpha_disable;   /**< 填充像素Alpha禁用功能使能  */
+    IMPISPOSDPicAttr pic;
 } IMPISPSingleOSDAttr;
 
 /**
@@ -2086,72 +2089,72 @@ int32_t IMP_ISP_SetOSDAttr(IMPVI_NUM num, IMPISPOSDAttr *attr);
  * 画窗功能属性
  */
 typedef struct {
-	uint8_t  wind_enable;           /**< 画窗功能使能 */
-	uint16_t wind_left;             /**< 画窗功能横向起始点 */
-	uint16_t wind_top;              /**< 画窗功能纵向起始点 */
-	uint16_t wind_width;            /**< 画窗宽度 */
-	uint16_t wind_height;           /**< 画窗高度 */
-	IMP_ISP_COLOR_VALUE wind_color; /**< 画窗颜色 */
-	uint8_t  wind_line_width;           /**< 窗口边框宽度 */
-	uint8_t  wind_alpha;            /**< 宽口边框alpha（3bit） */
-}IMPISPDrawWindAttr;
+    uint8_t wind_enable;           /**< 画窗功能使能 */
+    uint16_t wind_left;             /**< 画窗功能横向起始点 */
+    uint16_t wind_top;              /**< 画窗功能纵向起始点 */
+    uint16_t wind_width;            /**< 画窗宽度 */
+    uint16_t wind_height;           /**< 画窗高度 */
+    IMP_ISP_COLOR_VALUE wind_color; /**< 画窗颜色 */
+    uint8_t wind_line_width;           /**< 窗口边框宽度 */
+    uint8_t wind_alpha;            /**< 宽口边框alpha（3bit） */
+} IMPISPDrawWindAttr;
 
 /**
  * 画四角窗功能属性
  */
 typedef struct {
-	uint8_t  rang_enable;           /**< 画四角窗功能使能 */
-	uint16_t rang_left;             /**< 画四角窗功能横向起始点 */
-	uint16_t rang_top;              /**< 画四角窗功能纵向起始点 */
-	uint16_t rang_width;            /**< 画四角窗宽度 */
-	uint16_t rang_height;           /**< 画四角窗高度 */
-	IMP_ISP_COLOR_VALUE rang_color; /**< 画四角窗颜色 */
-	uint8_t  rang_line_width;       /**< 画四角窗边框宽度 */
-	uint8_t  rang_alpha;            /**< 四角窗边框alpha （3bit） */
-	uint16_t rang_extend;           /**< 四角窗边框长度 */
+    uint8_t rang_enable;           /**< 画四角窗功能使能 */
+    uint16_t rang_left;             /**< 画四角窗功能横向起始点 */
+    uint16_t rang_top;              /**< 画四角窗功能纵向起始点 */
+    uint16_t rang_width;            /**< 画四角窗宽度 */
+    uint16_t rang_height;           /**< 画四角窗高度 */
+    IMP_ISP_COLOR_VALUE rang_color; /**< 画四角窗颜色 */
+    uint8_t rang_line_width;       /**< 画四角窗边框宽度 */
+    uint8_t rang_alpha;            /**< 四角窗边框alpha （3bit） */
+    uint16_t rang_extend;           /**< 四角窗边框长度 */
 } IMPISPDrawRangAttr;
 
 /**
  * 画线功能属性
  */
 typedef struct {
-	uint8_t  line_enable;               /**< 画线功能使能 */
-	uint16_t line_startx;               /**< 画线横向起始点 */
-	uint16_t line_starty;               /**< 画线纵向起始点 */
-	uint16_t line_endx;                 /**< 画线横向结束点 */
-	uint16_t line_endy;                 /**< 画线纵向结束点 */
-	IMP_ISP_COLOR_VALUE line_color;     /**< 线条颜色 */
-	uint8_t  line_width;                /**< 线宽 */
-	uint8_t  line_alpha;                /**< 线条Alpha值 */
+    uint8_t line_enable;               /**< 画线功能使能 */
+    uint16_t line_startx;               /**< 画线横向起始点 */
+    uint16_t line_starty;               /**< 画线纵向起始点 */
+    uint16_t line_endx;                 /**< 画线横向结束点 */
+    uint16_t line_endy;                 /**< 画线纵向结束点 */
+    IMP_ISP_COLOR_VALUE line_color;     /**< 线条颜色 */
+    uint8_t line_width;                /**< 线宽 */
+    uint8_t line_alpha;                /**< 线条Alpha值 */
 } IMPISPDrawLineAttr;
 
 /**
  * 画图功能类型
  */
 typedef enum {
-	IMP_ISP_DRAW_LINE,              /**< 画线 */
-	IMP_ISP_DRAW_RANGE,             /**< 画四角窗 */
-	IMP_ISP_DRAW_WIND,              /**< 画框 */
+    IMP_ISP_DRAW_LINE,              /**< 画线 */
+    IMP_ISP_DRAW_RANGE,             /**< 画四角窗 */
+    IMP_ISP_DRAW_WIND,              /**< 画框 */
 } IMPISPDrawType;
 
 /**
  * 画图功能属性
  */
 typedef struct {
-	IMPISPDrawType type;                /**< 画图类型 */
-	IMPISP_MASK_TYPE color_type;		/**< 填充数据类型 */
-	union {
-		IMPISPDrawWindAttr wind;    /**< 画框属性 */
-		IMPISPDrawRangAttr rang;    /**< 画四角窗属性 */
-		IMPISPDrawLineAttr line;    /**< 画线属性 */
-	} draw_cfg;                         /**< 画图属性 */
+    IMPISPDrawType type;                /**< 画图类型 */
+    IMPISP_MASK_TYPE color_type;        /**< 填充数据类型 */
+    union {
+        IMPISPDrawWindAttr wind;    /**< 画框属性 */
+        IMPISPDrawRangAttr rang;    /**< 画四角窗属性 */
+        IMPISPDrawLineAttr line;    /**< 画线属性 */
+    } draw_cfg;                         /**< 画图属性 */
 } IMPISPDrawUnitAttr;
 
 /**
  * 通道画图功能属性
  */
 typedef struct {
-	IMPISPDrawUnitAttr draw_chx[2][16];   /**< channel 0/1画图属性，最多可以画16个 */
+    IMPISPDrawUnitAttr draw_chx[2][16];   /**< channel 0/1画图属性，最多可以画16个 */
 } IMPISPDrawAttr;
 
 /**
@@ -2188,12 +2191,12 @@ int32_t IMP_ISP_SetDrawAttr(IMPVI_NUM num, IMPISPDrawAttr *attr);
  * Face AE功能属性
  */
 typedef struct {
-	IMPISPTuningOpsMode enable; /**< Face AE功能开关 */
-	unsigned int left;   /**< Face AE区域左起始点 */
-	unsigned int top;    /**< Face AE区域上起始点 */
-	unsigned int right;  /**< Face AE区域右结束点 */
-	unsigned int bottom; /**< Face AE区域下结束点 */
-	unsigned int target; /**< Face AE区域目标亮度 */
+    IMPISPTuningOpsMode enable; /**< Face AE功能开关 */
+    unsigned int left;   /**< Face AE区域左起始点 */
+    unsigned int top;    /**< Face AE区域上起始点 */
+    unsigned int right;  /**< Face AE区域右结束点 */
+    unsigned int bottom; /**< Face AE区域下结束点 */
+    unsigned int target; /**< Face AE区域目标亮度 */
 } IMPISPFaceAttr;
 
 /**
@@ -2260,97 +2263,97 @@ int32_t IMP_ISP_Tuning_SetFaceAwb(IMPVI_NUM num, IMPISPFaceAttr *sawbattr);
  * 客户自定义自动曝光库的AE初始属性
  */
 typedef struct {
-	IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
+    IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
 
-	/* WDR模式下长帧或者线性模式下的AE属性*/
-	uint32_t AeIntegrationTime;                         /**< AE的曝光值 */
-	uint32_t AeAGain;                                   /**< AE Sensor模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    /* WDR模式下长帧或者线性模式下的AE属性*/
+    uint32_t AeIntegrationTime;                         /**< AE的曝光值 */
+    uint32_t AeAGain;                                   /**< AE Sensor模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	uint32_t AeMinIntegrationTime;                      /**< AE最小曝光时间 */
-	uint32_t AeMinAGain;                                /**< AE最小sensor模拟增益 */
-	uint32_t AeMinDgain;                                /**< AE最小sensor数字增益 */
-	uint32_t AeMinIspDGain;                             /**< AE最小ISP数字增益 */
-	uint32_t AeMaxIntegrationTime;                      /**< AE最大曝光时间 */
-	uint32_t AeMaxAGain;                                /**< AE最大sensor模拟增益 */
-	uint32_t AeMaxDgain;                                /**< AE最大sensor数字增益 */
-	uint32_t AeMaxIspDGain;                             /**< AE最大ISP数字增益 */
+    uint32_t AeMinIntegrationTime;                      /**< AE最小曝光时间 */
+    uint32_t AeMinAGain;                                /**< AE最小sensor模拟增益 */
+    uint32_t AeMinDgain;                                /**< AE最小sensor数字增益 */
+    uint32_t AeMinIspDGain;                             /**< AE最小ISP数字增益 */
+    uint32_t AeMaxIntegrationTime;                      /**< AE最大曝光时间 */
+    uint32_t AeMaxAGain;                                /**< AE最大sensor模拟增益 */
+    uint32_t AeMaxDgain;                                /**< AE最大sensor数字增益 */
+    uint32_t AeMaxIspDGain;                             /**< AE最大ISP数字增益 */
 
-	/* WDR模式下短帧的AE属性*/
-	uint32_t AeShortIntegrationTime;                    /**< AE的曝光值 */
-	uint32_t AeShortAGain;                              /**< AE Sensor模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    /* WDR模式下短帧的AE属性*/
+    uint32_t AeShortIntegrationTime;                    /**< AE的曝光值 */
+    uint32_t AeShortAGain;                              /**< AE Sensor模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	uint32_t AeShortMinIntegrationTime;                 /**< AE最小曝光时间 */
-	uint32_t AeShortMinAGain;                           /**< AE最小sensor模拟增益 */
-	uint32_t AeShortMinDgain;                           /**< AE最小sensor数字增益 */
-	uint32_t AeShortMinIspDGain;                        /**< AE最小ISP数字增益 */
-	uint32_t AeShortMaxIntegrationTime;                 /**< AE最大曝光时间 */
-	uint32_t AeShortMaxAGain;                           /**< AE最大sensor模拟增益 */
-	uint32_t AeShortMaxDgain;                           /**< AE最大sensor数字增益 */
-	uint32_t AeShortMaxIspDGain;                        /**< AE最大ISP数字增益 */
+    uint32_t AeShortMinIntegrationTime;                 /**< AE最小曝光时间 */
+    uint32_t AeShortMinAGain;                           /**< AE最小sensor模拟增益 */
+    uint32_t AeShortMinDgain;                           /**< AE最小sensor数字增益 */
+    uint32_t AeShortMinIspDGain;                        /**< AE最小ISP数字增益 */
+    uint32_t AeShortMaxIntegrationTime;                 /**< AE最大曝光时间 */
+    uint32_t AeShortMaxAGain;                           /**< AE最大sensor模拟增益 */
+    uint32_t AeShortMaxDgain;                           /**< AE最大sensor数字增益 */
+    uint32_t AeShortMaxIspDGain;                        /**< AE最大ISP数字增益 */
 
-	uint32_t fps;                                       /**< sensor 帧率 */
-	IMPISPAEStatisAttr AeStatis;						/**< AE统计属性 */
+    uint32_t fps;                                       /**< sensor 帧率 */
+    IMPISPAEStatisAttr AeStatis;                        /**< AE统计属性 */
 } IMPISPAeInitAttr;
 
 /**
  * 客户自定义自动曝光库的AE信息
  */
 typedef struct {
-	IMPISPAEStatisInfo ae_info;							/**< AE统计值 */
-	IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
-	uint32_t AeIntegrationTime;                         /**< AE的曝光值 */
-	uint32_t AeAGain;                                   /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
-	uint32_t AeShortIntegrationTime;                    /**< AE的曝光值 */
-	uint32_t AeShortAGain;                              /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    IMPISPAEStatisInfo ae_info;                            /**< AE统计值 */
+    IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
+    uint32_t AeIntegrationTime;                         /**< AE的曝光值 */
+    uint32_t AeAGain;                                   /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    uint32_t AeShortIntegrationTime;                    /**< AE的曝光值 */
+    uint32_t AeShortAGain;                              /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	uint32_t Wdr_mode;									/**< 当前是否WDR模式*/
-	IMPISPSENSORAttr sensor_attr;						/**< Sensor基本属性*/
+    uint32_t Wdr_mode;                                    /**< 当前是否WDR模式*/
+    IMPISPSENSORAttr sensor_attr;                        /**< Sensor基本属性*/
 }  __attribute__((packed, aligned(1))) IMPISPAeInfo;
 
 /**
  * 客户自定义自动曝光库的AE属性
  */
 typedef struct {
-	uint32_t change;                                    /**< 是否更新AE参数 */
-	IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
-	uint32_t AeIntegrationTime;                         /**< AE的曝光值 */
-	uint32_t AeAGain;                                   /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    uint32_t change;                                    /**< 是否更新AE参数 */
+    IMPISPAEIntegrationTimeUnit AeIntegrationTimeUnit;  /**< AE曝光时间单位 */
+    uint32_t AeIntegrationTime;                         /**< AE的曝光值 */
+    uint32_t AeAGain;                                   /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeDGain;                                   /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeIspDGain;                                /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	uint32_t AeShortIntegrationTime;                    /**< AE手动模式下的曝光值 */
-	uint32_t AeShortAGain;                              /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
-	uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
-	uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
+    uint32_t AeShortIntegrationTime;                    /**< AE手动模式下的曝光值 */
+    uint32_t AeShortAGain;                              /**< AE Sensor 模拟增益值，单位是倍数 x 1024 */
+    uint32_t AeShortDGain;                              /**< AE Sensor数字增益值，单位是倍数 x 1024 */
+    uint32_t AeShortIspDGain;                           /**< AE ISP 数字增益值，单位倍数 x 1024*/
 
-	uint32_t luma;			       				/**< AE Luma值 */
-	uint32_t luma_scence;		       				/**< AE 场景Luma值 */
+    uint32_t luma;                                /**< AE Luma值 */
+    uint32_t luma_scence;                            /**< AE 场景Luma值 */
 } IMPISPAeAttr;
 
 /**
  * 客户自定义自动曝光库的AE通知属性
  */
 typedef enum {
-	IMPISP_AE_NOTIFY_FPS_CHANGE,						/**< 帧率变更 */
+    IMPISP_AE_NOTIFY_FPS_CHANGE,                        /**< 帧率变更 */
 } IMPISPAeNotify;
 
 /**
  * 客户自定义自动曝光库的AE回调函数
  */
 typedef struct {
-	void *priv_data;																	/**< 私有数据地址 */
-	int (*open)(void *priv_data, IMPISPAeInitAttr *AeInitAttr);                         /**< 自定义AE库开始接口 */
-	void (*close)(void *priv_data);													    /**< 自定义AE库关闭接口 */
-	void (*handle)(void *priv_data, const IMPISPAeInfo *AeInfo, IMPISPAeAttr *AeAttr);  /**< 自定义AE库的处理接口 */
-	int (*notify)(void *priv_data, IMPISPAeNotify notify, void *data);                  /**< 自定义AE库的通知接口 */
+    void *priv_data;                                                                    /**< 私有数据地址 */
+    int (*open)(void *priv_data, IMPISPAeInitAttr *AeInitAttr);                         /**< 自定义AE库开始接口 */
+    void (*close)(void *priv_data);                                                        /**< 自定义AE库关闭接口 */
+    void (*handle)(void *priv_data, const IMPISPAeInfo *AeInfo, IMPISPAeAttr *AeAttr);  /**< 自定义AE库的处理接口 */
+    int (*notify)(void *priv_data, IMPISPAeNotify notify, void *data);                  /**< 自定义AE库的通知接口 */
 } IMPISPAeAlgoFunc;
 
 /**
@@ -2372,48 +2375,48 @@ int32_t IMP_ISP_SetAeAlgoFunc(IMPVI_NUM num, IMPISPAeAlgoFunc *ae_func);
  * 客户自定义自动白平衡库的AWB初始属性
  */
 typedef struct {
-	IMPISPAWBStatisAttr AwbStatis;							/**< AWB的初始统计属性 */
+    IMPISPAWBStatisAttr AwbStatis;                            /**< AWB的初始统计属性 */
 } IMPISPAwbInitAttr;
 
 /**
  * 客户自定义自动白平衡库的AWB信息
  */
 typedef struct {
-	uint32_t cur_r_gain;								/**< 白平衡R通道增益 */
-	uint32_t cur_b_gain;								/**< 白平衡B通道增益 */
-	uint32_t r_gain_statis;								/**< 白平衡全局统计值r_gain */
-	uint32_t b_gain_statis;								/**< 白平衡全局加权统计值b_gain */
-	uint32_t r_gain_wei_statis;							/**< 白平衡全局加权统计值r_gain */
-	uint32_t b_gain_wei_statis;							/**< 白平衡全局加权统计值b_gain */
-	IMPISPAWBStatisInfo awb_statis;						/**< 白平衡区域统计值 */
+    uint32_t cur_r_gain;                                /**< 白平衡R通道增益 */
+    uint32_t cur_b_gain;                                /**< 白平衡B通道增益 */
+    uint32_t r_gain_statis;                                /**< 白平衡全局统计值r_gain */
+    uint32_t b_gain_statis;                                /**< 白平衡全局加权统计值b_gain */
+    uint32_t r_gain_wei_statis;                            /**< 白平衡全局加权统计值r_gain */
+    uint32_t b_gain_wei_statis;                            /**< 白平衡全局加权统计值b_gain */
+    IMPISPAWBStatisInfo awb_statis;                        /**< 白平衡区域统计值 */
 }__attribute__((packed, aligned(1))) IMPISPAwbInfo;
 
 /**
  * 客户自定义自动白平衡库的AWB属性
  */
 typedef struct {
-	uint32_t change;					/**< 是否更新AWB参数 */
-	uint32_t r_gain;						/**< AWB参数 r_gain */
-	uint32_t b_gain;						/**< AWB参数 b_gain */
-	uint32_t ct;						    /**< 当前色温 */
+    uint32_t change;                    /**< 是否更新AWB参数 */
+    uint32_t r_gain;                        /**< AWB参数 r_gain */
+    uint32_t b_gain;                        /**< AWB参数 b_gain */
+    uint32_t ct;                            /**< 当前色温 */
 } IMPISPAwbAttr;
 
 /**
  * 客户自定义自动白平衡库的AWB通知属性
  */
 typedef enum {
-	IMPISP_AWB_NOTIFY_MODE_CHANGE,           /**< 当前AWB模式变化 */
+    IMPISP_AWB_NOTIFY_MODE_CHANGE,           /**< 当前AWB模式变化 */
 } IMPISPAwbNotify;
 
 /**
  * 客户自定义自动白平衡库的AWB回调函数
  */
 typedef struct {
-	void *priv_data;																		/**< 私有数据地址 */
-	int (*open)(void *priv_data, IMPISPAwbInitAttr *AwbInitAttr);                           /**< 自定义AWB库开始接口 */
-	void (*close)(void *priv_data);                                                         /**< 自定义AWB库关闭接口 */
-	void (*handle)(void *priv_data, const IMPISPAwbInfo *AwbInfo, IMPISPAwbAttr *AwbAttr);  /**< 自定义AWB库的处理接口 */
-	int (*notify)(void *priv_data, IMPISPAwbNotify notify, void *data);                     /**< 自定义AWB库的通知接口 */
+    void *priv_data;                                                                        /**< 私有数据地址 */
+    int (*open)(void *priv_data, IMPISPAwbInitAttr *AwbInitAttr);                           /**< 自定义AWB库开始接口 */
+    void (*close)(void *priv_data);                                                         /**< 自定义AWB库关闭接口 */
+    void (*handle)(void *priv_data, const IMPISPAwbInfo *AwbInfo, IMPISPAwbAttr *AwbAttr);  /**< 自定义AWB库的处理接口 */
+    int (*notify)(void *priv_data, IMPISPAwbNotify notify, void *data);                     /**< 自定义AWB库的通知接口 */
 } IMPISPAwbAlgoFunc;
 
 /**
@@ -2435,8 +2438,8 @@ int32_t IMP_ISP_SetAwbAlgoFunc(IMPVI_NUM num, IMPISPAwbAlgoFunc *awb_func);
  * Tuning bin文件功能属性
  */
 typedef struct {
-	IMPISPTuningOpsMode enable;	 /**< Switch bin功能开关 */
-	char bname[64];				 /**< bin文件的绝对路径 */
+    IMPISPTuningOpsMode enable;     /**< Switch bin功能开关 */
+    char bname[64];                 /**< bin文件的绝对路径 */
 } IMPISPBinAttr;
 
 /**
@@ -2458,10 +2461,10 @@ int32_t IMP_ISP_Tuning_SwitchBin(IMPVI_NUM num, IMPISPBinAttr *attr);
  * WDR输出模式
  */
 typedef enum {
-        IMPISP_WDR_OUTPUT_MODE_FUS_FRAME,	/**< 混合模式 */
-        IMPISP_WDR_OUTPUT_MODE_LONG_FRAME,	/**< 长帧模式 */
-        IMPISP_WDR_OUTPUT_MODE_SHORT_FRAME,	/**< 短帧模式 */
-        IMPISP_WDR_OUTPUT_MODE_BUTT,		/**< 用于判断参数的有效性，参数大小必须小于这个值 */
+    IMPISP_WDR_OUTPUT_MODE_FUS_FRAME,    /**< 混合模式 */
+    IMPISP_WDR_OUTPUT_MODE_LONG_FRAME,    /**< 长帧模式 */
+    IMPISP_WDR_OUTPUT_MODE_SHORT_FRAME,    /**< 短帧模式 */
+    IMPISP_WDR_OUTPUT_MODE_BUTT,        /**< 用于判断参数的有效性，参数大小必须小于这个值 */
 } IMPISPWdrOutputMode;
 
 /**
@@ -2498,16 +2501,16 @@ int32_t IMP_ISP_Tuning_GetWdrOutputMode(IMPVI_NUM num, IMPISPWdrOutputMode *mode
  * 丢帧参数
  */
 typedef struct {
-	IMPISPTuningOpsMode enable;	/**< 使能标志 */
-        uint8_t lsize;			/**< 总数量(范围:0~31) */
-        uint32_t fmark;			/**< 位标志(1输出，0丢失) */
+    IMPISPTuningOpsMode enable;    /**< 使能标志 */
+    uint8_t lsize;            /**< 总数量(范围:0~31) */
+    uint32_t fmark;            /**< 位标志(1输出，0丢失) */
 } IMPISPFrameDrop;
 
 /**
  * 丢帧属性
  */
 typedef struct {
-	IMPISPFrameDrop fdrop[3];	/**< 各个通道的丢帧参数 */
+    IMPISPFrameDrop fdrop[3];    /**< 各个通道的丢帧参数 */
 } IMPISPFrameDropAttr;
 
 /**
@@ -2550,18 +2553,18 @@ int32_t IMP_ISP_GetFrameDrop(IMPVI_NUM num, IMPISPFrameDropAttr *attr);
  * 缩放模式
  */
 typedef enum {
-        IMPISP_SCALER_FITTING_CRUVE,
-        IMPISP_SCALER_FIXED_WEIGHT,
-        IMPISP_SCALER_BUTT,
+    IMPISP_SCALER_FITTING_CRUVE,
+    IMPISP_SCALER_FIXED_WEIGHT,
+    IMPISP_SCALER_BUTT,
 } IMPISPScalerMode;
 
 /**
  * 缩放效果参数
  */
 typedef struct {
-        uint8_t chx;		/*通道 0~2*/
-        IMPISPScalerMode mode;	/*缩放方法*/
-        uint8_t level;		/*缩放清晰度等级 范围0~128*/
+    uint8_t chx;        /*通道 0~2*/
+    IMPISPScalerMode mode;    /*缩放方法*/
+    uint8_t level;        /*缩放清晰度等级 范围0~128*/
 } IMPISPScalerLvAttr;
 
 /**
@@ -2626,18 +2629,18 @@ int32_t IMP_ISP_SetSingleOSDAttr(IMPVI_NUM num, IMPISPSingleOSDAttr *attr);
 /**
  * raw属性和buffer属性。
  */
-typedef  struct {
-	uint32_t paddr;		/*  buffer paddr */
-	uint32_t vaddr;		/*  buffer vaddr */
-	uint32_t buf_size;	/*  buffer size */
-}IMPISPRAWBUF;
+typedef struct {
+    uint32_t paddr;        /*  buffer paddr */
+    uint32_t vaddr;        /*  buffer vaddr */
+    uint32_t buf_size;    /*  buffer size */
+} IMPISPRAWBUF;
 
 typedef struct {
-	IMPISPRAWBUF buf;			/* buf属性 */
-	uint32_t raw_width;         /* sensor width */
-	uint32_t raw_height;        /* sensor height */
-	uint8_t raw_bit;            /* 输入参数仅支持 8,16 */ /* 8:get 8bit raw，16:get 16bit raw */
-	unsigned short sensor_id;   /* 摄像头ID号 */
+    IMPISPRAWBUF buf;            /* buf属性 */
+    uint32_t raw_width;         /* sensor width */
+    uint32_t raw_height;        /* sensor height */
+    uint8_t raw_bit;            /* 输入参数仅支持 8,16 */ /* 8:get 8bit raw，16:get 16bit raw */
+    unsigned short sensor_id;   /* 摄像头ID号 */
 } IMPISPGETRawiConfig;
 
 /**
@@ -2673,11 +2676,11 @@ int32_t IMP_ISP_GetRaw(IMPVI_NUM num, IMPISPGETRawiConfig *attr);
 int32_t IMP_ISP_SetPreDqtime(IMPVI_NUM num, uint32_t *dqtime);
 
 typedef struct {
-        int16_t strength;       /**< 畸变矫正的强度[范围0~255，默认为128]*/
-        int16_t width;          /**< 图像宽度 (set时此参数无需设置)*/
-        int16_t height;         /**< 图像高度 (set时此参数无需设置)*/
-        int16_t center_w;       /**< 图像畸变水平光学中心 取值:[width/2] (ps:如果目前使用分辨率是2560*1440 光学中心就是1280*720)*/
-        int16_t center_h;       /**< 图像畸变垂直光学中心 取值:[height/2]*/
+    int16_t strength;       /**< 畸变矫正的强度[范围0~255，默认为128]*/
+    int16_t width;          /**< 图像宽度 (set时此参数无需设置)*/
+    int16_t height;         /**< 图像高度 (set时此参数无需设置)*/
+    int16_t center_w;       /**< 图像畸变水平光学中心 取值:[width/2] (ps:如果目前使用分辨率是2560*1440 光学中心就是1280*720)*/
+    int16_t center_h;       /**< 图像畸变垂直光学中心 取值:[height/2]*/
 } IMPISPHLDCAttr;
 
 /**
@@ -2719,9 +2722,9 @@ int32_t IMP_ISP_Tuning_GetHLDCAttr(IMPVI_NUM num, IMPISPHLDCAttr *hldc);
  * mjpeg固定对比度
  */
 typedef struct {
-	uint8_t mode;         /*当置1的时候，参数生效；参数为0，参数不生效*/
-	uint8_t range_low;    /*可设置为16, 增加对比度效果，可增加该值*/
-	uint8_t range_high;   /*可设置为235*/
+    uint8_t mode;         /*当置1的时候，参数生效；参数为0，参数不生效*/
+    uint8_t range_low;    /*可设置为16, 增加对比度效果，可增加该值*/
+    uint8_t range_high;   /*可设置为235*/
 } IMPISPFixedContrastAttr;
 
 /**
@@ -2738,27 +2741,27 @@ typedef struct {
  */
 int32_t IMP_ISP_Tuning_SetFixedContraster(IMPVI_NUM num, IMPISPFixedContrastAttr *attr);
 
-#define MAXSUPCHNMUN 2	/*ISPOSD最大支持两个通道，0为主码流通道，1为次码流通道*/
-#define MAXISPOSDPIC 8	/*ISPOSD每个通道支持绘制的最大图片个数,目前最大只支持8个*/
+#define MAXSUPCHNMUN 2    /*ISPOSD最大支持两个通道，0为主码流通道，1为次码流通道*/
+#define MAXISPOSDPIC 8    /*ISPOSD每个通道支持绘制的最大图片个数,目前最大只支持8个*/
 
 typedef enum {
-	IMP_ISP_OSD_RGN_FREE,	/*ISPOSD区域未创建或者释放*/
-	IMP_ISP_OSD_RGN_BUSY,	/*ISPOSD区域已创建*/
-}IMPIspOsdRngStat;
+    IMP_ISP_OSD_RGN_FREE,    /*ISPOSD区域未创建或者释放*/
+    IMP_ISP_OSD_RGN_BUSY,    /*ISPOSD区域已创建*/
+} IMPIspOsdRngStat;
 
 typedef enum {
-	ISP_OSD_REG_INV		  = 0, /**< 未定义的 */
-	ISP_OSD_REG_PIC 	  = 1, /**< ISP绘制图片*/
-}IMPISPOSDType;
+    ISP_OSD_REG_INV = 0, /**< 未定义的 */
+    ISP_OSD_REG_PIC = 1, /**< ISP绘制图片*/
+} IMPISPOSDType;
 typedef struct IMPISPOSDNode IMPISPOSDNode;
 
 /*ISPOSD属性集合*/
 typedef struct {
-	IMPISPOSDType type;
-	union {
-		IMPISPSingleOSDAttr stsinglepicAttr;/*pic 类型的ISPOSD*/
-	};
-}IMPIspOsdAttrAsm;
+    IMPISPOSDType type;
+    union {
+        IMPISPSingleOSDAttr stsinglepicAttr;/*pic 类型的ISPOSD*/
+    };
+} IMPIspOsdAttrAsm;
 
 /**
  * @fn int IMP_ISP_Tuning_SetOsdPoolSize(int size)
@@ -2790,7 +2793,7 @@ int IMP_ISP_Tuning_SetOsdPoolSize(int size);
  *
  * @attention 无。
  */
-int IMP_ISP_Tuning_CreateOsdRgn(int chn,IMPIspOsdAttrAsm *pIspOsdAttr);
+int IMP_ISP_Tuning_CreateOsdRgn(int chn, IMPIspOsdAttrAsm *pIspOsdAttr);
 
 /**
  * @fn int IMP_ISP_Tuning_SetOsdRgnAttr(int chn,int handle, IMPIspOsdAttrAsm *pIspOsdAttr)
@@ -2806,7 +2809,7 @@ int IMP_ISP_Tuning_CreateOsdRgn(int chn,IMPIspOsdAttrAsm *pIspOsdAttr);
  *
  * @attention 无。
  */
-int IMP_ISP_Tuning_SetOsdRgnAttr(int chn,int handle, IMPIspOsdAttrAsm *pIspOsdAttr);
+int IMP_ISP_Tuning_SetOsdRgnAttr(int chn, int handle, IMPIspOsdAttrAsm *pIspOsdAttr);
 
 /**
  * @fn int IMP_ISP_Tuning_GetOsdRgnAttr(int chn,int handle, IMPIspOsdAttrAsm *pIspOsdAttr)
@@ -2822,7 +2825,7 @@ int IMP_ISP_Tuning_SetOsdRgnAttr(int chn,int handle, IMPIspOsdAttrAsm *pIspOsdAt
  *
  * @attention 无。
  */
-int IMP_ISP_Tuning_GetOsdRgnAttr(int chn,int handle, IMPIspOsdAttrAsm *pIspOsdAttr);
+int IMP_ISP_Tuning_GetOsdRgnAttr(int chn, int handle, IMPIspOsdAttrAsm *pIspOsdAttr);
 
 /**
  * @fn int IMP_ISP_Tuning_ShowOsdRgn( int chn,int handle, int showFlag)
@@ -2838,7 +2841,7 @@ int IMP_ISP_Tuning_GetOsdRgnAttr(int chn,int handle, IMPIspOsdAttrAsm *pIspOsdAt
  *
  * @attention 无。
  */
-int IMP_ISP_Tuning_ShowOsdRgn(int chn,int handle, int showFlag);
+int IMP_ISP_Tuning_ShowOsdRgn(int chn, int handle, int showFlag);
 
 /**
  * @fn int IMP_ISP_Tuning_DestroyOsdRgn(int chn,int handle)
@@ -2854,7 +2857,7 @@ int IMP_ISP_Tuning_ShowOsdRgn(int chn,int handle, int showFlag);
  *
  * @attention 无。
  */
-int IMP_ISP_Tuning_DestroyOsdRgn(int chn,int handle);
+int IMP_ISP_Tuning_DestroyOsdRgn(int chn, int handle);
 
 
 #ifdef __cplusplus

@@ -71,6 +71,21 @@ int sample_ivs_facedet_start(int grp_num, int chn_num, IMPIVSInterface **interfa
     return 0;
 }
 
+int openHCG(bool open)
+{
+    std::ofstream ispFile("/proc/jz/isp/isp-w00");
+    if (!ispFile.is_open()) {
+        std::cerr << "无法打开文件 /proc/jz/isp/isp-w00" << std::endl;
+        return -1;
+    }
+    if (open)
+        ispFile << "w sen_reg 0x3030 0x01";// 写入指令到设备文件
+    else
+        ispFile << "w sen_reg 0x3030 0x00";// 写入指令到设备文件
+    ispFile.close();
+    return 0;
+}
+
 int sample_ivs_facedet_stop(int chn_num, IMPIVSInterface *interface) {
     int ret = 0;
 
@@ -506,7 +521,7 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
     // 定义胸部框的大小和初始位置
     int chestWidth = faceBox.width * 3;
     int chestHeight = faceBox.height * 3;
-    cv::Point2f chestCenter(center.x, center.y );
+    cv::Point2f chestCenter(center.x, center.y);
 
     // 计算旋转后的胸部框中心点
     cv::Point2f rotatedCenter = rotatePoint(chestCenter, angle, paddingSize);
@@ -520,41 +535,38 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
     return rotatedChestBox;
 }
 
-int Auto_brightness_control(cv::Mat gray, int frame_idx) {
+int Auto_brightness_control(cv::Mat gray) {
     float P = 0.2f;
     // 增益调节范围为1-255，218为保持不变，大于128变亮，小于128变暗
     static float currentGain = 128;  // 当前增益值
-    const int frameCount = 5;  // 每次处理的帧数
     const float minGain = 80;   // 增益的最小值
-    const float maxGain = 160;  // 增益的最大值
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 130;  // 目标平均亮度
+    const float maxGain = 128;  // 增益的最大值
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 130 : 130;  // 目标平均亮度
     const float threshold = 1;  // 亮度调节阈值
 
-    if (frame_idx % frameCount == 0) {
-        // 计算直方图
-        int histSize = 256;
-        float range[] = {0, 256};
-        const float *histRange = {range};
-        cv::Mat hist;
-        cv::calcHist(&gray, 1, 0, cv::Mat(), hist, 1, &histSize, &histRange, true, false);
+    // 计算直方图
+    int histSize = 256;
+    float range[] = {0, 256};
+    const float *histRange = {range};
+    cv::Mat hist;
+    cv::calcHist(&gray, 1, 0, cv::Mat(), hist, 1, &histSize, &histRange, true, false);
 
-        // 计算加权平均亮度
-        float weightedSum = 0;
-        int totalPixels = gray.rows * gray.cols;
-        for (int i = 0; i < histSize; ++i) {
-            weightedSum += i * hist.at<float>(i);
-        }
-        float averageBrightness = weightedSum / totalPixels;
-
-        // 根据加权平均亮度与目标亮度的差值决定是否调节增益
-        int error = targetBrightness - averageBrightness;
-        if (std::abs(error) > threshold) {
-            currentGain += error * P;  // 尝试增加或减少增益
-        }
-
-        // 限制增益值在合理的范围内
-        currentGain = std::max(minGain, std::min(currentGain, maxGain));
+    // 计算加权平均亮度
+    float weightedSum = 0;
+    int totalPixels = gray.rows * gray.cols;
+    for (int i = 0; i < histSize; ++i) {
+        weightedSum += i * hist.at<float>(i);
     }
+    float averageBrightness = weightedSum / totalPixels;
+
+    // 根据加权平均亮度与目标亮度的差值决定是否调节增益
+    int error = targetBrightness - averageBrightness;
+    if (std::abs(error) > threshold) {
+        currentGain += error * P;  // 尝试增加或减少增益
+    }
+
+    // 限制增益值在合理的范围内
+    currentGain = std::max(minGain, std::min(currentGain, maxGain));
 
     return currentGain;
 }
@@ -608,8 +620,11 @@ static int thread_exposure() {
         real_fps_exposure = 1 / t_s;
         t_last = t_now_;
 
-        cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *) frame->virAddr);
-        uchar YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
+//        if (frame_idx % 5 == 0) {
+//            cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *) frame->virAddr);
+//            uchar YUVBrightnessGain = Auto_brightness_control(gray);
+//            IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
+//        }
         frame_temp.im_yuv = cv::Mat(1, frame->size, CV_32SC1, (void *) frame->virAddr);
         frame_temp.size = frame->size;
         frame_temp.timeStamp = frame->timeStamp;
@@ -620,7 +635,7 @@ static int thread_exposure() {
             IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
             return NULL;
         }
-        IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
+
         video_buf_exposure.push_back(frame_temp.clone());
         if (video_buf_exposure.size() > 2) {
             video_buf_exposure.pop_front(frame_temp);
@@ -814,9 +829,11 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-                cv::Mat gray = cv::Mat(yuv_data.height, yuv_data.width, CV_8UC1, (void *) yuv_data.im_yuv.data);
-                uchar YUVBrightnessGain = Auto_brightness_control(gray, frame_idx);
-                IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
+//                if (frame_idx % 5 == 0) {
+//                    cv::Mat gray = cv::Mat(yuv_data.height, yuv_data.width, CV_8UC1, (void *) yuv_data.im_yuv.data);
+//                    uchar YUVBrightnessGain = Auto_brightness_control(gray);
+//                    IMP_ISP_Tuning_SetBrightness(IMPVI_NUM::IMPVI_MAIN, &YUVBrightnessGain);
+//                }
                 set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
@@ -948,7 +965,7 @@ static int thread_NPU() {
                     cv::Rect intersection = temp_rect & roi_rect;
                     cv::Rect unionRect = temp_rect | roi_rect;
                     float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
-                    if (iou > 0.8f) {  // 当交集/并集大于0.8时，更新tracker，否则重新初始化tracker
+                    if (iou > 0.5f) {  // 当交集/并集大于0.5时，更新tracker，否则重新初始化tracker
                         roi_rect = tracker.update(gray);
                     } else {
                         roi_rect = temp_rect;
@@ -963,8 +980,59 @@ static int thread_NPU() {
                 detect_face_count = 0;
             }
         } else {
+            // 更新Tracker
             roi_rect = tracker.update(gray);
             detect_face_count++;
+
+            // 睡眠检测
+            checkAndCorrectBox(roi, padding_wh, padding_wh);
+
+            /*start crop_resize*/
+            boxs.clear();
+            boxs.push_back(roi);
+
+            tensors.clear();
+            tensors.push_back(crop_resize_patch);//这里其实有一点笨
+            ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
+
+            uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
+            for (int i = 0; i < patch_mem_size; ++i)
+                model_input_addr[i * 4] = gray_addr[i];
+
+            //debug看模型输入
+            /*cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
+            std::vector<cv::Mat> channels(3);
+            cv::split(im, channels);
+            std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
+            cv::imwrite(file_name, channels.at(0));*/
+
+            struct timeval tv;
+            uint64_t time_last;
+            double time_ms;
+
+            gettimeofday(&tv, NULL);
+            time_last = tv.tv_sec * 1000000 + tv.tv_usec;
+
+            /*run mobile net*/
+            model->run();
+
+            gettimeofday(&tv, NULL);
+            time_last = tv.tv_sec * 1000000 + tv.tv_usec - time_last;
+            time_ms = time_last * 1.0 / 1000;
+
+            /*get output*/
+            std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
+            magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
+
+            softmax(scores);
+            voteSystem.updateVote(*scores);
+            vote_score = voteSystem.getCurrentVote();
+
+            std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = " << scores->x
+                      << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
+            // 结束
+
+
         }
         if (detect_face_count > 10) {
             detect_face_count = 0;
@@ -974,7 +1042,6 @@ static int thread_NPU() {
         roi.x1 = roi_rect.x + roi_rect.width;
         roi.y1 = roi_rect.y + roi_rect.height;
         roi_nopad = roi;//要传给其他线程
-//        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
 
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
         int y = static_cast<int>(roi_nopad.y0);
@@ -984,7 +1051,7 @@ static int thread_NPU() {
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Mat bgr_face = bgr(face_roi);
         cv::Mat hsv_image;
-              if (!bgr_face.empty() && !night_flag.load(std::memory_order_acquire)) {
+        if (!bgr_face.empty() && !night_flag.load(std::memory_order_acquire)) {
             try {
                 cv::cvtColor(bgr_face, hsv_image, cv::COLOR_BGR2HSV);
                 cv::Mat skin_mask;
@@ -997,17 +1064,18 @@ static int thread_NPU() {
                 if (skin_ratio > 0.3) {
 //                    std::cout << "Skin color detected" << std::endl;
                     skin_detection_result.store(1, std::memory_order_release); // 检测到
-                }
-                else {
+                } else {
 //                    std::cout << "Skin color not detected" << std::endl;
                     skin_detection_result.store(-1, std::memory_order_release); // 未检测到
                 }
             }
-            catch (const std::exception& e) {
+            catch (const std::exception &e) {
                 std::cerr << "Exception during color conversion: " << e.what() << std::endl;
                 skin_detection_result.store(0, std::memory_order_release); // 在异常情况下设置为未检测
             }
         }
+
+//        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
         // 当你想写入或读取NPU_data时：
         {
             std::lock_guard <std::mutex> lock(npu_data_mutex);
@@ -1093,7 +1161,6 @@ static int thread_read_raw() {
 
     return 0;
 }
-
 
 // 调整矩形函数
 cv::Rect adjust_rect(const cv::Rect &currentRect, const cv::Rect &detectedFaceRect, const cv::Size &boundarySize) {
@@ -1196,7 +1263,7 @@ static int thread_pre_proc() {
     prctl(PR_SET_NAME, "thread_pre_proc");
     printf("\nDB start!");
 
-    PIDController pid_controller(0.5, 0.01, 0.01); // PID 控制器参数
+    PIDController pid_controller(0.5, 0.01,0.01); // PID 控制器参数
 
     static Data_of_raw raw_data;
     static Data_of_bgr bgr_data;
@@ -1233,7 +1300,7 @@ static int thread_pre_proc() {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
                 chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
 
-                bgr_data.raw_FPS = raw_data.raw_FPS;
+                bgr_data.raw_FPS = real_fps_algorithm;
                 bgr_data.frame_idx = raw_data.frame_idx;
                 bgr_data.votescore = votescore;
                 bgr_data.face = face_rect;
@@ -1248,6 +1315,10 @@ static int thread_pre_proc() {
                     int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
                                                              raw_data.frame_idx, false);//不用全图
                     set_EXP(exp);
+                    if (night_flag)
+                        openHCG(true);
+                    else
+                        openHCG(false);
                     bgr_data.exposure_time = exp;
                 }
 
@@ -1259,8 +1330,11 @@ static int thread_pre_proc() {
                     bgr_data.im_chest = chest_im;
                 }
 
-                if (!face_im.empty() || !chest_im.empty())
+                if (!face_im.empty() || !chest_im.empty()) {
                     video_buf_bgr.push_back(bgr_data.clone());//lock free!
+                    if (video_buf_bgr.size() > 5)
+                        video_buf_bgr.pop_front(bgr_data);
+                }
             } else {
                 face_rect = cv::Rect(0, 0, 0, 0);
                 if (!night_flag.load(std::memory_order_acquire)) {
@@ -1268,7 +1342,8 @@ static int thread_pre_proc() {
                                                              true);//白天没人就用全图
                     set_EXP(exp);
                     bgr_data.exposure_time = exp;
-                } else
+                }
+                else
                     set_Auto_EXP();//夜视全图我搞不定
             }
 
@@ -1345,13 +1420,15 @@ static int thread_algorithm() {
 
             if (!det_angle_flag.load(std::memory_order_acquire)) {
 
-                breath_info bi = bre.gen_breath(bgr_data.im_chest, algorithm_imageRect);
+//                breath_info bi = bre.gen_breath(bgr_data.im_chest, algorithm_imageRect);
+                breath_info bi = bre.detect(bgr_data.im_chest, algorithm_imageRect);
+
                 //breath_info bi;
                 pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
 
-                ACTProcessor.addDataPoint(bi.activity);
+                ACTProcessor.addDataPoint(bi.activity_signal.back());
                 HRProcessor.addDataPoint(pi.heartrate);
-                RRProcessor.addDataPoint(bi.breathrate);
+                RRProcessor.addDataPoint(bi.breath_rates.back());
 
                 face_roi = bgr_data.face;
                 chest_roi = bgr_data.chest;
@@ -1381,18 +1458,24 @@ static int thread_algorithm() {
 #endif // APP
 
                     ibaby123.avg_act = pi.live_status;
-                    ibaby123.vote = skin_result;
+//                    ibaby123.vote = skin_result;
+                    if (!night_flag.load()) {
+                        ibaby123.vote = skin_result;
+                    } else {
+                        ibaby123.vote = 1.0;
+                    }
 
                     if (!bi.breath_signal.empty()) {
-                        ibaby123.bpm_value = bi.breathrate == 0 ? bi.breathrate : int(RRProcessor.calculateAverage());
+                        ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
+                                RRProcessor.calculateAverage());
 
-                        ibaby123.bpm_pp = (*(bi.breath_signal.rbegin()));
-                        ibaby123.activity = bi.activity;
+                        ibaby123.bpm_pp = bi.breath_signal.back();
+                        ibaby123.activity = bi.activity_signal.back();
                         if (vote_score != -2)//这里会导致闪烁
                             ibaby123.sleep_score = (vote_score > 0 || ACTProcessor.calculateAverage() > 3) ? 2 : 1;
                         else
                             ibaby123.sleep_score = (ACTProcessor.calculateAverage() > 3) ? 2 : 1;
-                    }else{
+                    } else {
                         ibaby123.bpm_pp = 0.0f;
                     }
 
@@ -1409,8 +1492,8 @@ static int thread_algorithm() {
                 ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
-                unsigned char minor = 7;
-                unsigned char patch = 24;
+                unsigned char minor = 8;
+                unsigned char patch = 9;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);
@@ -1438,6 +1521,7 @@ static int thread_algorithm() {
             double t_end = (double) cv::getTickCount();
             double t_s = (t_end - t_begin) / cv::getTickFrequency();
             real_fps_algorithm = 1 / t_s;
+//            std::cout << "time:  " << t_s * 1000 << " ms" << std::endl;
         }
     }
 #ifndef APP
@@ -1594,8 +1678,12 @@ int OnBreatheCmd(int cmd) {
         //run_flag = false;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
         night_flag = false;
+        openHCG(false);
+        std::cout << "DayLight" << std::endl;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
         night_flag = true;
+        openHCG(true);
+        std::cout << "Night mode" << std::endl;
     }
     return 0;
 }

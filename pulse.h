@@ -33,7 +33,7 @@ struct pulse_param
     float size_ratio_min = 0.1;
 
     int select_topK = 10;
-
+    bool one_flag = true;
     int		 fps;
     cv::Size frame_size;
     int		 win_len;
@@ -55,7 +55,7 @@ public:
     pulse_param param;
     cv::Mat		heatmap;
     cv::Mat		PPG_bgr, PPG_g;
-
+    float      smoothed_ratio;
 private:
     std::vector<float> ratio_trace;
     void		gen_bbox(const int frame_width, const int frame_height, std::vector<cv::Rect>& bbox);

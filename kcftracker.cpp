@@ -83,7 +83,7 @@ the use of this software, even if advised of the possibility of such damage.
 #include "kcftracker.h"
 
 // Constructor
-KCFTracker::KCFTracker(bool hog, bool fixed_window, bool multiscale, bool lab) {
+KCFTracker::KCFTracker(bool fixed_window, bool multiscale) {
 
     // Parameters equal in all cases
     lambda = 0.0001;
@@ -96,16 +96,7 @@ KCFTracker::KCFTracker(bool hog, bool fixed_window, bool multiscale, bool lab) {
     cell_size = 1;
     _hogfeatures = false;
 
-    if (multiscale) { // multiscale
-        template_size = 96;
-        //template_size = 100;
-        scale_step = 1.05;
-        scale_weight = 0.95;
-        if (!fixed_window) {
-            //printf("Multiscale does not support non-fixed window.\n");
-            fixed_window = true;
-        }
-    } else if (fixed_window) {  // fit correction without multiscale
+    if (fixed_window) {  // fit correction without multiscale
         template_size = 96;
         //template_size = 100;
         scale_step = 1;

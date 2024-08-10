@@ -8,122 +8,13 @@ pulse::pulse(const cv::Size frame_size, const int fps)
     param.win_len = fps * 3; // 3 sec//4sec
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
-    param.snr_threshold = 0.5;
+    param.snr_threshold = 0.4;
     param.ratio_threshold = 0.1; // 新增的比例阈值
     gen_bbox(frame_size.width, frame_size.height, bbox);
     hann = create_hann(param.rate_len);
 }
 
-//pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag)
-//{
-//	pulse_info pi;
-//
-//	// generate spatial mean
-//	cv::Mat rgb_triplet = gen_color_triplet(rgb, bbox);
-//
-//	// generate temporal traces
-//	concatenate(rgb_triplet, rgb_trace, param.win_len);
-//
-//	// process
-//	if (rgb_trace.cols == param.win_len)
-//	{
-//		cv::Mat rgb_trace_sel;
-//		cv::Mat ppg_bgr;
-//		//if (bbox_select.size() > 0)
-//		if (bbox.size() > 0)
-//		{
-//			cv::Mat trace = extract_ppg(rgb_trace, night_flag);
-//			cv::Mat ppg_trace_bgr = trace;
-//
-//
-//			cv::Mat snr_bgr = gen_snr(ppg_trace_bgr);
-//			cv::Mat sort_idx_bgr;
-//			cv::sortIdx(snr_bgr, sort_idx_bgr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
-//
-//			bbox_topK_bgr.clear();
-//
-//			//if (param.select_topK < sort_idx_bgr.rows)
-//			//{
-//			//	cv::Mat ppg_sel_bgr;//清空
-//			//	for (int i = 0; i < param.select_topK; i++)
-//			//	{
-//			//		ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-//			//		bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
-//
-//			//	}
-//			//	cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-//
-//			//}
-//			//else
-//			//{
-//			//	cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-//
-//			//}
-//			 // Filter by SNR threshold
-//			std::vector<int> valid_indices;
-//			for (int i = 0; i < snr_bgr.rows; ++i)
-//			{
-//				if (snr_bgr.at<float>(i, 0) > param.snr_threshold)
-//				{
-//					valid_indices.push_back(i);
-//				}
-//			}
-//
-//			int num_valid_boxes = valid_indices.size();
-//
-//			if (num_valid_boxes < sort_idx_bgr.rows)
-//			{
-//				cv::Mat ppg_sel_bgr;
-//				//int min_box = std::min(param.select_topK, num_valid_boxes);
-//				if (num_valid_boxes < 10) {
-//					for (int i = 0; i < param.select_topK; i++)
-//					{
-//						ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-//						bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
-//
-//					}
-//				}
-//				else {
-//					for (int i = 0; i < num_valid_boxes; ++i) {
-//						ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
-//
-//						bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
-//					}
-//				}
-//				cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-//			}
-//			/*else
-//			{
-//				cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-//			}*/
-//			// normalize
-//			cv::Scalar avg, stddev;
-//			cv::meanStdDev(ppg_bgr, avg, stddev);
-//			ppg_bgr = (ppg_bgr - avg[0]) / (stddev[0]);
-//		}
-//		else
-//		{
-//			ppg_bgr = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
-//		}
-//
-//		// overlap add
-//		overlap_add(ppg_bgr, PPG_bgr, param.rate_len);
-//		// overlap_add((std::vector<float>)(ppg.reshape(1, 1)), PPG, rate_len);
-//
-//		// calculate HR and Q
-//		int heartrate_bgr;
-//		float ppg_qual_bgr;
-//
-//		calc_heartrate(PPG_bgr, heartrate_bgr, ppg_qual_bgr);
-//
-//		pi.ppg_qual = ppg_qual_bgr;
-//
-//		pi.heartrate = heartrate_bgr;
-//		pi.ppg_signal = (std::vector<float>)(PPG_bgr.reshape(1, 1));
-//	}
-//
-//	return pi;
-//}
+
 
 pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag)
 {
@@ -151,37 +42,32 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
             cv::sortIdx(snr_bgr, sort_idx_bgr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
 
             bbox_topK_bgr.clear();
-
-            std::vector<int> valid_indices;
+            /********************Liveness Detection********************************/
+            std::vector<int> valid_indices; // 用于存储满足条件的索引
             for (int i = 0; i < snr_bgr.rows; ++i)
             {
+                // 判断每行的第一个元素是否大于信噪比阈值
                 if (snr_bgr.at<float>(i, 0) > param.snr_threshold)
                 {
-                    valid_indices.push_back(i);
+                    valid_indices.push_back(i); // 如果满足条件，保存当前索引
                 }
             }
 
-            int num_valid_boxes = valid_indices.size();
+            int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
+            // 计算有效框的比例（有效框数 / 总框数）
             float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
 
-
-
-            ratio_trace.push_back(ratio);
+            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
+            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
             if (ratio_trace.size() > param.live_len)
             {
                 ratio_trace.erase(ratio_trace.begin());
             }
 
-            float smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
+            // 计算跟踪列表中的比例的平均值作为平滑后的比例
+            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
 
-            if (smoothed_ratio < param.ratio_threshold)
-            {
-                pi.live_status = -1;
-            } else{
-                pi.live_status = 1;
-            }
-
-
+            /**************************************************************************/
             if (num_valid_boxes < sort_idx_bgr.rows)
             {
                 cv::Mat ppg_sel_bgr;
@@ -203,14 +89,11 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
                 }
                 cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
             }
-            /*else
+            else
             {
                 cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-            }*/
+            }
             // normalize
-
-
-
             cv::Scalar avg, stddev;
             cv::meanStdDev(ppg_bgr, avg, stddev);
             ppg_bgr = (ppg_bgr - avg[0]) / (stddev[0]);
@@ -236,39 +119,6 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
 
     return pi;
 }
-
-//void pulse::concatenate(const cv::Mat val, cv::Mat& trace, int len)
-//{
-//	if (val.empty()) return;
-//
-//	if (trace.empty())
-//	{
-//		val.copyTo(trace);
-//	}
-//	else
-//	{
-//		if (trace.cols < len)
-//		{
-//			cv::hconcat(trace, val, trace); // concatenate
-//
-//			/*cv::Mat temp;
-//			cv::hconcat(trace, val, temp);
-//			trace = temp;*/
-//		}
-//		else
-//		{
-//			//cv::hconcat(trace.colRange(1, trace.cols), val, trace); // pop first + concatenate bug 变紫
-//
-//			//cv::Mat temp;//缓冲，原地操作有时会引起问题，因为它可能导致内部资源竞争或数据覆盖
-//			//cv::hconcat(trace.colRange(1, trace.cols), val, temp);
-//			//temp.copyTo(trace);
-//
-//			temp_rgb_trace.create(trace.rows, trace.cols + val.cols, trace.type());
-//			cv::hconcat(trace.colRange(1, trace.cols), val, temp_rgb_trace);
-//			temp_rgb_trace.copyTo(trace);
-//		}
-//	}
-//}
 
 void pulse::concatenate(const cv::Mat val, cv::Mat& trace, int len)
 {
@@ -310,6 +160,7 @@ cv::Mat pulse::gen_snr(const cv::Mat trace)
     cv::Mat spec_sum, spec_max, spec_res;
     cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
     cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
+
     cv::subtract(spec_sum, spec_max, spec_res);
 
     cv::Mat snr;
@@ -489,11 +340,13 @@ cv::Mat pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
 
         if (night_flag)
         {
+
             // MEAN method
             cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
         }
         else
         {
+
             // PBV method
             double bias = 1e-8; // this parameter can be tuned
             cv::Mat A, B, C;

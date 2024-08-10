@@ -965,8 +965,9 @@ static int thread_NPU() {
                     cv::Rect intersection = temp_rect & roi_rect;
                     cv::Rect unionRect = temp_rect | roi_rect;
                     float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
-                    if (iou > 0.5f) {  // 当交集/并集大于0.5时，更新tracker，否则重新初始化tracker
+                    if (iou > 0.6f) {  // 当交集/并集大于0.6时，更新tracker，否则重新初始化tracker
                         roi_rect = tracker.update(gray);
+                        detect_face_count++;
                     } else {
                         roi_rect = temp_rect;
                         tracker.init(roi_rect, gray);
@@ -974,7 +975,6 @@ static int thread_NPU() {
                 } else {
                     roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
                     tracker.init(roi_rect, gray);
-                    detect_face_count++;
                 }
             } else {
                 detect_face_count = 0;
@@ -1000,11 +1000,11 @@ static int thread_NPU() {
                 model_input_addr[i * 4] = gray_addr[i];
 
             //debug看模型输入
-            /*cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
+            cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
             std::vector<cv::Mat> channels(3);
             cv::split(im, channels);
             std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
-            cv::imwrite(file_name, channels.at(0));*/
+            cv::imwrite(file_name, channels.at(0));
 
             struct timeval tv;
             uint64_t time_last;
@@ -1031,8 +1031,6 @@ static int thread_NPU() {
             std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = " << scores->x
                       << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
             // 结束
-
-
         }
         if (detect_face_count > 10) {
             detect_face_count = 0;
@@ -1050,28 +1048,34 @@ static int thread_NPU() {
         cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Mat bgr_face = bgr(face_roi);
-        cv::Mat hsv_image;
-        if (!bgr_face.empty() && !night_flag.load(std::memory_order_acquire)) {
-            try {
-                cv::cvtColor(bgr_face, hsv_image, cv::COLOR_BGR2HSV);
-                cv::Mat skin_mask;
-                cv::inRange(hsv_image, lower_hsv, upper_hsv, skin_mask);
+        cv::Mat yuv_image;
+        if(night_flag) {
+            skin_detection_result = 1;
+        }else{
+            if (!bgr_face.empty()) {
+                try {
+                    cv::cvtColor(bgr_face, yuv_image, cv::COLOR_BGR2YUV);
+                    cv::Mat skin_mask;
+                    cv::inRange(yuv_image, lower_yuv, upper_yuv, skin_mask);
 
-                // 计算肤色像素比例
-                float skin_ratio = cv::countNonZero(skin_mask) / static_cast<float>(face_roi.area());
+                    // 计算肤色像素比例
+                    float skin_ratio = cv::countNonZero(skin_mask) / static_cast<float>(face_roi.area());
 
-                // 打印肤色检测结果并更新 skin_detection_result
-                if (skin_ratio > 0.3) {
+                    // 打印肤色检测结果并更新 skin_detection_result
+                    if (skin_ratio > 0.35) {
 //                    std::cout << "Skin color detected" << std::endl;
-                    skin_detection_result.store(1, std::memory_order_release); // 检测到
-                } else {
+                        skin_detection_result = 1; // 检测到
+                    } else {
 //                    std::cout << "Skin color not detected" << std::endl;
-                    skin_detection_result.store(-1, std::memory_order_release); // 未检测到
+                        skin_detection_result = -1; // 未检测到
+                    }
                 }
-            }
-            catch (const std::exception &e) {
-                std::cerr << "Exception during color conversion: " << e.what() << std::endl;
-                skin_detection_result.store(0, std::memory_order_release); // 在异常情况下设置为未检测
+                catch (const std::exception &e) {
+                    std::cerr << "Exception during color conversion: " << e.what() << std::endl;
+                    skin_detection_result = 0; // 在异常情况下设置为未检测
+                }
+            } else {
+                skin_detection_result = 1;
             }
         }
 
@@ -1392,7 +1396,7 @@ static int thread_algorithm() {
     cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
     float vote_score;
-    float skin_det;
+    float det;
     DataProcessor
     HRProcessor(fps * 10);
     DataProcessor
@@ -1433,7 +1437,7 @@ static int thread_algorithm() {
                 face_roi = bgr_data.face;
                 chest_roi = bgr_data.chest;
                 vote_score = bgr_data.votescore;
-                float skin_result = skin_detection_result.load(std::memory_order_acquire); // 获取肤色检测结果
+                float skin_result = skin_detection_result; // 获取肤色检测结果
 
                 if (face_roi.empty())//这个没用了
                 {
@@ -1457,13 +1461,33 @@ static int thread_algorithm() {
                     ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-                    ibaby123.avg_act = pi.live_status;
-//                    ibaby123.vote = skin_result;
-                    if (!night_flag.load()) {
-                        ibaby123.vote = skin_result;
+                    ibaby123.avg_act = vote_score;
+
+                    // 设定计数器的上下限
+                    if(night_flag || bre.motion > 1) {
+                        det = 1; // 直接置为1
                     } else {
-                        ibaby123.vote = 1.0;
+                        if (pul.smoothed_ratio < ratio_threshold || skin_result == -1) {
+                            live_counter--; // 不活跃，计数器减1
+                        } else {
+                            live_counter++; // 活跃，计数器加1
+                        }
+
+                        // 限制计数器在上下限范围内
+                        if (live_counter > LIVE_UPPER_LIMIT) {
+                            live_counter = LIVE_UPPER_LIMIT;
+                        } else if (live_counter < LIVE_LOWER_LIMIT) {
+                            live_counter = LIVE_LOWER_LIMIT;
+                        }
+
+                        // 检查计数器是否超过阈值
+                        if (live_counter > live_threshold) {
+                            det = 1; // 超过阈值后的最终结果
+                        } else if (live_counter < -live_threshold) {
+                            det = -1; // 低于负阈值后的最终结果
+                        }
                     }
+                    ibaby123.vote = det;
 
                     if (!bi.breath_signal.empty()) {
                         ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
@@ -1471,10 +1495,34 @@ static int thread_algorithm() {
 
                         ibaby123.bpm_pp = bi.breath_signal.back();
                         ibaby123.activity = bi.activity_signal.back();
-                        if (vote_score != -2)//这里会导致闪烁
-                            ibaby123.sleep_score = (vote_score > 0 || ACTProcessor.calculateAverage() > 3) ? 2 : 1;
-                        else
-                            ibaby123.sleep_score = (ACTProcessor.calculateAverage() > 3) ? 2 : 1;
+                        // 设定计数器的上下限
+                        if (vote_score != -2) {
+                            if (vote_score > 0 || ACTProcessor.calculateAverage() > 3) {
+                                sleep_counter++; // 增加计数器
+                            } else {
+                                sleep_counter--; // 减少计数器
+                            }
+                        } else {
+                            if (ACTProcessor.calculateAverage() > 3) {
+                                sleep_counter++; // 增加计数器
+                            } else {
+                                sleep_counter--; // 减少计数器
+                            }
+                        }
+
+                        // 限制计数器在上下限范围内
+                        if (sleep_counter > SLEEP_UPPER_LIMIT) {
+                            sleep_counter = SLEEP_UPPER_LIMIT;
+                        } else if (sleep_counter < SLEEP_LOWER_LIMIT) {
+                            sleep_counter = SLEEP_LOWER_LIMIT;
+                        }
+
+                        // 检查计数器是否超过阈值
+                        if (sleep_counter > sleep_threshold) {
+                            ibaby123.sleep_score = 2; // 超过阈值后的最终结果
+                        } else if (sleep_counter < -sleep_threshold) {
+                            ibaby123.sleep_score = 1; // 低于负阈值后的最终结果
+                        }
                     } else {
                         ibaby123.bpm_pp = 0.0f;
                     }
@@ -1493,7 +1541,7 @@ static int thread_algorithm() {
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
                 unsigned char minor = 8;
-                unsigned char patch = 9;
+                unsigned char patch = 10;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);

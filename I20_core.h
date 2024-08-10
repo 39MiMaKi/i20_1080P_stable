@@ -75,9 +75,8 @@ cv::Size algorithm_size(raw_size.width / 4, raw_size.height / 4);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 
-cv::Scalar lower_hsv = cv::Scalar(0, 20, 50);
-cv::Scalar upper_hsv = cv::Scalar(20, 255, 255);
-
+cv::Scalar lower_yuv = cv::Scalar(0, 77, 133);
+cv::Scalar upper_yuv = cv::Scalar(255, 127, 173);
 const uint fps = 15;
 const uint vote_size = fps * 10;
 const int grp_num = 0;
@@ -91,6 +90,19 @@ static float real_fps_algorithm = 0.0f;
 static float real_fps_exposure = 0.0f;
 
 const float face_conf = 0.2f;
+static int skin_detection_result = 1;
+static float ratio_threshold = 0.1f;
+static int SLEEP_UPPER_LIMIT = 15;  // 上限
+static int SLEEP_LOWER_LIMIT = -15; // 下限
+
+static int LIVE_UPPER_LIMIT = 30;  // 上限
+static int LIVE_LOWER_LIMIT = -30; // 下限
+
+static int sleep_counter = 0;
+static int sleep_threshold = 5;
+
+static int live_counter = 0;
+static int live_threshold = 10;
 
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
@@ -205,7 +217,7 @@ alignas(std::atomic<bool>)
 std::atomic<bool> algorithm_init_done_flag(false); // 确保内存对齐
 alignas(std::atomic<bool>)
 std::atomic<bool> det_angle_flag(true); // 确保内存对齐
-std::atomic<float> skin_detection_result(0);// 0 ��ʾδ���, 1 ��ʾ��⵽, -1 ��ʾδ��⵽
+
 
 /*socket*/
 //socket_server server(PORT_of_video);

@@ -71,8 +71,7 @@ int sample_ivs_facedet_start(int grp_num, int chn_num, IMPIVSInterface **interfa
     return 0;
 }
 
-int openHCG(bool open)
-{
+int openHCG(bool open) {
     std::ofstream ispFile("/proc/jz/isp/isp-w00");
     if (!ispFile.is_open()) {
         std::cerr << "无法打开文件 /proc/jz/isp/isp-w00" << std::endl;
@@ -982,55 +981,58 @@ static int thread_NPU() {
         } else {
             // 更新Tracker
             roi_rect = tracker.update(gray);
+
+            if (detect_face_count % 5) {
+                // 睡眠检测
+                checkAndCorrectBox(roi, padding_wh, padding_wh);
+
+                /*start crop_resize*/
+                boxs.clear();
+                boxs.push_back(roi);
+
+                tensors.clear();
+                tensors.push_back(crop_resize_patch);//这里其实有一点笨
+                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
+
+                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
+                for (int i = 0; i < patch_mem_size; ++i)
+                    model_input_addr[i * 4] = gray_addr[i];
+
+                //debug看模型输入
+//                cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
+//                std::vector <cv::Mat> channels(3);
+//                cv::split(im, channels);
+//                std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
+//                cv::imwrite(file_name, channels.at(0));
+//
+//                struct timeval tv;
+//                uint64_t time_last;
+//                double time_ms;
+//
+//                gettimeofday(&tv, NULL);
+//                time_last = tv.tv_sec * 1000000 + tv.tv_usec;
+
+                /*run mobile net*/
+                model->run();
+
+//                gettimeofday(&tv, NULL);
+//                time_last = tv.tv_sec * 1000000 + tv.tv_usec - time_last;
+//                time_ms = time_last * 1.0 / 1000;
+
+                /*get output*/
+                std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
+                magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
+
+                softmax(scores);
+                voteSystem.updateVote(*scores);
+                vote_score = voteSystem.getCurrentVote();
+
+//                std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = "
+//                          << scores->x
+//                          << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
+                // 结束
+            }
             detect_face_count++;
-
-            // 睡眠检测
-            checkAndCorrectBox(roi, padding_wh, padding_wh);
-
-            /*start crop_resize*/
-            boxs.clear();
-            boxs.push_back(roi);
-
-            tensors.clear();
-            tensors.push_back(crop_resize_patch);//这里其实有一点笨
-            ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
-
-            uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
-            for (int i = 0; i < patch_mem_size; ++i)
-                model_input_addr[i * 4] = gray_addr[i];
-
-            //debug看模型输入
-            cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
-            std::vector<cv::Mat> channels(3);
-            cv::split(im, channels);
-            std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
-            cv::imwrite(file_name, channels.at(0));
-
-            struct timeval tv;
-            uint64_t time_last;
-            double time_ms;
-
-            gettimeofday(&tv, NULL);
-            time_last = tv.tv_sec * 1000000 + tv.tv_usec;
-
-            /*run mobile net*/
-            model->run();
-
-            gettimeofday(&tv, NULL);
-            time_last = tv.tv_sec * 1000000 + tv.tv_usec - time_last;
-            time_ms = time_last * 1.0 / 1000;
-
-            /*get output*/
-            std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
-            magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
-
-            softmax(scores);
-            voteSystem.updateVote(*scores);
-            vote_score = voteSystem.getCurrentVote();
-
-            std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = " << scores->x
-                      << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
-            // 结束
         }
         if (detect_face_count > 10) {
             detect_face_count = 0;
@@ -1049,9 +1051,9 @@ static int thread_NPU() {
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Mat bgr_face = bgr(face_roi);
         cv::Mat yuv_image;
-        if(night_flag) {
+        if (night_flag) {
             skin_detection_result = 1;
-        }else{
+        } else {
             if (!bgr_face.empty()) {
                 try {
                     cv::cvtColor(bgr_face, yuv_image, cv::COLOR_BGR2YUV);
@@ -1267,7 +1269,7 @@ static int thread_pre_proc() {
     prctl(PR_SET_NAME, "thread_pre_proc");
     printf("\nDB start!");
 
-    PIDController pid_controller(0.5, 0.01,0.01); // PID 控制器参数
+    PIDController pid_controller(0.5, 0.01, 0.01); // PID 控制器参数
 
     static Data_of_raw raw_data;
     static Data_of_bgr bgr_data;
@@ -1346,8 +1348,7 @@ static int thread_pre_proc() {
                                                              true);//白天没人就用全图
                     set_EXP(exp);
                     bgr_data.exposure_time = exp;
-                }
-                else
+                } else
                     set_Auto_EXP();//夜视全图我搞不定
             }
 
@@ -1464,7 +1465,7 @@ static int thread_algorithm() {
                     ibaby123.avg_act = vote_score;
 
                     // 设定计数器的上下限
-                    if(night_flag || bre.motion > 1) {
+                    if (night_flag || bre.motion > 1) {
                         det = 1; // 直接置为1
                     } else {
                         if (pul.smoothed_ratio < ratio_threshold || skin_result == -1) {
@@ -1541,8 +1542,8 @@ static int thread_algorithm() {
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
                 unsigned char minor = 8;
-                unsigned char patch = 10;
-                unsigned char build = 1;
+                unsigned char patch = 13;
+                unsigned char build = 2;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);
                 ibaby123.version = packed_version;

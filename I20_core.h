@@ -234,9 +234,9 @@ public:
     void updateVote(const cv::Point2f &point) {
         // 根据点的x和y值更新投票
         if (point.x > point.y) {
-            currentVote = std::max(currentVote - 0.01f, -1.0f);
+            currentVote = std::max(currentVote - 0.01f, -0.2f);
         } else if (point.x < point.y) {
-            currentVote = std::min(currentVote + 0.01f, 1.0f);
+            currentVote = std::min(currentVote + 0.01f, 0.2f);
         } // 如果x=y，则不做任何事情（即增加0）
     }
 

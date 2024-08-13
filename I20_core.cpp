@@ -982,7 +982,7 @@ static int thread_NPU() {
             // 更新Tracker
             roi_rect = tracker.update(gray);
 
-            if (detect_face_count % 5) {
+            if (detect_face_count % 5 == 0 && detect_face_count != 0) {
                 // 睡眠检测
                 checkAndCorrectBox(roi, padding_wh, padding_wh);
 

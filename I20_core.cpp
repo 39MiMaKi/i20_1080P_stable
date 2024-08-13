@@ -943,7 +943,7 @@ static int thread_NPU() {
         cv::cvtColor(nv12, bgr, cv::COLOR_YUV2BGR_NV12);
 
         // detect_face_count == 0检测人脸
-        if (!detect_face_count) {
+//        if (!detect_face_count) {
             rotation_frameinfo.width = padding_wh;
             rotation_frameinfo.height = padding_wh;
             rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
@@ -958,91 +958,91 @@ static int thread_NPU() {
 
             roi = best_face_box.face_roi;
 
-            if (calculateArea(roi) != 0) {  // 检测到人脸
-                if (tracker.init_flag) {  // 如果已经初始化过tracker
-                    cv::Rect temp_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
-                    cv::Rect intersection = temp_rect & roi_rect;
-                    cv::Rect unionRect = temp_rect | roi_rect;
-                    float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
-                    if (iou > 0.6f) {  // 当交集/并集大于0.6时，更新tracker，否则重新初始化tracker
-                        roi_rect = tracker.update(gray);
-                        detect_face_count++;
-                    } else {
-                        roi_rect = temp_rect;
-                        tracker.init(roi_rect, gray);
-                    }
-                } else {
-                    roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
-                    tracker.init(roi_rect, gray);
-                }
-            } else {
-                detect_face_count = 0;
-            }
-        } else {
-            // 更新Tracker
-            roi_rect = tracker.update(gray);
-
-            if (detect_face_count % 5 == 0 && detect_face_count != 0) {
-                // 睡眠检测
-                checkAndCorrectBox(roi, padding_wh, padding_wh);
-
-                /*start crop_resize*/
-                boxs.clear();
-                boxs.push_back(roi);
-
-                tensors.clear();
-                tensors.push_back(crop_resize_patch);//这里其实有一点笨
-                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
-
-                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
-                for (int i = 0; i < patch_mem_size; ++i)
-                    model_input_addr[i * 4] = gray_addr[i];
-
-                //debug看模型输入
-//                cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
-//                std::vector <cv::Mat> channels(3);
-//                cv::split(im, channels);
-//                std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
-//                cv::imwrite(file_name, channels.at(0));
+//            if (calculateArea(roi) != 0) {  // 检测到人脸
+//                if (tracker.init_flag) {  // 如果已经初始化过tracker
+//                    cv::Rect temp_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+//                    cv::Rect intersection = temp_rect & roi_rect;
+//                    cv::Rect unionRect = temp_rect | roi_rect;
+//                    float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
+//                    if (iou > 0.6f) {  // 当交集/并集大于0.6时，更新tracker，否则重新初始化tracker
+//                        roi_rect = tracker.update(gray);
+//                        detect_face_count++;
+//                    } else {
+//                        roi_rect = temp_rect;
+//                        tracker.init(roi_rect, gray);
+//                    }
+//                } else {
+//                    roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+//                    tracker.init(roi_rect, gray);
+//                }
+//            } else {
+//                detect_face_count = 0;
+//            }
+//        } else {
+//            // 更新Tracker
+//            roi_rect = tracker.update(gray);
 //
-//                struct timeval tv;
-//                uint64_t time_last;
-//                double time_ms;
+//            if (detect_face_count % 5 == 0 && detect_face_count != 0) {
+//                // 睡眠检测
+//                checkAndCorrectBox(roi, padding_wh, padding_wh);
 //
-//                gettimeofday(&tv, NULL);
-//                time_last = tv.tv_sec * 1000000 + tv.tv_usec;
-
-                /*run mobile net*/
-                model->run();
-
-//                gettimeofday(&tv, NULL);
-//                time_last = tv.tv_sec * 1000000 + tv.tv_usec - time_last;
-//                time_ms = time_last * 1.0 / 1000;
-
-                /*get output*/
-                std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
-                magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
-
-                softmax(scores);
-                voteSystem.updateVote(*scores);
-                vote_score = voteSystem.getCurrentVote();
-
-//                std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = "
-//                          << scores->x
-//                          << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
-                // 结束
-            }
-            detect_face_count++;
-        }
-        if (detect_face_count > 10) {
-            detect_face_count = 0;
-        }
-        roi.x0 = roi_rect.x;
-        roi.y0 = roi_rect.y;
-        roi.x1 = roi_rect.x + roi_rect.width;
-        roi.y1 = roi_rect.y + roi_rect.height;
+//                /*start crop_resize*/
+//                boxs.clear();
+//                boxs.push_back(roi);
+//
+//                tensors.clear();
+//                tensors.push_back(crop_resize_patch);//这里其实有一点笨
+//                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
+//
+//                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
+//                for (int i = 0; i < patch_mem_size; ++i)
+//                    model_input_addr[i * 4] = gray_addr[i];
+//
+//                //debug看模型输入
+////                cv::Mat im = cv::Mat(224, 224, CV_8UC4, model_input_ptr.get()->mudata<uint8_t>());
+////                std::vector <cv::Mat> channels(3);
+////                cv::split(im, channels);
+////                std::string file_name = std::to_string(rotation_angle) + "crop.jpg";
+////                cv::imwrite(file_name, channels.at(0));
+////
+////                struct timeval tv;
+////                uint64_t time_last;
+////                double time_ms;
+////
+////                gettimeofday(&tv, NULL);
+////                time_last = tv.tv_sec * 1000000 + tv.tv_usec;
+//
+//                /*run mobile net*/
+//                model->run();
+//
+////                gettimeofday(&tv, NULL);
+////                time_last = tv.tv_sec * 1000000 + tv.tv_usec - time_last;
+////                time_ms = time_last * 1.0 / 1000;
+//
+//                /*get output*/
+//                std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
+//                magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
+//
+//                softmax(scores);
+//                voteSystem.updateVote(*scores);
+//                vote_score = voteSystem.getCurrentVote();
+//
+////                std::cout << "direction = " << rotation_angle << "   run time = " << time_ms << "   score = "
+////                          << scores->x
+////                          << "," << scores->y << "," << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
+//                // 结束
+//            }
+//            detect_face_count++;
+//        }
+//        if (detect_face_count > 10) {
+//            detect_face_count = 0;
+//        }
+//        roi.x0 = roi_rect.x;
+//        roi.y0 = roi_rect.y;
+//        roi.x1 = roi_rect.x + roi_rect.width;
+//        roi.y1 = roi_rect.y + roi_rect.height;
         roi_nopad = roi;//要传给其他线程
-
+        std::cout << "roi = " << roi.x0 << " " << roi.y0 << " " << roi.x1 << " " << roi.y1 << std::endl;
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
         int y = static_cast<int>(roi_nopad.y0);
         int width = static_cast<int>(roi_nopad.x1 - roi_nopad.x0);
@@ -1767,10 +1767,10 @@ int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
 
     /*开所有线程*/
     std::thread *FACE = new std::thread(&thread_NPU);
-    std::thread *RAW = new std::thread(&thread_read_raw);
-    std::thread *PROC = new std::thread(&thread_pre_proc);
+//    std::thread *RAW = new std::thread(&thread_read_raw);
+//    std::thread *PROC = new std::thread(&thread_pre_proc);
     std::thread *EXP = new std::thread(&thread_exposure);
-    std::thread *DETE = new std::thread(&thread_algorithm);
+//    std::thread *DETE = new std::thread(&thread_algorithm);
 
     //  printf("--------\n");
     plugin->fpGetPluginInfo = GetPluginInfo;

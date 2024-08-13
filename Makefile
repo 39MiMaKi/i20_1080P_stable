@@ -8,7 +8,7 @@ AR = mips-linux-gnu-ar
 
 IPCHOME = $(PWD)
 CFLAGS += -I$(IPCHOME)/include -I$(IPCHOME) -I$(IPCHOME)/opencv4.5.2/include/opencv4
-CFLAGS += -O2 -shared -Wall -fPIC -std=c++11 -g -muclibc
+CFLAGS += -O2 -shared -Wall -fPIC -std=c++11 -muclibc
 CXXFLAGS = $(CFLAGS)
 LDFLAGS += -L$(IPCHOME)/lib/uclibc -L$(IPCHOME)/opencv4.5.2/lib -L$(IPCHOME)/opencv4.5.2/lib/opencv4/3rdparty
 LDFLAGS += -lpthread -lm -lrt -ldl -limp -lalog -lfaceDet_inf -lvenus

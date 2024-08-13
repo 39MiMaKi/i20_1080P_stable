@@ -1,5 +1,4 @@
 ﻿#include "pulse.h"
-#include <cstdint>
 
 pulse::pulse(const cv::Size frame_size, const int fps)
 {
@@ -29,7 +28,7 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
     // process
     if (rgb_trace.cols == param.win_len)
     {
-        cv::Mat rgb_trace_sel;
+//        cv::Mat rgb_trace_sel;
         cv::Mat ppg_bgr;
 
         if (bbox.size() > 0)

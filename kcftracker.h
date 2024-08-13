@@ -112,7 +112,7 @@ protected:
 class KCFTracker : public Tracker {
 public:
     // Constructor
-    KCFTracker(bool fixed_window = true, bool multiscale = false);
+    KCFTracker(bool fixed_window = true);
 
     // Initialize tracker 
     virtual void init(const cv::Rect &roi, cv::Mat image);

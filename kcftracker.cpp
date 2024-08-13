@@ -83,7 +83,7 @@ the use of this software, even if advised of the possibility of such damage.
 #include "kcftracker.h"
 
 // Constructor
-KCFTracker::KCFTracker(bool fixed_window, bool multiscale) {
+KCFTracker::KCFTracker(bool fixed_window) {
 
     // Parameters equal in all cases
     lambda = 0.0001;

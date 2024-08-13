@@ -164,7 +164,7 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> imbuf, co
             float uy =
                     (-sum_dxdy * sum_dxdt + sum_dxdx * sum_dydt) / (sum_dxdx * sum_dydy - sum_dxdy * sum_dxdy + 1e-6);
 
-            std::complex<float> complex(ux, uy);
+//            std::complex<float> complex(ux, uy);
             //localda.at<float>(i, 0) = std::arg(complex)* std::abs(complex);
             //localda.at<float>(i, 0) = uy;// std::arg(complex)* std::abs(complex);
             localdx.at<float>(i, 0) = ux;
@@ -569,7 +569,7 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity) {
     cv::minMaxIdx(spec.t(), 0, &maxval, 0, &breathrate);
 
     // breath quality
-    float quality = (float) maxval;
+//    float quality = (float) maxval;
 
     // check and update buffer
     if (breathrate >= 5 && breathrate <= 100 && activity > param.activity_thr_low && activity < param.activity_thr_hig) // || quality > qual_thr)
@@ -614,13 +614,13 @@ void breath::update_buf(const cv::Mat val, cv::Mat &buf, int len, bool cumsum_fl
     if (buf.empty()) {
         val.copyTo(buf);
     } else {
-        if (cumsum_flag == false) {
+        if (!cumsum_flag) {
             if (buf.cols < len) {
                 cv::hconcat(buf, val.col(val.cols - 1), buf);
             } else {
                 cv::hconcat(buf.colRange(1, buf.cols), val.col(val.cols - 1), buf);
 
-                if (overlapadd_flag == true) {
+                if (overlapadd_flag) {
                     cv::add(buf.colRange(buf.cols - val.cols, buf.cols), val,
                             buf.colRange(buf.cols - val.cols, buf.cols));
                     cv::divide(buf.colRange(buf.cols - val.cols, buf.cols), 2,

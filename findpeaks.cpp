@@ -96,7 +96,7 @@ void insertion_sort(vector<double> &data, vector<int> &index, int left, int righ
 
 vector<int>
 findPeaksSeparatedByMoreThanMinPeakDistance(vector<float> data, vector<int> ipk, float minpd) {
-    vector<int> temp(ipk.size()), ans, ipk_copy;
+    vector<int> ans, ipk_copy;
     vector<float> peaks;
     ipk_copy.assign(ipk.begin(), ipk.end());
     reverse(ipk_copy.begin(), ipk_copy.end());
@@ -126,7 +126,7 @@ findPeaksSeparatedByMoreThanMinPeakDistance(vector<float> data, vector<int> ipk,
 
 vector<int>
 findPeaksSeparatedByMoreThanMinPeakDistance(vector<double> data, vector<int> ipk, double minpd) {
-    vector<int> temp(ipk.size()), ans, ipk_copy;
+    vector<int> ans, ipk_copy;
     vector<double> peaks;
     ipk_copy.assign(ipk.begin(), ipk.end());
     reverse(ipk_copy.begin(), ipk_copy.end());

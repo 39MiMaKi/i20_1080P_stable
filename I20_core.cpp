@@ -173,10 +173,8 @@ static int thread_NPU() {
 
     std::vector <magik::venus::Tensor> patch_rotation_matrices;
 
-    bool detect_face = true; // 初始设置为 true，意味着第一帧执行人脸检测
-    int detect_face_count = 0;
+    bool detect_sleep = false;
 
-    KCFTracker tracker(true);
     cv::Rect roi_rect = cv::Rect(0, 0, 0, 0);
     float vote_score = -2;//意义不明的-2
     double t_last = (double) cv::getTickCount();
@@ -187,8 +185,7 @@ static int thread_NPU() {
                       << std::endl;
             rotation_angle = -1;
             face_boxes.clear();
-            detect_face_count = 0;
-            tracker.init_flag = false;
+            detect_sleep = true;
             roi_rect = cv::Rect(0, 0, 0, 0);
             det_angle_flag.store(true, std::memory_order_release);
             /*ID has changed, detect direction*/
@@ -340,84 +337,69 @@ static int thread_NPU() {
         cv::Mat gray = cv::Mat(padding_wh, padding_wh, CV_8UC1, (void *) affine_full_image.mudata<uint8_t>());
         gray.convertTo(gray, CV_32F, 1.0f / 255.0f);
 
-        // detect_face_count == 0检测人脸
-        if (!detect_face_count) {
-            rotation_frameinfo.width = padding_wh;
-            rotation_frameinfo.height = padding_wh;
-            rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
-            rotation_frameinfo.pixfmt = PIX_FMT_NV12;
+//        if (detect_face) {
+        rotation_frameinfo.width = padding_wh;
+        rotation_frameinfo.height = padding_wh;
+        rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
+        rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
-            /*detect face*/
-            int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
-            updateFaceBoxes(face_boxes, facedet_result);
-            ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
+        /*detect face*/
+        int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
+        updateFaceBoxes(face_boxes, facedet_result);
+        ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
 
-            best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);//是不是padding size更合适
+        best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);//是不是padding size更合适
 
-            roi = best_face_box.face_roi;
+        roi = best_face_box.face_roi;
 
-            if (calculateArea(roi) != 0) {  // 检测到人脸
-                if (tracker.init_flag) {  // 如果已经初始化过tracker
-                    cv::Rect temp_rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
-                    cv::Rect intersection = temp_rect & roi_rect;
-                    cv::Rect unionRect = temp_rect | roi_rect;
-                    float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
-                    if (iou > 0.5f) {  // 当交集/并集大于0.5时，更新tracker，否则重新初始化tracker
-                        roi_rect = tracker.update(gray);
-                    } else {
-                        roi_rect = temp_rect;
-                        tracker.init(roi_rect, gray);
-                    }
-                } else {
-                    roi_rect = cv::Rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
-                    tracker.init(roi_rect, gray);
-                }
-                detect_face_count++;
+        if (calculateArea(roi) != 0) {  // 检测到人脸
+            roi = face_filter.calculate(roi, t_now);
+            cv::Rect temp_rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+            cv::Rect intersection = temp_rect & roi_rect;
+            cv::Rect unionRect = temp_rect | roi_rect;
+            float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
+            if (iou < 0.6f) {  // 当交集/并集小于0.6时，更新ROI
+                roi_rect = temp_rect;
             }
-        } else {
-            // 更新Tracker
-            roi_rect = tracker.update(gray);
-
-            if (detect_face_count % 5 == 0) {
-                // 睡眠检测
-                checkAndCorrectBox(roi, padding_wh, padding_wh);
-
-                /*start crop_resize*/
-                boxs.clear();
-                boxs.push_back(roi);
-
-                tensors.clear();
-                tensors.push_back(crop_resize_patch);//这里其实有一点笨
-                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
-
-                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
-                for (int i = 0; i < patch_mem_size; ++i)
-                    model_input_addr[i * 4] = gray_addr[i];
-
-                //debug看模型输入
-
-                /*run mobile net*/
-                model->run();
-
-                /*get output*/
-                std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
-                magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
-
-                softmax(scores);
-                voteSystem.updateVote(*scores);
-                vote_score = voteSystem.getCurrentVote();
-                // 结束
-            }
-            detect_face_count++;
-        }
-        if (detect_face_count > 10) {
-            detect_face_count = 0;
         }
         roi_nopad.x0 = roi_rect.x;
         roi_nopad.y0 = roi_rect.y;
         roi_nopad.x1 = roi_rect.x + roi_rect.width;
         roi_nopad.y1 = roi_rect.y + roi_rect.height;
-        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
+//        }
+        if (detect_sleep) {
+            roi = roi_nopad;
+            // 睡眠检测
+            checkAndCorrectBox(roi, padding_wh, padding_wh);
+
+            /*start crop_resize*/
+            boxs.clear();
+            boxs.push_back(roi);
+
+            tensors.clear();
+            tensors.push_back(crop_resize_patch);//这里其实有一点笨
+            ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
+
+            uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
+            for (int i = 0; i < patch_mem_size; ++i)
+                model_input_addr[i * 4] = gray_addr[i];
+
+            //debug看模型输入
+
+            /*run mobile net*/
+            model->run();
+
+            /*get output*/
+            std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
+            magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
+
+            softmax(scores);
+            voteSystem.updateVote(*scores);
+            vote_score = voteSystem.getCurrentVote();
+            // 结束
+        }
+        detect_sleep = !detect_sleep;
+//        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
 
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
         int y = static_cast<int>(roi_nopad.y0);

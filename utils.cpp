@@ -3,6 +3,7 @@
 //
 
 #include "utils.h"
+
 extern std::atomic<bool> night_flag; // 确保内存对齐
 cv::Point2f rotatePoint(const cv::Point2f &point, int angle, const cv::Size &imageSize) {
     // 将角度转换为弧度
@@ -115,23 +116,21 @@ int openHCG(bool open) {
     return 0;
 }
 
-int Auto_brightness_control(cv::Mat gray) {
-    float P = 0.2f;
-    // 增益调节范围为1-255，218为保持不变，大于128变亮，小于128变暗
-    static float currentGain = 128;  // 当前增益值
-    const float minGain = 80;   // 增益的最小值
-    const float maxGain = 128;  // 增益的最大值
-    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 130 : 130;  // 目标平均亮度
-    const float threshold = 1;  // 亮度调节阈值
+float Auto_IspD_gain_control(cv::Mat gray) {
+    static float currentGain = 1.0; // ��ǰ����ֵ
+    const float minGain = 1.0f; // �������Сֵ
+    const float maxGain = 10.0f; // ��������ֵ
+    const float targetBrightness = night_flag.load(std::memory_order_acquire) ? 120 : 120;
+    const float threshold = 20.0f; // ���ȵ�����ֵ
 
-    // 计算直方图
+    // ����ֱ��ͼ
     int histSize = 256;
     float range[] = {0, 256};
     const float *histRange = {range};
     cv::Mat hist;
     cv::calcHist(&gray, 1, 0, cv::Mat(), hist, 1, &histSize, &histRange, true, false);
 
-    // 计算加权平均亮度
+    // �����Ȩƽ������
     float weightedSum = 0;
     int totalPixels = gray.rows * gray.cols;
     for (int i = 0; i < histSize; ++i) {
@@ -139,13 +138,16 @@ int Auto_brightness_control(cv::Mat gray) {
     }
     float averageBrightness = weightedSum / totalPixels;
 
-    // 根据加权平均亮度与目标亮度的差值决定是否调节增益
-    int error = targetBrightness - averageBrightness;
-    if (std::abs(error) > threshold) {
-        currentGain += error * P;  // 尝试增加或减少增益
+    // ���ݼ�Ȩƽ��������Ŀ�����ȵĲ�ֵ�����Ƿ��������
+    if (std::abs(averageBrightness - targetBrightness) > threshold) {
+        if (averageBrightness < targetBrightness) {
+            currentGain += 0.2; // ������������
+        } else {
+            currentGain -= 0.2; // ���Լ�������
+        }
     }
 
-    // 限制增益值在合理的范围内
+    // ��������ֵ�ں���ķ�Χ��
     currentGain = std::max(minGain, std::min(currentGain, maxGain));
 
     return currentGain;

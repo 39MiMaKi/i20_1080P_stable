@@ -41,7 +41,6 @@
 #include "Communication_protocol.h"
 #include "data_logger.h"
 #include "file_manager.h"
-#include "kcftracker.h"
 #include "utils.h"
 #include "faceDet.h"
 
@@ -215,9 +214,9 @@ public:
     void updateVote(const cv::Point2f &point) {
         // 根据点的x和y值更新投票
         if (point.x > point.y) {
-            currentVote = std::max(currentVote - 0.01f, -0.2f);
+            currentVote = std::max(currentVote - 0.01f, -0.5f);
         } else if (point.x < point.y) {
-            currentVote = std::min(currentVote + 0.01f, 0.2f);
+            currentVote = std::min(currentVote + 0.01f, 0.5f);
         } // 如果x=y，则不做任何事情（即增加0）
     }
 

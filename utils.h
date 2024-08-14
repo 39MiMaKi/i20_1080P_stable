@@ -24,6 +24,7 @@ void softmax(cv::Point2f *point);
 int openHCG(bool open);
 
 int Auto_brightness_control(cv::Mat gray);
+float Auto_IspD_gain_control(cv::Mat gray);
 
 void set_Auto_EXP();
 

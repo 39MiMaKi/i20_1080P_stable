@@ -319,6 +319,7 @@ static int thread_NPU() {
             continue;
         }
         video_buf_exposure.pop_front_clone(yuv_data);
+        t_now = yuv_data.timeStamp;
 
         // calculate FPS
         double t_now_ = (double) cv::getTickCount();

@@ -9,7 +9,6 @@
 #include <sched.h>
 #include <numeric>
 #include <thread>
-#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,30 +25,11 @@
 #include <memory>
 #include <vector>
 
-/*ingenic ivs*/
-#include <ivs/ivs_common.h>
-#include <ivs/ivs_interface.h>
-#include <ivs/ivs_inf_faceDet.h>
-//#include <ivs/ivs_inf_faceCap.h>
-
-/*ingenic venus*/
-#include "venus.h"
-
-/*ingenic common*/
-#include <imp/imp_ivs.h>
-#include <imp/imp_log.h>
-#include <imp/imp_common.h>
-#include <imp/imp_system.h>
-#include <imp/imp_framesource.h>
-#include <imp/imp_encoder.h>
-#include <imp/imp_isp.h>
-
 /*opencv452*/
 #include <opencv2/opencv.hpp>
 #include <opencv2/core/utils/filesystem.hpp>
 
 /*custom*/
-#include "sample-common.h"
 #include "parameter.h"//这个放在core.h文件中更合适
 #include "plug_in.h"
 #include "pulse.h"
@@ -59,13 +39,13 @@
 //#include "socket_server.h"
 #include "socket_client.h"
 #include "Communication_protocol.h"
-#include "_1EuroFilter.h"
 #include "data_logger.h"
 #include "file_manager.h"
 #include "kcftracker.h"
 #include "utils.h"
+#include "faceDet.h"
 
-#define TAG "Sample-ibabyI20"//Used to print logs
+
 #define APP //run as APP
 //#define LOG //run logger
 
@@ -90,7 +70,7 @@ static float real_fps_NPU = 0.0f;
 static float real_fps_algorithm = 0.0f;
 static float real_fps_exposure = 0.0f;
 
-const float face_conf = 0.2f;
+
 static int skin_detection_result = 1;
 static float ratio_threshold = 0.1f;
 static int SLEEP_UPPER_LIMIT = 15;  // 上限

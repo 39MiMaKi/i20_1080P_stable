@@ -114,6 +114,10 @@ void KCFTracker::init(const cv::Rect &roi, cv::Mat image) {
     _tmpl = getFeatures(image, true);
     _prob = createGaussianPeak(size_patch[0], size_patch[1]);
     _alphaf = cv::Mat(size_patch[0], size_patch[1], CV_32FC2, float(0));
+
+    // 初始化 FeaturesMap 大小并预分配内存
+    FeaturesMap = cv::Mat(size_patch[0], size_patch[1], CV_32F);
+
     //_num = cv::Mat(size_patch[0], size_patch[1], CV_32FC2, float(0));
     //_den = cv::Mat(size_patch[0], size_patch[1], CV_32FC2, float(0));
     train(_tmpl, 1.0); // train with initial frame
@@ -174,7 +178,6 @@ cv::Rect KCFTracker::update(cv::Mat image) {
     return _roi;
 }
 
-
 // Detect object in the current frame.
 cv::Point2f KCFTracker::detect(cv::Mat z, cv::Mat x, float &peak_value) {
     using namespace FFTTools;
@@ -209,8 +212,11 @@ cv::Point2f KCFTracker::detect(cv::Mat z, cv::Mat x, float &peak_value) {
 void KCFTracker::train(cv::Mat x, float train_interp_factor) {
     using namespace FFTTools;
 
+//    cv::Mat k = gaussianCorrelation(x, x);
+//    cv::Mat alphaf = complexDivision(_prob, (fftd(k) + lambda));
     cv::Mat k = gaussianCorrelation(x, x);
     cv::Mat alphaf = complexDivision(_prob, (fftd(k) + lambda));
+
 
     _tmpl = (1 - train_interp_factor) * _tmpl + (train_interp_factor) * x;
     _alphaf = (1 - train_interp_factor) * _alphaf + (train_interp_factor) * alphaf;
@@ -266,23 +272,24 @@ cv::Mat KCFTracker::getFeatures(const cv::Mat &image, bool inithann, float scale
         int padded_w = _roi.width * padding;
         int padded_h = _roi.height * padding;
 
-        if (template_size > 1) {  // Fit largest dimension to the given template size
-            if (padded_w >= padded_h)  //fit to width
-                _scale = padded_w / (float) template_size;
-            else
-                _scale = padded_h / (float) template_size;
 
-            _tmpl_sz.width = padded_w / _scale;
-            _tmpl_sz.height = padded_h / _scale;
-        } else {  //No template size given, use ROI size
-            _tmpl_sz.width = padded_w;
-            _tmpl_sz.height = padded_h;
-            _scale = 1;
+//        if (template_size > 1) {  // Fit largest dimension to the given template size
+        if (padded_w >= padded_h)  //fit to width
+            _scale = padded_w / (float) template_size;
+        else
+            _scale = padded_h / (float) template_size;
 
-            //Make number of pixels even (helps with some logic involving half-dimensions)
-            _tmpl_sz.width = (_tmpl_sz.width / 2) * 2;
-            _tmpl_sz.height = (_tmpl_sz.height / 2) * 2;
-        }
+        _tmpl_sz.width = padded_w / _scale;
+        _tmpl_sz.height = padded_h / _scale;
+//        } else {  //No template size given, use ROI size
+//            _tmpl_sz.width = padded_w;
+//            _tmpl_sz.height = padded_h;
+//            _scale = 1;
+//
+//            //Make number of pixels even (helps with some logic involving half-dimensions)
+//            _tmpl_sz.width = (_tmpl_sz.width / 2) * 2;
+//            _tmpl_sz.height = (_tmpl_sz.height / 2) * 2;
+//        }
     }
 
     extracted_roi.width = scale_adjust * _scale * _tmpl_sz.width;
@@ -298,7 +305,7 @@ cv::Mat KCFTracker::getFeatures(const cv::Mat &image, bool inithann, float scale
     if (z.cols != _tmpl_sz.width || z.rows != _tmpl_sz.height) {
         cv::resize(z, z, _tmpl_sz);
     }
-    FeaturesMap = z.clone();
+    FeaturesMap = z;
     FeaturesMap -= (float) 0.5; // In Paper;
     size_patch[0] = z.rows;
     size_patch[1] = z.cols;

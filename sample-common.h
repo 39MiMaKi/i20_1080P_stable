@@ -41,28 +41,32 @@ extern "C"
 /******************************************** Sensor Attribute Table *********************************************/
 
 
-	/* first sensor */
-#define FIRST_SNESOR_NAME 			"imx662"			//sensor name (match with snesor driver name)
-#define	FIRST_I2C_ADDR				0x1a				//sensor i2c address
-#define	FIRST_I2C_ADAPTER_ID		1					//sensor controller number used (0/1/2/3)
-#define FIRST_SENSOR_WIDTH			RAW_WIDTH				//sensor width
-#define FIRST_SENSOR_HEIGHT			RAW_HEIGHT				//sensor height
-#define	FIRST_RST_GPIO				GPIO_PC(27)			//sensor reset gpio
-#define	FIRST_PWDN_GPIO				-1					//sensor pwdn gpio
-#define	FIRST_POWER_GPIO			-1					//sensor power gpio
-#define	FIRST_SENSOR_ID				0					//sensor index
-#define	FIRST_VIDEO_INTERFACE		IMPISP_SENSOR_VI_MIPI_CSI0 	//sensor interface type (dvp/csi0/csi1)
-#define	FIRST_MCLK					IMPISP_SENSOR_MCLK1		//sensor clk source (mclk0/mclk1/mclk2)
-#define	FIRST_DEFAULT_BOOT			1					//sensor default mode(0/1/2/3/4) frameRate range
+/* first sensor */
+#define FIRST_SNESOR_NAME            "imx662"            //sensor name (match with snesor driver name)
+#define    FIRST_I2C_ADDR                0x1a                //sensor i2c address
+#define    FIRST_I2C_ADAPTER_ID        1                    //sensor controller number used (0/1/2/3)
+#define FIRST_SENSOR_WIDTH            RAW_WIDTH                //sensor width
+#define FIRST_SENSOR_HEIGHT            RAW_HEIGHT                //sensor height
+#define    FIRST_RST_GPIO                GPIO_PC(27)            //sensor reset gpio
+#define    FIRST_PWDN_GPIO                -1                    //sensor pwdn gpio
+#define    FIRST_POWER_GPIO            -1                    //sensor power gpio
+#define    FIRST_SENSOR_ID                0                    //sensor index
+#define    FIRST_VIDEO_INTERFACE        IMPISP_SENSOR_VI_MIPI_CSI0    //sensor interface type (dvp/csi0/csi1)
+#define    FIRST_MCLK                    IMPISP_SENSOR_MCLK1        //sensor clk source (mclk0/mclk1/mclk2)
+#define    FIRST_DEFAULT_BOOT            1                    //sensor default mode(0/1/2/3/4) frameRate range
 
+#define TAG "Sample-ibabyI20"//Used to print logs
 
 int sample_system_init();
+
 int sample_system_exit();
 
 int sample_framesource_streamon(int chn_num);
+
 int sample_framesource_streamoff(int chn_num);
 
-int sample_framesource_init(int chn_num, IMPFSChnAttr* imp_chn_attr);
+int sample_framesource_init(int chn_num, IMPFSChnAttr *imp_chn_attr);
+
 int sample_framesource_exit(int chn_num);
 
 #ifdef __cplusplus

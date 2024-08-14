@@ -120,6 +120,7 @@ public:
     // Update position based on the new frame
     virtual cv::Rect update(cv::Mat image);
 
+    cv::Mat FeaturesMap; // 预先分配的内存，用于存储特征
     float interp_factor; // linear interpolation factor for adaptation
     float sigma; // gaussian kernel bandwidth
     float lambda; // regularization

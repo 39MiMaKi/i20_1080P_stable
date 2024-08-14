@@ -595,16 +595,16 @@ static int thread_pre_proc() {
                     cv::resize(face_bgr, face_im, algorithm_size, cv::INTER_AREA);
                     bgr_data.im_face = face_im;
 
-//                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
-//                                                             raw_data.frame_idx, false);//不用全图
-//                    set_EXP(exp);
-//                    if (night_flag)
-//                        openHCG(true);
-//                    else
-//                        openHCG(false);
-//                    bgr_data.exposure_time = exp;
-                    set_Auto_EXP();
-                    bgr_data.exposure_time = 0;
+                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
+                                                             raw_data.frame_idx, false);//不用全图
+                    set_EXP(exp);
+                    if (night_flag)
+                        openHCG(true);
+                    else
+                        openHCG(false);
+                    bgr_data.exposure_time = exp;
+//                    set_Auto_EXP();
+//                    bgr_data.exposure_time = 0;
                 }
 
                 if (!(chest_rect.empty())) {
@@ -623,12 +623,12 @@ static int thread_pre_proc() {
             } else {
                 face_rect = cv::Rect(0, 0, 0, 0);
                 if (!night_flag.load(std::memory_order_acquire)) {
-//                    int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx,
-//                                                             true);//白天没人就用全图
-//                    set_EXP(exp);
-//                    bgr_data.exposure_time = exp;
-                    set_Auto_EXP();
-                    bgr_data.exposure_time = 0;
+                    int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx,
+                                                             true);//白天没人就用全图
+                    set_EXP(exp);
+                    bgr_data.exposure_time = exp;
+//                    set_Auto_EXP();
+//                    bgr_data.exposure_time = 0;
                 } else
                     set_Auto_EXP();//夜视全图我搞不定
             }
@@ -818,7 +818,7 @@ static int thread_algorithm() {
                 unsigned char major = 24;
                 unsigned char minor = 8;
                 unsigned char patch = 14;
-                unsigned char build = 1;
+                unsigned char build = 4;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);
                 ibaby123.version = packed_version;
@@ -983,11 +983,11 @@ int OnBreatheCmd(int cmd) {
         //run_flag = false;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
         night_flag = false;
-//        openHCG(false);
+        openHCG(false);
         std::cout << "DayLight" << std::endl;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
         night_flag = true;
-//        openHCG(true);
+        openHCG(true);
         std::cout << "Night mode" << std::endl;
     }
     return 0;

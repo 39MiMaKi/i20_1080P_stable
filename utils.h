@@ -1,0 +1,37 @@
+//
+// Created by rfv56 on 2024/8/14.
+//
+
+#ifndef __UTILS_H
+#define __UTILS_H
+
+#include <opencv2/opencv.hpp>
+#include <fstream>
+#include <atomic>
+#include "imp/imp_isp.h"
+
+cv::Point2f rotatePoint(const cv::Point2f &point, int angle, const cv::Size &imageSize);
+
+cv::Rect UnpadRect(const cv::Rect &rect, const cv::Size &imageSize, const cv::Size &paddingSize);
+
+cv::Rect rotateFaceBox(const cv::Rect &faceBox, int angle, const cv::Size &imageSize, const cv::Size &paddingSize);
+
+cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &imageSize, const cv::Size &paddingSize);
+cv::Rect calculateChestBox_2(const cv::Rect &faceBox);
+
+void softmax(cv::Point2f *point);
+
+int openHCG(bool open);
+
+int Auto_brightness_control(cv::Mat gray);
+
+void set_Auto_EXP();
+
+void set_EXP(int exp);
+
+cv::Rect adjust_rect(const cv::Rect &currentRect, const cv::Rect &detectedFaceRect, const cv::Size &boundarySize);
+
+
+unsigned int pack_version(unsigned char major, unsigned char minor, unsigned char patch, unsigned char build);
+
+#endif //__UTILS_H

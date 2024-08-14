@@ -63,6 +63,7 @@
 #include "data_logger.h"
 #include "file_manager.h"
 #include "kcftracker.h"
+#include "utils.h"
 
 #define TAG "Sample-ibabyI20"//Used to print logs
 #define APP //run as APP

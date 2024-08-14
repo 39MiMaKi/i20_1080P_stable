@@ -60,8 +60,8 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
     cv::Point2f center(faceBox.x + faceBox.width / 2.0f, faceBox.y + faceBox.height / 2.0f);
 
     // 定义胸部框的大小和初始位置
-    int chestWidth = faceBox.width * 3;
-    int chestHeight = faceBox.height * 3;
+    int chestWidth = faceBox.width * 4;
+    int chestHeight = faceBox.height * 4;
     cv::Point2f chestCenter(center.x, center.y);
 
     // 计算旋转后的胸部框中心点

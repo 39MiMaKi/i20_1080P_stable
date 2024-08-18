@@ -61,7 +61,6 @@ const uint fps = 15;
 const uint vote_size = fps * 10;
 const int grp_num = 0;
 const int chn_for_npu = 2;
-const int num_iterations = 5;  // 例如，进行5次迭代
 
 static float real_fps_read_raw = 0.0f;
 static float real_fps_pre_proc = 0.0f;

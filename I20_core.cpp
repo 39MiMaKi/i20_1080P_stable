@@ -25,11 +25,15 @@ static int thread_exposure() {
             IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
             return NULL;
         }
+//        readHCG();
         // calculate FPS
         double t_now_ = (double) cv::getTickCount();
         double t_s = (t_now_ - t_last) / cv::getTickFrequency();
         real_fps_exposure = 1 / t_s;
         t_last = t_now_;
+
+//        cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *) frame->virAddr);
+//        Auto_IspD_gain_control(gray);
 
         frame_temp.im_yuv = cv::Mat(1, frame->size, CV_32SC1, (void *) frame->virAddr);
         frame_temp.size = frame->size;
@@ -313,6 +317,7 @@ static int thread_NPU() {
             std::cout << "Selected ID: " << mostVotedId << " with " << maxVotesId << " votes." << std::endl;
             continue;
         }
+
         /*下面是正常流程*/
         /*get a NV12 frame*/
         if (video_buf_exposure.empty()) {
@@ -362,44 +367,50 @@ static int thread_NPU() {
             if (iou < 0.6f) {  // 当交集/并集小于0.6时，更新ROI
                 roi_rect = temp_rect;
             }
+
+            roi_nopad.x0 = roi_rect.x;
+            roi_nopad.y0 = roi_rect.y;
+            roi_nopad.x1 = roi_rect.x + roi_rect.width;
+            roi_nopad.y1 = roi_rect.y + roi_rect.height;
+
+            if (detect_sleep) {
+                roi = roi_nopad;
+                // 睡眠检测
+                checkAndCorrectBox(roi, padding_wh, padding_wh);
+
+                /*start crop_resize*/
+                boxs.clear();
+                boxs.push_back(roi);
+
+                tensors.clear();
+                tensors.push_back(crop_resize_patch);//这里其实有一点笨
+                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
+
+                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
+                for (int i = 0; i < patch_mem_size; ++i)
+                    model_input_addr[i * 4] = gray_addr[i];
+
+                //debug看模型输入
+
+                /*run mobile net*/
+                model->run();
+
+                /*get output*/
+                std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
+                magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
+
+                softmax(scores);
+                voteSystem.updateVote(*scores);
+                vote_score = voteSystem.getCurrentVote();
+                // 结束
+            }
+            detect_sleep = !detect_sleep;
+        }else{
+            roi_rect = cv::Rect (0,0,0,0);
         }
-        roi_nopad.x0 = roi_rect.x;
-        roi_nopad.y0 = roi_rect.y;
-        roi_nopad.x1 = roi_rect.x + roi_rect.width;
-        roi_nopad.y1 = roi_rect.y + roi_rect.height;
+
 //        }
-        if (detect_sleep) {
-            roi = roi_nopad;
-            // 睡眠检测
-            checkAndCorrectBox(roi, padding_wh, padding_wh);
 
-            /*start crop_resize*/
-            boxs.clear();
-            boxs.push_back(roi);
-
-            tensors.clear();
-            tensors.push_back(crop_resize_patch);//这里其实有一点笨
-            ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);//不支持灰度输出
-
-            uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
-            for (int i = 0; i < patch_mem_size; ++i)
-                model_input_addr[i * 4] = gray_addr[i];
-
-            //debug看模型输入
-
-            /*run mobile net*/
-            model->run();
-
-            /*get output*/
-            std::unique_ptr<const venus::Tensor> output_ptr = model->get_output(0);
-            magik::venus::memcopy(scores, (void *) output_ptr.get()->mudata<float>(), 2 * sizeof(float));
-
-            softmax(scores);
-            voteSystem.updateVote(*scores);
-            vote_score = voteSystem.getCurrentVote();
-            // 结束
-        }
-        detect_sleep = !detect_sleep;
 //        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
 
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
@@ -597,11 +608,12 @@ static int thread_pre_proc() {
 
                     int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
                                                              raw_data.frame_idx, false);//不用全图
-                    set_EXP(exp);
-                    if (night_flag)
+                    set_EXP(exp,pid_controller.current_brightness);
+
+                    if (night_flag.load(std::memory_order_acquire))
                         openHCG(true);
-                    else
-                        openHCG(false);
+//                    else
+//                        openHCG(false);
                     bgr_data.exposure_time = exp;
 //                    set_Auto_EXP();
 //                    bgr_data.exposure_time = 0;
@@ -621,15 +633,15 @@ static int thread_pre_proc() {
                         video_buf_bgr.pop_front(bgr_data);
                 }
             } else {
-                face_rect = cv::Rect(0, 0, 0, 0);
-                if (!night_flag.load(std::memory_order_acquire)) {
-                    int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx,
-                                                             true);//白天没人就用全图
-                    set_EXP(exp);
-                    bgr_data.exposure_time = exp;
-//                    set_Auto_EXP();
-//                    bgr_data.exposure_time = 0;
-                } else
+//                face_rect = cv::Rect(0, 0, 0, 0);
+//                if (!night_flag.load(std::memory_order_acquire)) {
+//                    int exp = pid_controller.compute_new_exp(raw_data.im_raw, cv::Rect(0, 0, 0, 0), raw_data.frame_idx,
+//                                                             true);//白天没人就用全图
+//                    set_EXP(exp);
+//                    bgr_data.exposure_time = exp;
+////                    set_Auto_EXP();
+////                    bgr_data.exposure_time = 0;
+//                } else
                     set_Auto_EXP();//夜视全图我搞不定
             }
 
@@ -817,8 +829,8 @@ static int thread_algorithm() {
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
                 unsigned char minor = 8;
-                unsigned char patch = 14;
-                unsigned char build = 4;
+                unsigned char patch = 16;
+                unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);
                 ibaby123.version = packed_version;

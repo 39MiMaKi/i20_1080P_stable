@@ -103,17 +103,68 @@ void softmax(cv::Point2f *point) {//这个可以换成君正自己的
 }
 
 int openHCG(bool open) {
+//    std::cout << "openHCG" << std::endl;
     std::ofstream ispFile("/proc/jz/isp/isp-w00");
     if (!ispFile.is_open()) {
         std::cerr << "无法打开文件 /proc/jz/isp/isp-w00" << std::endl;
         return -1;
     }
+
     if (open)
         ispFile << "w sen_reg 0x3030 0x01";// 写入指令到设备文件
     else
         ispFile << "w sen_reg 0x3030 0x00";// 写入指令到设备文件
     ispFile.close();
     return 0;
+}
+
+int readHCG() {
+    const char *command = "echo r sen_reg 0x3030 > /proc/jz/isp/isp-w00";
+    const char *filepath = "/proc/jz/isp/isp-w00";
+
+    // 执行 echo 命令
+    system(command);
+
+    // 打开文件读取寄存器值
+    std::ifstream file(filepath);
+    if (!file) {
+        std::cerr << "无法打开文件: " << filepath << std::endl;
+        return 1;
+    }
+
+    std::string line;
+    std::string value_str;
+    while (std::getline(file, line)) {
+        // 查找包含 "value:" 的行
+        size_t pos = line.find("value:");
+        if (pos != std::string::npos) {
+            // 提取 "value:" 后的值
+            value_str = line.substr(pos + 6); // 6 是 "value:" 的长度
+
+            // 查找逗号的位置并截取之前的部分
+            size_t comma_pos = value_str.find(',');
+            if (comma_pos != std::string::npos) {
+                value_str = value_str.substr(0, comma_pos);
+            }
+
+            // 去除可能的前后空格
+            value_str.erase(0, value_str.find_first_not_of(" \t"));
+            value_str.erase(value_str.find_last_not_of(" \t") + 1);
+            break;
+        }
+    }
+    file.close();
+    // 将字符串转换为数字类型
+    if (!value_str.empty()) {
+        uint32_t value_num;
+        std::stringstream ss;
+        ss << std::hex << value_str; // 将字符串解释为十六进制
+        ss >> value_num;
+        return value_num;
+    } else {
+        std::cerr << "未找到寄存器的 value 值" << std::endl;
+        return 0;
+    }
 }
 
 float Auto_IspD_gain_control(cv::Mat gray) {
@@ -137,7 +188,7 @@ float Auto_IspD_gain_control(cv::Mat gray) {
         weightedSum += i * hist.at<float>(i);
     }
     float averageBrightness = weightedSum / totalPixels;
-
+//    std::cout << "averageBrightness:  " << averageBrightness << std::endl;
     // ���ݼ�Ȩƽ��������Ŀ�����ȵĲ�ֵ�����Ƿ��������
     if (std::abs(averageBrightness - targetBrightness) > threshold) {
         if (averageBrightness < targetBrightness) {
@@ -153,18 +204,32 @@ float Auto_IspD_gain_control(cv::Mat gray) {
     return currentGain;
 }
 
-void set_EXP(int exp) {
+void set_EXP(int exp, int current_brightness) {
     IMPISPAEExprInfo EXP_info;
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
+//    if (!night_flag){
+//        if (current_brightness > 120) {
+//            openHCG(false);
+//        } else if (current_brightness < 60 && EXP_info.AeAGain > 3800 && exp == 7496) {
+//            openHCG(true);
+//        }
+//    }
+
+//    if (EXP_info.AeAGain < 4212)
+//        EXP_info.AeAGain = EXP_info.AeAGain + 256;
+//    else
+//        EXP_info.AeAGain = 4352;
+    if (EXP_info.AeAGain < 17000)
+        EXP_info.AeAGain = EXP_info.AeAGain + 1024;
+    else
+        EXP_info.AeAGain = 18475;
 
 //    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
-//              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
-
-    EXP_info.AeAGain = 1 * 1024;
+//              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain <<               std::endl;
+//    std::cout << "currentBrightness:  " << current_brightness << std::endl;
     EXP_info.AeDGain = 1 * 1024;
     EXP_info.AeIntegrationTime = exp;
-//    EXP_info.AeIspDGain = IspD_gain * 1024;
     EXP_info.AeIspDGain = 1 * 1024;
     EXP_info.AeMaxIspDGain = 10 * 1024;
     EXP_info.AeMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;
@@ -175,7 +240,8 @@ void set_EXP(int exp) {
     EXP_info.AeMaxIspDGainMode = IMPISPTuningOpsType::IMPISP_TUNING_OPS_TYPE_MANUAL;//最大值手动加大来增加可调范围
     EXP_info.AeIntegrationTimeUnit = IMPISPAEIntegrationTimeUnit::ISP_CORE_EXPR_UNIT_LINE;
 
-    IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
+    IMP_ISP_Tuning_SetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info
+    );
 
 }
 
@@ -184,7 +250,8 @@ void set_Auto_EXP() {
 
     IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
 
-    //std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = " << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
+//    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
+//              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain << std::endl;
 
 //    EXP_info.AeIspDGain = IspD_gain * 1024;
     EXP_info.AeMaxIspDGain = 10 * 1024;

@@ -8,6 +8,11 @@
 #include <opencv2/opencv.hpp>
 #include <fstream>
 #include <atomic>
+#include <iostream>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <cstdint>
 #include "imp/imp_isp.h"
 
 cv::Point2f rotatePoint(const cv::Point2f &point, int angle, const cv::Size &imageSize);
@@ -22,13 +27,14 @@ cv::Rect calculateChestBox_2(const cv::Rect &faceBox);
 void softmax(cv::Point2f *point);
 
 int openHCG(bool open);
+int readHCG();
 
 int Auto_brightness_control(cv::Mat gray);
 float Auto_IspD_gain_control(cv::Mat gray);
 
 void set_Auto_EXP();
 
-void set_EXP(int exp);
+void set_EXP(int exp, int currentBrightness);
 
 cv::Rect adjust_rect(const cv::Rect &currentRect, const cv::Rect &detectedFaceRect, const cv::Size &boundarySize);
 

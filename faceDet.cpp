@@ -86,7 +86,7 @@ float calculateArea(const magik::venus::Bbox_t &box) {
 // 更新face_boxes列表
 void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det) {
     std::vector<int> to_remove; // 用于保存需要删除的face_boxes的索引
-    static const int threshold_to_remove = 10;  // 连续多少帧未检测到人脸后删除
+    static const int threshold_to_remove = 15;  // 连续多少帧未检测到人脸后删除
 
     for (auto &face_box: face_boxes) {
         face_box.no_face_num++;

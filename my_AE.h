@@ -20,6 +20,7 @@ T clamp(const T& val, const T& min_val, const T& max_val) {
 
 class PIDController {
 public:
+    int current_brightness;
     PIDController(double Kp, double Ki, double Kd);
 
     double compute_new_exp(const cv::Mat src, const cv::Rect face, double t_now, bool night_flag);
@@ -68,7 +69,7 @@ double PIDController::compute_new_exp(cv::Mat src, const cv::Rect face, double t
     if (!face.empty())
         src = src(face);
 
-    int current_brightness = compute_normalized_brightness(src);
+    current_brightness = compute_normalized_brightness(src);
     int error = (global_flag?target_brightness_global: target_brightness) - current_brightness;
     double dt = t_now - last_t;
 

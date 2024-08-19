@@ -138,6 +138,7 @@ lock_free_queue<Data_of_yuv> video_buf_exposure;  // 用于曝光调整
 struct Data_of_bgr {
     cv::Mat im_face;
     cv::Mat im_chest;
+    cv::Mat chest_mask;
     float raw_FPS;
     int frame_idx;
     cv::Rect face;
@@ -147,13 +148,15 @@ struct Data_of_bgr {
 
     // 默认构造函数
     Data_of_bgr()
-            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f), exposure_time(0) {}
+            : im_face(), im_chest(), chest_mask(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),
+              exposure_time(0) {}
 
     // 深拷贝方法
     Data_of_bgr clone() const {
         Data_of_bgr copy;
         copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
         copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
+        copy.chest_mask = this->chest_mask.clone();    // 深拷贝 cv::Mat
         copy.raw_FPS = this->raw_FPS;
         copy.frame_idx = this->frame_idx;
         copy.face = this->face;  // 深拷贝 cv::Rect

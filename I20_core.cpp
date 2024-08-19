@@ -405,8 +405,8 @@ static int thread_NPU() {
                 // 结束
             }
             detect_sleep = !detect_sleep;
-        }else{
-            roi_rect = cv::Rect (0,0,0,0);
+        } else {
+            roi_rect = cv::Rect(0, 0, 0, 0);
         }
 
 //        }
@@ -459,8 +459,8 @@ static int thread_NPU() {
         // 当你想写入或读取NPU_data时：
         {
             std::lock_guard <std::mutex> lock(npu_data_mutex);
-            NPU_data.face_ROI = cv::Rect(face_roi.x, face_roi.y, face_roi.width, face_roi.height);//960 -> 960
-            NPU_data.chest_ROI = cv::Rect(chest_roi.x, chest_roi.y, chest_roi.width, chest_roi.height);//960 -> 960
+            NPU_data.face_ROI = face_roi;//960 -> 960
+            NPU_data.chest_ROI = chest_roi;//960 -> 960
             NPU_data.rotation_angle = rotation_angle;
             NPU_data.vote_result = vote_score;
         }
@@ -529,7 +529,7 @@ static int thread_read_raw() {
                 raw_data.raw_FPS = real_fps_read_raw;
                 raw_data.frame_idx = frame_idx;
 
-                video_buf_raw.push_back(raw_data);//lock free
+                video_buf_raw.push_back(raw_data.clone());//lock free
                 if (video_buf_raw.size() > 3)
                     video_buf_raw.pop_front(raw_data);
             }
@@ -564,6 +564,10 @@ static int thread_pre_proc() {
     uchar buffer[960 * 540 * 3]; // 输出图像尺寸
     static cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     static cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
+    cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
+    cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
+    cv::Rect faceRoi_in_chest = cv::Rect(0, 0, 0, 0);
+    cv::Mat face_in_chest_mask = cv::Mat::ones(raw_size, CV_32FC1);
     int angle = -1;
     float votescore = -2;//意义不明的-2
 
@@ -582,10 +586,8 @@ static int thread_pre_proc() {
 
             {
                 std::lock_guard <std::mutex> lock(npu_data_mutex);
-                face_roi = cv::Rect(NPU_data.face_ROI.x, NPU_data.face_ROI.y, NPU_data.face_ROI.width,
-                                    NPU_data.face_ROI.height);
-                chest_roi = cv::Rect(NPU_data.chest_ROI.x, NPU_data.chest_ROI.y, NPU_data.chest_ROI.width,
-                                     NPU_data.chest_ROI.height);
+                face_roi = NPU_data.face_ROI;
+                chest_roi = NPU_data.chest_ROI;
                 angle = NPU_data.rotation_angle;
                 votescore = NPU_data.vote_result;
             }
@@ -599,16 +601,35 @@ static int thread_pre_proc() {
                 bgr_data.votescore = votescore;
                 bgr_data.face = face_rect;
                 bgr_data.chest = chest_rect;
-                if (!(face_rect).empty()) {
-                    cv::Mat face_raw = raw_data.im_raw(face_rect & raw_imageRect).clone();//获取连续内存
+                if (!(face_rect.empty())) {
+                    // 胸框
+                    chestRoi_in_raw = chest_rect & raw_imageRect;
+                    cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw).clone();//获取连续内存
+                    raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
+                    cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
+                    cv::resize(chest_gray, chest_im, algorithm_size, cv::INTER_NEAREST);
+                    bgr_data.im_chest = chest_im.clone();
+
+                    // 脸框
+                    faceRoi_in_raw = face_rect & raw_imageRect;
+                    cv::Mat face_raw = raw_data.im_raw(faceRoi_in_raw).clone();//获取连续内存
                     raw2bgr(face_raw, face_raw.rows, face_raw.cols, buffer);
                     cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
                     cv::resize(face_bgr, face_im, algorithm_size, cv::INTER_AREA);
-                    bgr_data.im_face = face_im;
+                    bgr_data.im_face = face_im.clone();
+
+                    // 创建脸框在胸框内的mask
+                    faceRoi_in_chest = cv::Rect(faceRoi_in_raw.x - chestRoi_in_raw.x,
+                                                faceRoi_in_raw.y - chestRoi_in_raw.y,
+                                                faceRoi_in_raw.width, faceRoi_in_raw.height);
+                    face_in_chest_mask = cv::Mat::ones(chestRoi_in_raw.size(), CV_32FC1);
+                    face_in_chest_mask(faceRoi_in_chest).setTo(0);
+                    cv::resize(face_in_chest_mask, face_in_chest_mask, algorithm_size, 0, 0, cv::INTER_AREA);
+                    bgr_data.chest_mask = face_in_chest_mask.clone();
 
                     int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
                                                              raw_data.frame_idx, false);//不用全图
-                    set_EXP(exp,pid_controller.current_brightness);
+                    set_EXP(exp, pid_controller.current_brightness);
 
                     if (night_flag.load(std::memory_order_acquire))
                         openHCG(true);
@@ -617,14 +638,6 @@ static int thread_pre_proc() {
                     bgr_data.exposure_time = exp;
 //                    set_Auto_EXP();
 //                    bgr_data.exposure_time = 0;
-                }
-
-                if (!(chest_rect.empty())) {
-                    cv::Mat chest_raw = raw_data.im_raw(chest_rect & raw_imageRect).clone();//获取连续内存
-                    raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
-                    cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
-                    cv::resize(chest_gray, chest_im, algorithm_size, cv::INTER_NEAREST);
-                    bgr_data.im_chest = chest_im;
                 }
 
                 if (!face_im.empty() || !chest_im.empty()) {
@@ -642,7 +655,7 @@ static int thread_pre_proc() {
 ////                    set_Auto_EXP();
 ////                    bgr_data.exposure_time = 0;
 //                } else
-                    set_Auto_EXP();//夜视全图我搞不定
+                set_Auto_EXP();//夜视全图我搞不定
             }
 
             // calculate FPS
@@ -712,7 +725,7 @@ static int thread_algorithm() {
 
 
             if (!det_angle_flag.load(std::memory_order_acquire)) {
-                breath_info bi = bre.detect(bgr_data.im_chest, algorithm_imageRect);
+                breath_info bi = bre.detect(bgr_data.im_chest, bgr_data.chest_mask);
 //                breath_info bi;
 
                 pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);

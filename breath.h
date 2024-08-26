@@ -17,8 +17,10 @@ struct breath_param {
 
 //	std::vector<int> bbox_size = std::vector<int>{ 10, 20, 40, 80 };
 //	std::vector<float> bbox_step = std::vector<float>{ 1, 1, 1, 0.5 };
-    std::vector<int> bbox_size = std::vector < int > {20, 80, 100};
-    std::vector<float> bbox_step = std::vector < float > {1, 0.5, 0.25};
+//    std::vector<int> bbox_size = std::vector < int > {20, 80, 100};
+//    std::vector<float> bbox_step = std::vector < float > {1, 0.5, 0.25};
+    std::vector<int> bbox_size = std::vector<int>{  24, 50 };
+    std::vector<float> bbox_step = std::vector<float>{ 1, 0.5};
 
     float data[3] = {0.5, 0.0, -0.5};
     cv::Mat kernel_dy = cv::Mat(3, 1, CV_32FC1, data);

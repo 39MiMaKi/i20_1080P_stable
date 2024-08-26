@@ -51,7 +51,7 @@
 cv::Size raw_size(960, 540);
 cv::Size npu_size = raw_size;
 cv::Size bgr_size(raw_size.width / 2, raw_size.height / 2);
-cv::Size algorithm_size(raw_size.width / 4, raw_size.height / 4);
+cv::Size algorithm_size(raw_size.width / 10, raw_size.height / 10);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 

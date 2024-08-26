@@ -530,7 +530,7 @@ static int thread_read_raw() {
                 raw_data.frame_idx = frame_idx;
 
                 video_buf_raw.push_back(raw_data.clone());//lock free
-                if (video_buf_raw.size() > 3)
+                if (video_buf_raw.size() > 5)
                     video_buf_raw.pop_front(raw_data);
             }
         } else {
@@ -557,22 +557,26 @@ static int thread_pre_proc() {
     prctl(PR_SET_NAME, "thread_pre_proc");
     printf("\nDB start!");
 
-    PIDController pid_controller(0.5, 0.01, 0.01); // PID 控制器参数
+//    PIDController pid_controller(0.5, 0.01, 0.01); // PID 控制器参数
 
-    static Data_of_raw raw_data;
-    static Data_of_bgr bgr_data;
+    Data_of_raw raw_data;
+    Data_of_bgr bgr_data;
+    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
+    bgr_data.im_face.create(algorithm_size, CV_8UC3);
+    bgr_data.chest_mask.create(algorithm_size, CV_32FC1);
     uchar buffer[960 * 540 * 3]; // 输出图像尺寸
     static cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     static cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
     cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
-    cv::Rect faceRoi_in_chest = cv::Rect(0, 0, 0, 0);
-    cv::Mat face_in_chest_mask = cv::Mat::ones(raw_size, CV_32FC1);
+    cv::Mat rawMask;
+    rawMask.create(raw_size, CV_32FC1);
+    cv::Mat face_in_chest_mask;
+    face_in_chest_mask.create(algorithm_size, rawMask.type());
     int angle = -1;
     float votescore = -2;//意义不明的-2
-
     cv::Rect face_rect, chest_rect;
-    cv::Mat face_im, chest_im;
+//    cv::Mat face_im, chest_im;
 
     while (run_flag) {
         if (video_buf_raw.empty()) {
@@ -601,50 +605,42 @@ static int thread_pre_proc() {
                 bgr_data.votescore = votescore;
                 bgr_data.face = face_rect;
                 bgr_data.chest = chest_rect;
-                if (!(face_rect.empty())) {
-                    // 胸框
-                    chestRoi_in_raw = chest_rect & raw_imageRect;
-                    cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw).clone();//获取连续内存
-                    raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
-                    cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
-                    cv::resize(chest_gray, chest_im, algorithm_size, cv::INTER_NEAREST);
-                    bgr_data.im_chest = chest_im.clone();
 
-                    // 脸框
-                    faceRoi_in_raw = face_rect & raw_imageRect;
-                    cv::Mat face_raw = raw_data.im_raw(faceRoi_in_raw).clone();//获取连续内存
-                    raw2bgr(face_raw, face_raw.rows, face_raw.cols, buffer);
-                    cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
-                    cv::resize(face_bgr, face_im, algorithm_size, cv::INTER_AREA);
-                    bgr_data.im_face = face_im.clone();
+                // 胸框
+                chestRoi_in_raw = chest_rect & raw_imageRect;
+                cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw).clone();//获取连续内存
+                raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
+                cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
+                cv::resize(chest_gray, bgr_data.im_chest, algorithm_size, cv::INTER_NEAREST);
 
-                    // 创建脸框在胸框内的mask
-                    faceRoi_in_chest = cv::Rect(faceRoi_in_raw.x - chestRoi_in_raw.x,
-                                                faceRoi_in_raw.y - chestRoi_in_raw.y,
-                                                faceRoi_in_raw.width, faceRoi_in_raw.height);
-                    face_in_chest_mask = cv::Mat::ones(chestRoi_in_raw.size(), CV_32FC1);
-                    face_in_chest_mask(faceRoi_in_chest).setTo(0);
-                    cv::resize(face_in_chest_mask, face_in_chest_mask, algorithm_size, 0, 0, cv::INTER_AREA);
-                    bgr_data.chest_mask = face_in_chest_mask.clone();
+                // 脸框
+                faceRoi_in_raw = face_rect & raw_imageRect;
+                cv::Mat face_raw = raw_data.im_raw(faceRoi_in_raw).clone();//获取连续内存
+                raw2bgr(face_raw, face_raw.rows, face_raw.cols, buffer);
+                cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
+                cv::resize(face_bgr, bgr_data.im_face, algorithm_size, cv::INTER_AREA);
 
-                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
-                                                             raw_data.frame_idx, false);//不用全图
-                    set_EXP(exp, pid_controller.current_brightness);
+                // 创建脸框在胸框内的mask
+                rawMask.setTo(1);  // 重置为 1
+                rawMask(faceRoi_in_raw).setTo(0);
+                cv::resize(rawMask(chestRoi_in_raw), bgr_data.chest_mask, algorithm_size, 0, 0, cv::INTER_NEAREST);
 
-                    if (night_flag.load(std::memory_order_acquire))
-                        openHCG(true);
+//                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
+//                                                             raw_data.frame_idx, false);//不用全图
+//                    set_EXP(exp, pid_controller.current_brightness);
+
+//                    if (night_flag.load(std::memory_order_acquire))
+//                        openHCG(true);
 //                    else
 //                        openHCG(false);
-                    bgr_data.exposure_time = exp;
-//                    set_Auto_EXP();
-//                    bgr_data.exposure_time = 0;
-                }
+//                    bgr_data.exposure_time = exp;
+                set_Auto_EXP();
+                bgr_data.exposure_time = 0;
 
-                if (!face_im.empty() || !chest_im.empty()) {
-                    video_buf_bgr.push_back(bgr_data.clone());//lock free!
-                    if (video_buf_bgr.size() > 3)
-                        video_buf_bgr.pop_front(bgr_data);
-                }
+                video_buf_bgr.push_back(bgr_data.clone());//lock free!
+                if (video_buf_bgr.size() > 5)
+                    video_buf_bgr.pop_front(bgr_data);
+
             } else {
 //                face_rect = cv::Rect(0, 0, 0, 0);
 //                if (!night_flag.load(std::memory_order_acquire)) {
@@ -662,6 +658,7 @@ static int thread_pre_proc() {
             double t_end = (double) cv::getTickCount();
             double t_s = (t_end - t_begin) / cv::getTickFrequency();
             real_fps_pre_proc = 1 / t_s;
+//            std::cout << "real_fps_pre_proc = " << real_fps_pre_proc << std::endl;
         }
     }
 
@@ -694,7 +691,10 @@ static int thread_algorithm() {
 #ifndef APP
     socket_client video_client(PORT_of_video, "192.168.3.122");
 #endif
-    static Data_of_bgr bgr_data;
+    Data_of_bgr bgr_data;
+    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
+    bgr_data.im_face.create(algorithm_size, CV_8UC3);
+    bgr_data.chest_mask.create(algorithm_size, CV_32FC1);
     cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
     float vote_score;
@@ -842,7 +842,7 @@ static int thread_algorithm() {
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
                 unsigned char minor = 8;
-                unsigned char patch = 16;
+                unsigned char patch = 26;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);
@@ -1001,18 +1001,16 @@ typedef enum {
 int OnBreatheCmd(int cmd) {
     if (cmd == IBABY_IOTYPE_REQ_BREATHE_OPEN_V2) {
     }
-
 /*上面是开APP，下面是关APP*/
-
     else if (cmd == IBABY_IOTYPE_REQ_BREATHE_CLOSE) {
         //run_flag = false;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
         night_flag = false;
-        openHCG(false);
+//        openHCG(false);
         std::cout << "DayLight" << std::endl;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
         night_flag = true;
-        openHCG(true);
+//        openHCG(true);
         std::cout << "Night mode" << std::endl;
     }
     return 0;
@@ -1047,11 +1045,11 @@ int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
     IMP_ISP_EnableTuning();//允许调整曝光
 
     /*开所有线程*/
-    std::thread FACE(thread_NPU);
-    std::thread RAW(thread_read_raw);
-    std::thread PROC(thread_pre_proc);
-    std::thread EXP(thread_exposure);
-    std::thread DETE(thread_algorithm);
+    std::thread *FACE = new std::thread(&thread_NPU);
+    std::thread *RAW = new std::thread(&thread_read_raw);
+    std::thread *PROC = new std::thread(&thread_pre_proc);
+    std::thread *EXP = new std::thread(&thread_exposure);
+    std::thread *DETE = new std::thread(&thread_algorithm);
 
     //  printf("--------\n");
     plugin->fpGetPluginInfo = GetPluginInfo;
@@ -1060,12 +1058,6 @@ int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
     fpOnP2pWriteBreathe = plugin->fpOnP2pWriteBreathe;
     fpOnFileNotity = plugin->fpOnFileNotity;
     plugin->fpOnPluginUnInit = OnPluginUnInit;
-
-    FACE.join();
-    RAW.join();
-    PROC.join();
-    EXP.join();
-    DETE.join();
     //
     return 1;
 }

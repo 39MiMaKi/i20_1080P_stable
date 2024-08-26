@@ -18,8 +18,8 @@ struct pulse_param
     /*std::vector<int> bbox_size = std::vector<int>{ 10, 20, 40, 80, 120 };
     std::vector<float> bbox_step = std::vector<float>{ 1, 1, 1, 0.5, 0.5 };*/
 
-    std::vector<int> bbox_size = std::vector<int>{ 50, 70, 110 };
-    std::vector<float> bbox_step = std::vector<float>{ 0.5, 0.25, 0.25 };
+    std::vector<int> bbox_size = std::vector<int>{ 10 , 20, 50 };
+    std::vector<float> bbox_step = std::vector<float>{1,0.5,0.25 };
 
     float data[3] = { 0.5, 0.8, 0.3 };
     //float data[3] = { 1,1,1 };

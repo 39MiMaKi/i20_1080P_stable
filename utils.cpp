@@ -220,10 +220,10 @@ void set_EXP(int exp, int current_brightness) {
 //        EXP_info.AeAGain = EXP_info.AeAGain + 256;
 //    else
 //        EXP_info.AeAGain = 4352;
-    if (EXP_info.AeAGain < 17000)
-        EXP_info.AeAGain = EXP_info.AeAGain + 1024;
-    else
-        EXP_info.AeAGain = 18475;
+//    if (EXP_info.AeAGain < 17000)
+//        EXP_info.AeAGain = EXP_info.AeAGain + 1024;
+//    else
+//        EXP_info.AeAGain = 18475;
 
 //    std::cout << " exp = " << EXP_info.AeIntegrationTime << " total gain = " << EXP_info.TotalGainDb << " A = "
 //              << EXP_info.AeAGain << " D = " << EXP_info.AeDGain << " isp D = " << EXP_info.AeIspDGain <<               std::endl;

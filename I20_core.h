@@ -51,7 +51,7 @@
 cv::Size raw_size(960, 540);
 cv::Size npu_size = raw_size;
 cv::Size bgr_size(raw_size.width / 2, raw_size.height / 2);
-cv::Size algorithm_size(raw_size.width / 4, raw_size.height / 4);
+cv::Size algorithm_size(raw_size.width / 10, raw_size.height / 10);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 
@@ -62,20 +62,20 @@ const uint vote_size = fps * 10;
 const int grp_num = 0;
 const int chn_for_npu = 2;
 
+
 static float real_fps_read_raw = 0.0f;
 static float real_fps_pre_proc = 0.0f;
 static float real_fps_NPU = 0.0f;
 static float real_fps_algorithm = 0.0f;
 static float real_fps_exposure = 0.0f;
 
-
 static int skin_detection_result = 1;
-static float ratio_threshold = 0.1f;
+static float ratio_threshold = 0.08f;
 static int SLEEP_UPPER_LIMIT = 15;  // 上限
 static int SLEEP_LOWER_LIMIT = -15; // 下限
 
-static int LIVE_UPPER_LIMIT = 30;  // 上限
-static int LIVE_LOWER_LIMIT = -30; // 下限
+static int LIVE_UPPER_LIMIT = 50;  // 上限
+static int LIVE_LOWER_LIMIT = -100; // 下限
 
 static int sleep_counter = 0;
 static int sleep_threshold = 5;
@@ -138,27 +138,32 @@ lock_free_queue<Data_of_yuv> video_buf_exposure;  // 用于曝光调整
 struct Data_of_bgr {
     cv::Mat im_face;
     cv::Mat im_chest;
+    cv::Mat chest_mask;
     float raw_FPS;
     int frame_idx;
     cv::Rect face;
     cv::Rect chest;
     float votescore;
+    float vote_mask_score;
     int exposure_time;
 
     // 默认构造函数
     Data_of_bgr()
-            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f), exposure_time(0) {}
+            : im_face(), im_chest(), chest_mask(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),vote_mask_score(0.0f),
+              exposure_time(0) {}
 
     // 深拷贝方法
     Data_of_bgr clone() const {
         Data_of_bgr copy;
         copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
         copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
+        copy.chest_mask = this->chest_mask.clone();    // 深拷贝 cv::Mat
         copy.raw_FPS = this->raw_FPS;
         copy.frame_idx = this->frame_idx;
         copy.face = this->face;  // 深拷贝 cv::Rect
         copy.chest = this->chest;  // 深拷贝 cv::Rect
         copy.votescore = this->votescore;
+        copy.vote_mask_score = this->vote_mask_score;
         copy.exposure_time = this->exposure_time;
         return copy;
     }
@@ -171,20 +176,21 @@ struct Data_of_NPU {
     cv::Rect face_ROI;
     cv::Rect chest_ROI;
     float vote_result;
+    float vote_mask_result;
     int rotation_angle;  // 新添加的成员变量
 
     // 默认构造函数
     Data_of_NPU()
-            : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f), rotation_angle(0)// 初始化所有成员变量，包括默认矩形和默认值
+            : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),vote_mask_result(0.0f), rotation_angle(0)// 初始化所有成员变量，包括默认矩形和默认值
     {}
 
     // 参数化构造函数
-    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, int angle = 0, uchar ISP_brightness_gain = 128)
-            : face_ROI(face), chest_ROI(chest), vote_result(vote), rotation_angle(angle)// 初始化所有变量
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote,float vote_mask,int angle = 0, uchar ISP_brightness_gain = 128)
+            : face_ROI(face), chest_ROI(chest), vote_result(vote),vote_mask_result(vote_mask), rotation_angle(angle)// 初始化所有变量
     {}
 };
 
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0);//NPU to algorithm
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0);//NPU to algorithm
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
 
@@ -213,9 +219,9 @@ public:
     void updateVote(const cv::Point2f &point) {
         // 根据点的x和y值更新投票
         if (point.x > point.y) {
-            currentVote = std::max(currentVote - 0.01f, -0.5f);
+            currentVote = std::max(currentVote - 0.01f, -0.2f);
         } else if (point.x < point.y) {
-            currentVote = std::min(currentVote + 0.01f, 0.5f);
+            currentVote = std::min(currentVote + 0.01f, 0.2f);
         } // 如果x=y，则不做任何事情（即增加0）
     }
 
@@ -223,7 +229,42 @@ public:
         return currentVote;
     }
 };
+/*mask_vote*/
+class mask_VoteSystem {
+private:
+    float currentVote = 0.0f;
 
+public:
+    void updatemaskVote(const cv::Point2f &point) {
+        // 根据点的x和y值更新投票
+        if (point.x > point.y) {
+            currentVote = std::max(currentVote - 0.01f, -0.1f);
+        } else if (point.x < point.y) {
+            currentVote = std::min(currentVote + 0.01f, 0.1f);
+        } // 如果x=y，则不做任何事情（即增加0）
+    }
+    float getCurrentVote() const {
+        return currentVote;
+    }
+};
+class LiveDetector {
+private:
+    float currentVote = 0.0f;
+
+public:
+    void updateVote(const float smoothed_ratio, const int skin_result) {
+        // 根据点的x和y值更新投票
+        if (smoothed_ratio > 0.1 || skin_result == -1) {
+            currentVote = std::max(currentVote - 0.01f, -1.0f);
+        } else{
+            currentVote = std::min(currentVote + 0.01f, 0.5f);
+        }
+    }
+
+    float getCurrentVote() const {
+        return currentVote;
+    }
+};
 /*APP plugin*/
 uint32_t connid;
 PluginInfo *plugin;

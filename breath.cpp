@@ -25,15 +25,15 @@ breath::breath(const cv::Size frame_size, const int fps) {
     param.chest_present_thr = fps * 60 * 2; // 2 min
 }
 
-breath_info breath::detect(const cv::Mat &rgb, const cv::Rect chestroi) {
+breath_info breath::detect(const cv::Mat &rgb, const cv::Mat chest_mask) {
     // update frame buffer
     update_frame_buffer(rgb, imbuf);
 
     // generate local shifts
-    std::vector <cv::Mat> shifts = gen_xy_shifts(imbuf, chestroi);
+    std::vector <cv::Mat> shifts = gen_xy_shifts(imbuf, chest_mask);
 
     // generate breath trace
-    cv::Mat breath_trace = gen_breath_trace(shifts.at(0), shifts.at(1), chestroi);
+    cv::Mat breath_trace = gen_breath_trace(shifts.at(0), shifts.at(1));
 
     // generate activity
     float activity = gen_activity_trace(shifts.at(2));
@@ -53,22 +53,8 @@ breath_info breath::detect(const cv::Mat &rgb, const cv::Rect chestroi) {
     bi.breath_signal = breath_signal;
     bi.breath_rates = breath_rates;
     bi.activity_signal = activity_signal;
-    bi.chestroi = chestroi;
     bi.bbox_select = bbox_select;
     return bi;
-}
-
-cv::Rect breath::update_chestroi(const cv::Mat frame, const cv::Rect faceroi) {
-    cv::Rect chestroi;
-
-    if (!faceroi.empty()) {
-        //chestroi = cv::Rect(faceroi.x - faceroi.width * 1, faceroi.y - faceroi.height * 1, faceroi.width * 3, faceroi.height * 3);
-        chestroi = cv::Rect(faceroi.x - faceroi.width * 1, faceroi.y + faceroi.height * 1, faceroi.width * 3,
-                            faceroi.height * 1);
-        chestroi = chestroi & cv::Rect(0, 0, frame.cols, frame.rows);
-    }
-
-    return chestroi;
 }
 
 void breath::update_frame_buffer(const cv::Mat frame, std::deque <cv::Mat> &imbuf) {
@@ -83,8 +69,6 @@ void breath::update_frame_buffer(const cv::Mat frame, std::deque <cv::Mat> &imbu
     } else {
         frame.convertTo(grayf, CV_32FC1, (float) 1. / 255); // convert uint8 to float32, 255 to 1
     }
-    // normalize local intensity
-    // cv::divide(grayf, cv::mean(grayf), grayf);
 
     imbuf.push_back(grayf);
     if (imbuf.size() == 4) // N-1 frames buffer
@@ -93,9 +77,8 @@ void breath::update_frame_buffer(const cv::Mat frame, std::deque <cv::Mat> &imbu
     }
 }
 
-std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> imbuf, const cv::Rect roi) {
+std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, const cv::Mat &chest_mask) {
     if (imbuf.size() < 2) {
-        //cv::Mat localda = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
         cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
         cv::Mat localdy = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
         cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
@@ -120,6 +103,7 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> imbuf, co
             cv::multiply(dt, mask, dt);
         }
         */
+        cv::multiply(dt, chest_mask, dt);
 
         cv::Mat dydy, dydt, dxdx, dxdt, dxdy;
         cv::Mat idydy, idydt, idxdx, idxdt, idxdy, idt;
@@ -382,7 +366,7 @@ cv::Mat remove_avg_std(const cv::Mat trace, float bias) {
 }
 
 
-cv::Mat breath::gen_breath_trace(const cv::Mat dx, const cv::Mat dy, const cv::Rect chestroi) {
+cv::Mat breath::gen_breath_trace(const cv::Mat dx, const cv::Mat dy) {
     update_buf(dx, localtrace_shift_dx, param.motion_len, true, false);
     update_buf(dy, localtrace_shift_dy, param.motion_len, true, false);
 
@@ -572,9 +556,11 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity) {
 //    float quality = (float) maxval;
 
     // check and update buffer
-    if (breathrate >= 5 && breathrate <= 100 && activity > param.activity_thr_low && activity < param.activity_thr_hig) // || quality > qual_thr)
+    if (breathrate >= 5 && breathrate <= 100 && activity > param.activity_thr_low &&
+        activity < param.activity_thr_hig) // || quality > qual_thr)
     {
-        update_buf(cv::Mat(1, 1, CV_32FC1, (float)breathrate), globaltrace_resprate, param.globaltrace_resprate_len, false, false);
+        update_buf(cv::Mat(1, 1, CV_32FC1, (float) breathrate), globaltrace_resprate, param.globaltrace_resprate_len,
+                   false, false);
     }
 
     if (activity <= param.activity_thr_low) // no-subject case

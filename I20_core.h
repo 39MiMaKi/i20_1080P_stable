@@ -177,20 +177,26 @@ struct Data_of_NPU {
     cv::Rect chest_ROI;
     float vote_result;
     float vote_mask_result;
-    int rotation_angle;  // 新添加的成员变量
+    int face_id;
+    cv::Point2f scores;
+    bool sleep_flag; // 新增的 bool 类型成员
 
     // 默认构造函数
     Data_of_NPU()
-            : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),vote_mask_result(0.0f), rotation_angle(0)// 初始化所有成员变量，包括默认矩形和默认值
+            : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),
+              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true) // 初始化 is_active
     {}
 
     // 参数化构造函数
-    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote,float vote_mask,int angle = 0, uchar ISP_brightness_gain = 128)
-            : face_ROI(face), chest_ROI(chest), vote_result(vote),vote_mask_result(vote_mask), rotation_angle(angle)// 初始化所有变量
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0, cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false)
+            : face_ROI(face), chest_ROI(chest), vote_result(vote), vote_mask_result(vote_mask),
+              face_id(id), scores(score_values), sleep_flag(active) // 初始化 scores 和 is_active
     {}
 };
 
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0);//NPU to algorithm
+// 创建 NPU_data 对象时
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true);
+
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
 
@@ -216,15 +222,23 @@ private:
     float currentVote = 0.0f;
 
 public:
-    void updateVote(const cv::Point2f &point) {
+    void updateVote(const cv::Point2f &point,const float activity) {
         // 根据点的x和y值更新投票
-        if (point.x > point.y) {
-            currentVote = std::max(currentVote - 0.01f, -0.2f);
-        } else if (point.x < point.y) {
-            currentVote = std::min(currentVote + 0.01f, 0.2f);
+        if ((point.x > point.y) && activity < 3.0f ) {
+            currentVote = std::max(currentVote - 0.01f, -0.15f);
+        } else if (point.x < point.y && activity > 3.0f ) {
+            currentVote = std::min(currentVote + 0.01f, 0.15f);
         } // 如果x=y，则不做任何事情（即增加0）
     }
 
+    void updateAct(const float activity) {
+        // 根据点的x和y值更新投票
+        if (activity < 5.0f) {
+            currentVote = std::max(currentVote - 0.01f, -0.15f);
+        }else{
+            currentVote = std::min(currentVote + 0.01f, 0.15f);
+        }
+    }
     float getCurrentVote() const {
         return currentVote;
     }
@@ -252,18 +266,23 @@ private:
     float currentVote = 0.0f;
 
 public:
-    void updateVote(const float smoothed_ratio, const int skin_result) {
+    void updateVote(const float motion,const float smoothed_ratio) {
         // 根据点的x和y值更新投票
-        if (smoothed_ratio > 0.1 || skin_result == -1) {
-            currentVote = std::max(currentVote - 0.01f, -1.0f);
+        if (motion<8 && smoothed_ratio < 0.015) {
+            currentVote = std::max(currentVote - 0.02f, -6.0f);
         } else{
-            currentVote = std::min(currentVote + 0.01f, 0.5f);
+            currentVote = std::min(currentVote + 0.01f, 2.0f);
         }
     }
 
     float getCurrentVote() const {
         return currentVote;
     }
+
+    void resetVote() {
+        currentVote = 0.0f;
+    }
+
 };
 /*APP plugin*/
 uint32_t connid;

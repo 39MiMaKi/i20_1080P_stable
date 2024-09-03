@@ -4,10 +4,10 @@ pulse::pulse(const cv::Size frame_size, const int fps)
 {
     param.fps = fps;
     param.frame_size = frame_size;
-    param.win_len = fps * 3; // 3 sec//4sec
+    param.win_len = fps * 7; // 3 sec//4sec
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
-    param.snr_threshold = 0.4;
+    param.snr_threshold = 0.23;
     param.ratio_threshold = 0.1; // 新增的比例阈值
     gen_bbox(frame_size.width, frame_size.height, bbox);
     hann = create_hann(param.rate_len);
@@ -24,6 +24,46 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
 
     // generate temporal traces
     concatenate(rgb_triplet, rgb_trace, param.win_len);
+
+    //*******************************测试******************************************/
+//    cv::Mat input = (cv::Mat_<float>(3, 3) << 1, 2, 3, 4, 5, 6, 7, 8, 9);
+//
+//    mxu::Mat input_mxu(input);  // 将cv::Mat转换为mxu::Mat
+//    mxu::_InputArray inputArray(input_mxu);
+//    mxu::Mat i_mxu = inputArray.getMat();
+//    cv::Mat cv_mat = i_mxu.toCvMat();
+//    std::cout<<cv_matq
+
+
+//    std::cout << "Input mxu::Mat:" << std::endl;
+//    input_mxu.print();  // 假设 mxu::Mat 类有一个 print() 函数来打印矩阵内容
+//    // 获取尺寸信息
+//    mxu::Mat intmat = inputArray.getMat();
+//    intmat.print();
+//
+//    mxu::dft(inputArray, out_Array, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
+//    mxu::Mat& fft_mxu = out_Array.getMatRef();  // 提取出原始的 mxu::Mat 对象
+//    cv::Mat fft_mxu_cv = fft_mxu.toCvMat();  // 将结果转换回cv::Mat
+//    std::cout<<"cv_fft:"<<fft_mxu_cv<<std::endl;
+//    // 3. 比较结果
+//    double minVal, maxVal;
+//    cv::Mat diff;
+//    cv::absdiff(fft_cv, fft_mxu_cv, diff);
+//    cv::minMaxLoc(diff, &minVal, &maxVal);
+//
+//    // 4. 输出对比结果
+//    std::cout << "Min difference: " << minVal << std::endl;
+//    std::cout << "Max difference: " << maxVal << std::endl;
+//
+//    if (maxVal < 1e-6)
+//    {
+//        std::cout << "The results are identical." << std::endl;
+//    }
+//    else
+//    {
+//        std::cout << "The results are different." << std::endl;
+//    }
+/****************************************************************************************/
 
     // process
     if (rgb_trace.cols == param.win_len)
@@ -167,6 +207,35 @@ cv::Mat pulse::gen_snr(const cv::Mat trace)
 
     return snr;
 }
+//cv::Mat pulse::gen_snr(const cv::Mat trace)
+//{
+//    cv::Mat fft, fft_mag;
+//    cv::Mat tmp[2] = { trace, cv::Mat::zeros(trace.size(), trace.type()) };
+//    cv::merge(tmp, 2, fft);
+//
+//    // 将 cv::Mat 转换为 mxu::Mat
+//    mxu::Mat fft_mxu(fft);
+//    // 使用 mxu::dft 操作
+//    mxu::dft(fft_mxu, fft_mxu, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
+//    // 将结果转换回 cv::Mat
+//    fft = fft_mxu.toCvMat();
+//
+//    // 继续使用 cv::Mat 进行其他操作
+//    cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
+//    cv::magnitude(tmp[0], tmp[1], fft_mag);
+//
+//    cv::Mat spec_sum, spec_max, spec_res;
+//    cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
+//    cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
+//
+//    cv::subtract(spec_sum, spec_max, spec_res);
+//
+//    cv::Mat snr;
+//    cv::divide(spec_max, spec_res + 1e-3, snr);
+//
+//    return snr;
+//}
+
 
 cv::Mat pulse::create_hann(int win_len)
 {
@@ -600,7 +669,13 @@ void pulse::calc_heartrate(const cv::Mat pulse, int& heartrate, float& quality)
 
     // calculate average heart rate
     int range = 20;
-    heartrate = (int)(max_hr - min_hr) < range ? (int)cv::mean(heartrate_trace)[0] : 0;
+    if(heartrate_trace.empty()){
+        heartrate = 0;
+    }
+    else{
+        heartrate = (int)(max_hr - min_hr) < range ? (int)cv::mean(heartrate_trace)[0] : 0;
+    }
+
 }
 
 void pulse::update_rate_trace(const cv::Mat val, cv::Mat& trace, int len)

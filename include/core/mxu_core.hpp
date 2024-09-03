@@ -3,7 +3,7 @@
 
 
 #include "mxu_types_c.h"
-
+#include <opencv2/opencv.hpp>
 #ifdef __cplusplus
 
 #ifndef SKIP_INCLUDES
@@ -999,6 +999,9 @@ public:
     _InputArray();
 
     _InputArray(const Mat& m);
+    void print() const {
+
+        }
     //_InputArray(const MatExpr& expr);
     template<typename _Tp> _InputArray(const _Tp* vec, int n);
     template<typename _Tp> _InputArray(const vector<_Tp>& vec);
@@ -1122,8 +1125,8 @@ MXU_EXPORTS OutputArray noArray();
 
 
 
-//MXU_EXPORTS_W void add(const Mat& a, const Mat& b, Mat& c);
-//MXU_EXPORTS_W void subtract(const Mat& a, const Mat& b, Mat& c);
+MXU_EXPORTS_W void add(const Mat& a, const Mat& b, Mat& c);
+MXU_EXPORTS_W void subtract(const Mat& a, const Mat& b, Mat& c);
 MXU_EXPORTS_W void gemm(const Mat& a, const Mat& b, Mat& c);
 
 //! implements generalized matrix product algorithm GEMM from BLAS
@@ -1181,6 +1184,44 @@ public:
     Mat(int rows, int cols, int type, const Scalar& s);
     Mat(Size size, int type, const Scalar& s);
 
+    void print() const {
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    std::cout << at<float>(i, j) << " ";
+                }
+                std::cout << std::endl;
+            }
+    }
+    // 从 cv::Mat 构造 mxu::Mat 的构造函数
+    Mat(const cv::Mat& cvMat) : size(&rows) {
+        initEmpty();
+        create(cvMat.rows, cvMat.cols, cvMat.type());
+
+        // 手动复制数据
+        if (cvMat.isContinuous() && this->isContinuous()) {
+            std::memcpy(this->data, cvMat.data, cvMat.total() * cvMat.elemSize());
+        } else {
+            for (int i = 0; i < cvMat.rows; i++) {
+                std::memcpy(this->ptr(i), cvMat.ptr(i), cvMat.cols * cvMat.elemSize());
+            }
+        }
+    }
+
+    // 转换为 cv::Mat
+    cv::Mat toCvMat() const {
+        cv::Mat cvMat(rows, cols, type());
+
+        // 手动复制数据
+        if (this->isContinuous() && cvMat.isContinuous()) {
+            std::memcpy(cvMat.data, this->data, this->total() * this->elemSize());
+        } else {
+            for (int i = 0; i < rows; i++) {
+                std::memcpy(cvMat.ptr(i), this->ptr(i), cols * this->elemSize());
+            }
+        }
+
+        return cvMat;
+    }
     //! constructs n-dimensional matrix
     Mat(int ndims, const int* sizes, int type);
     Mat(int ndims, const int* sizes, int type, const Scalar& s);

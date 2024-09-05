@@ -268,7 +268,7 @@ private:
 public:
     void updateVote(const float motion,const float smoothed_ratio) {
         // 根据点的x和y值更新投票
-        if (motion<8 && smoothed_ratio < 0.015) {
+        if (motion<8 && smoothed_ratio < 0.02) {
             currentVote = std::max(currentVote - 0.02f, -6.0f);
         } else{
             currentVote = std::min(currentVote + 0.01f, 2.0f);

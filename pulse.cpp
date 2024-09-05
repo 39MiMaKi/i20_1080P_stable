@@ -4,10 +4,10 @@ pulse::pulse(const cv::Size frame_size, const int fps)
 {
     param.fps = fps;
     param.frame_size = frame_size;
-    param.win_len = fps * 7; // 3 sec//4sec
+    param.win_len = fps * 3; // 3 sec//4sec
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
-    param.snr_threshold = 0.23;
+    param.snr_threshold = 0.55;
     param.ratio_threshold = 0.1; // 新增的比例阈值
     gen_bbox(frame_size.width, frame_size.height, bbox);
     hann = create_hann(param.rate_len);
@@ -26,43 +26,36 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
     concatenate(rgb_triplet, rgb_trace, param.win_len);
 
     //*******************************测试******************************************/
-//    cv::Mat input = (cv::Mat_<float>(3, 3) << 1, 2, 3, 4, 5, 6, 7, 8, 9);
+//    // 定义 cv::Mat 输入矩阵
+//    cv::Mat input = (cv::Mat_<double>(1, 9) << 1, 2, 3, 4, 5, 6, 7, 8, 9);
 //
-//    mxu::Mat input_mxu(input);  // 将cv::Mat转换为mxu::Mat
+//
+//
+//    mxu::Mat input_mxu(input);
 //    mxu::_InputArray inputArray(input_mxu);
-//    mxu::Mat i_mxu = inputArray.getMat();
-//    cv::Mat cv_mat = i_mxu.toCvMat();
-//    std::cout<<cv_matq
+//    mxu::Mat output_mxu;
+//    mxu::_OutputArray outputArray(output_mxu);
+//    //OpenCV dft
+//    cv::Mat output_cv;
+//    auto start_cv = std::chrono::high_resolution_clock::now();
+//    cv::dft(input, output_cv, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT+ cv::DFT_ROWS);
+//    auto end_cv = std::chrono::high_resolution_clock::now();
+//    auto duration_cv = std::chrono::duration_cast<std::chrono::microseconds>(end_cv - start_cv);
+//    std::cout << "OpenCV dft : " << duration_cv.count() << "ms " << std::endl;
+//
+//    //mxu dft
+//    auto start_mxu = std::chrono::high_resolution_clock::now();
+//    mxu::dft(inputArray, outputArray, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
+//    auto end_mxu = std::chrono::high_resolution_clock::now();
+//    auto duration_mxu = std::chrono::duration_cast<std::chrono::microseconds>(end_mxu - start_mxu);
+//    std::cout << "mxu dft : " << duration_mxu.count() << " ms" << std::endl;
+//
+//    // 输出转换
+//    output_mxu = outputArray.getMat();
+//    cv::Mat cvMat = output_mxu.toCvMat();
+//    std::cout<<"MXU:"<<cvMat<<std::endl;
+//    std::cout<<"CV:"<<output_cv<<std::endl;
 
-
-//    std::cout << "Input mxu::Mat:" << std::endl;
-//    input_mxu.print();  // 假设 mxu::Mat 类有一个 print() 函数来打印矩阵内容
-//    // 获取尺寸信息
-//    mxu::Mat intmat = inputArray.getMat();
-//    intmat.print();
-//
-//    mxu::dft(inputArray, out_Array, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
-//    mxu::Mat& fft_mxu = out_Array.getMatRef();  // 提取出原始的 mxu::Mat 对象
-//    cv::Mat fft_mxu_cv = fft_mxu.toCvMat();  // 将结果转换回cv::Mat
-//    std::cout<<"cv_fft:"<<fft_mxu_cv<<std::endl;
-//    // 3. 比较结果
-//    double minVal, maxVal;
-//    cv::Mat diff;
-//    cv::absdiff(fft_cv, fft_mxu_cv, diff);
-//    cv::minMaxLoc(diff, &minVal, &maxVal);
-//
-//    // 4. 输出对比结果
-//    std::cout << "Min difference: " << minVal << std::endl;
-//    std::cout << "Max difference: " << maxVal << std::endl;
-//
-//    if (maxVal < 1e-6)
-//    {
-//        std::cout << "The results are identical." << std::endl;
-//    }
-//    else
-//    {
-//        std::cout << "The results are different." << std::endl;
-//    }
 /****************************************************************************************/
 
     // process
@@ -191,7 +184,15 @@ cv::Mat pulse::gen_snr(const cv::Mat trace)
     cv::Mat fft, fft_mag;
     cv::Mat tmp[2] = { trace, cv::Mat::zeros(trace.size(), trace.type()) };
     cv::merge(tmp, 2, fft);
-    cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
+
+    mxu::Mat mxu_fft(fft);
+    mxu::_InputArray in_fft(mxu_fft);
+    mxu::Mat output_fft;  // 创建输出矩阵
+    mxu::_OutputArray out_fft(output_fft);
+    mxu::dft(in_fft,out_fft,mxu::DFT_SCALE+mxu::DFT_COMPLEX_OUTPUT+mxu::DFT_ROWS);
+    mxu::Mat o_fft = out_fft.getMat();
+    fft = o_fft.toCvMat();
+    //cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
 
     cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
     cv::magnitude(tmp[0], tmp[1], fft_mag);
@@ -207,34 +208,7 @@ cv::Mat pulse::gen_snr(const cv::Mat trace)
 
     return snr;
 }
-//cv::Mat pulse::gen_snr(const cv::Mat trace)
-//{
-//    cv::Mat fft, fft_mag;
-//    cv::Mat tmp[2] = { trace, cv::Mat::zeros(trace.size(), trace.type()) };
-//    cv::merge(tmp, 2, fft);
-//
-//    // 将 cv::Mat 转换为 mxu::Mat
-//    mxu::Mat fft_mxu(fft);
-//    // 使用 mxu::dft 操作
-//    mxu::dft(fft_mxu, fft_mxu, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
-//    // 将结果转换回 cv::Mat
-//    fft = fft_mxu.toCvMat();
-//
-//    // 继续使用 cv::Mat 进行其他操作
-//    cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
-//    cv::magnitude(tmp[0], tmp[1], fft_mag);
-//
-//    cv::Mat spec_sum, spec_max, spec_res;
-//    cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
-//    cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
-//
-//    cv::subtract(spec_sum, spec_max, spec_res);
-//
-//    cv::Mat snr;
-//    cv::divide(spec_max, spec_res + 1e-3, snr);
-//
-//    return snr;
-//}
+
 
 
 cv::Mat pulse::create_hann(int win_len)
@@ -286,7 +260,16 @@ cv::Mat pulse::createA(const int framelen, const float lambda)
     cv::Mat I = cv::Mat::eye(framelen, framelen, CV_32FC1);
 
     cv::Mat DD;
-    cv::gemm(D, D, (float)(lambda * lambda), cv::Mat(), 0, DD, cv::GEMM_1_T);
+
+    mxu::Mat mxu_D(DD);
+    mxu::_InputArray in_mxu_D(mxu_D);
+    mxu::Mat o_mxu_D;
+    mxu::_OutputArray out_mxu_D(o_mxu_D);
+    mxu::gemm(in_mxu_D,in_mxu_D,(float)(lambda * lambda),mxu::Mat(), 0, out_mxu_D, mxu::GEMM_1_T);
+    o_mxu_D = out_mxu_D.getMat();
+    DD = o_mxu_D.toCvMat();
+
+    //cv::gemm(D, D, (float)(lambda * lambda), cv::Mat(), 0, DD, cv::GEMM_1_T);
 
     cv::Mat IDD;
     cv::add(I, DD, IDD);
@@ -310,8 +293,20 @@ cv::Mat pulse::createC(const int framelen, const float lambda_low, const float l
     cv::Mat I = cv::Mat::eye(framelen, framelen, CV_32FC1);
 
     cv::Mat C;
-    cv::gemm(A_low, I - A_hig, 1, cv::Mat(), 0, C); // C = B * (eye(L) - A);
+    //cv::gemm(A_low, I - A_hig, 1, cv::Mat(), 0, C); // C = B * (eye(L) - A);
 
+    mxu::Mat mxu_A_low(A_low);
+    cv::Mat I_A_hig = I - A_hig;
+    mxu::Mat mxu_I_A_hig(I_A_hig);
+
+    mxu::_InputArray In_Arr_A_low(mxu_A_low);
+    mxu::_InputArray In_Arr_I_A_hig(mxu_I_A_hig);
+
+    mxu::Mat Out_mxu_C;  // 创建输出矩阵
+    mxu::_OutputArray Out_Arr_C(Out_mxu_C);
+    mxu::gemm(In_Arr_A_low,In_Arr_I_A_hig,1,mxu::Mat(),0,Out_Arr_C);
+    Out_mxu_C =  Out_Arr_C.getMat();
+    C = Out_mxu_C.toCvMat();
     /*
     cv::Mat C3 = cv::Mat(C.size(), CV_32FC3);
     cv::insertChannel(C, C3, 0);
@@ -418,10 +413,39 @@ cv::Mat pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
             // PBV method
             double bias = 1e-8; // this parameter can be tuned
             cv::Mat A, B, C;
+//            mxu::Mat mxu_In_Mat_trace(trace);
+//            mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
+//            mxu::Mat mxu_Out_Mat_A(A);
+//            mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
+//            mxu::gemm(mxu_In_Arr_trace,mxu_In_Arr_trace,1,mxu::Mat(),0,mxu_Out_Arr_A,mxu::GEMM_2_T);
+//            mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
+//            A = mxu_Out_Mat_A.toCvMat();
+
             cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
             B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
             cv::scaleAdd(B, bias, A, C);
-            cv::gemm(param.pbv.colRange(0, 3), C.inv(cv::DecompTypes::DECOMP_SVD), 1, cv::Mat(), 0, C);
+            cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
+            cv::Mat pbv_col = param.pbv.colRange(0, 3);
+//            mxu::Mat mxu_Out_Mat_C(C);
+//            mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
+//            mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
+//            mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
+//
+//            mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
+//            mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
+//            mxu::gemm(mxu_In_Arr_c_Inv,mxu_In_Arr_pbv_col,1,mxu::Mat(),0,mxu_Out_Arr_C);
+//            mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
+//            C = mxu_Out_Mat_C.toCvMat();
+            cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
+
+
+//            mxu::Mat mxu_In_Mat_C(C);
+//            mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
+//            mxu::Mat mxu_Out_Mat_ppg(ppg);
+//            mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
+//            mxu::gemm(mxu_In_Arr_C,mxu_In_Arr_trace,1,mxu::Mat(),0,mxu_Out_Arr_ppg);
+//            mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
+//            ppg = mxu_Out_Mat_ppg.toCvMat();
             cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
         }
         // Normalize PPG signal
@@ -716,8 +740,15 @@ cv::Mat pulse::gen_spectrum(const cv::Mat trace)
     cv::Mat fft;
     cv::Mat tmp[2] = { trace, cv::Mat::zeros(trace.size(), trace.type()) };
     cv::merge(tmp, 2, fft);
-    cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
 
+    mxu::Mat mxu_fft(fft);
+    mxu::_InputArray in_fft(mxu_fft);
+    mxu::Mat output_fft;  // 创建输出矩阵
+    mxu::_OutputArray out_fft(output_fft);
+    mxu::dft(in_fft,out_fft,mxu::DFT_SCALE+mxu::DFT_COMPLEX_OUTPUT+mxu::DFT_ROWS);
+    mxu::Mat o_fft = out_fft.getMat();
+    fft = o_fft.toCvMat();
+    //cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
     cv::Mat fft_mag;
     cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
     cv::magnitude(tmp[0], tmp[1], fft_mag);
@@ -733,11 +764,28 @@ void pulse::bandpass(cv::Mat& trace, const float band[2])
     cv::Mat fft;
     cv::Mat tmp[2] = { trace, cv::Mat::zeros(trace.size(), trace.type()) };
     cv::merge(tmp, 2, fft);
-    cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
+
+    mxu::Mat mxu_fft(fft);
+    mxu::_InputArray in_fft(mxu_fft);
+    mxu::Mat output_fft;  // 创建输出矩阵
+    mxu::_OutputArray out_fft(output_fft);
+    mxu::dft(in_fft,out_fft,mxu::DFT_SCALE+mxu::DFT_COMPLEX_OUTPUT+mxu::DFT_ROWS);
+    mxu::Mat o_fft = out_fft.getMat();
+    fft = o_fft.toCvMat();
+      //cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
+
 
     cv::Mat fft_band = cv::Mat::zeros(fft.size(), CV_32FC2);
     fft.colRange(band[0], band[1]).copyTo(fft_band.colRange(band[0], band[1]));
-    cv::dft(fft_band, trace, cv::DFT_SCALE + cv::DFT_REAL_OUTPUT + cv::DFT_ROWS + cv::DFT_INVERSE);
+
+    mxu::Mat mxu_band(fft_band);
+    mxu::_InputArray in_mxu_band(mxu_band);
+    mxu::Mat output_trace;
+    mxu::_OutputArray out_trace(output_trace);
+    mxu::dft(in_mxu_band, out_trace, mxu::DFT_SCALE + mxu::DFT_REAL_OUTPUT + mxu::DFT_ROWS + mxu::DFT_INVERSE);
+    output_trace = out_trace.getMat();
+    trace = output_trace.toCvMat();
+    //cv::dft(fft_band, trace, cv::DFT_SCALE + cv::DFT_REAL_OUTPUT + cv::DFT_ROWS + cv::DFT_INVERSE);
 
     // release
     tmp->release();

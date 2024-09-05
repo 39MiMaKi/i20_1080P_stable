@@ -15,6 +15,7 @@ LDFLAGS += -lpthread -lm -lrt -ldl -limp -lalog -lfaceDet_inf -lvenus
 LDFLAGS += -lopencv_imgcodecs -lopencv_imgproc -lopencv_objdetect -lopencv_core -lopencv_highgui -lopencv_ml
 LDFLAGS += -llibpng -llibtiff -lzlib -llibjpeg-turbo -llibopenjp2 -llibwebp -llibprotobuf
 LDFLAGS += -muclibc
+LDFLAGS += -lmxu_core
 
 OBJPATH = obj
 TARGET = $(IPCHOME)/libcamApp_NV12.so

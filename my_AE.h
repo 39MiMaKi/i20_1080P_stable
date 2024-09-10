@@ -1,5 +1,6 @@
 #pragma once
 #include "opencv2/opencv.hpp"
+#include "imp/imp_isp.h"
 #include <deque>
 #include <numeric>
 
@@ -30,7 +31,7 @@ private:
     double last_error;
     std::deque<double> errors;
     bool needsAdjustment = true;  // 初始状态，表示需要调整
-    int exposure_time = max_exp; //单方向逼近 其实不必要
+    int exposure_time = 1000;
     int consecutive_small_errors = 0; // 用于计数连续误差小于小阈值的帧数
     const int CONSECUTIVE_COUNT_THRESHOLD = 5; // 连续帧数的阈值，可以根据需要调整
 };
@@ -61,6 +62,11 @@ PIDController::PIDController(double Kp, double Ki, double Kd)
 }
 
 double PIDController::compute_new_exp(cv::Mat src, const cv::Rect face, double t_now, bool global_flag) {
+    // 获取当前曝光时间
+    IMPISPAEExprInfo EXP_info;
+    IMP_ISP_Tuning_GetAeExprInfo(IMPVI_NUM::IMPVI_MAIN, &EXP_info);
+    exposure_time = EXP_info.AeIntegrationTime;
+
     if (last_t == 0) {
         last_t = t_now;
         return exposure_time;

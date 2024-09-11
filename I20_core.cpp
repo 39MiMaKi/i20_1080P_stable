@@ -25,50 +25,6 @@ public:
         std::memcpy(y_data, equalized_gray_image.data, height * width * sizeof(uint8_t));
     }
 };
-//static int thread_exposure() {
-//    cpu_set_t mask;
-//    CPU_ZERO(&mask);
-//    CPU_SET(0, &mask);
-//    if (sched_setaffinity(0, sizeof(mask), &mask) == -1) {
-//        printf("warning: could not set CPU affinity, continuing...\n");
-//    }
-//
-//    prctl(PR_SET_NAME, "thread_exposure");
-//    printf("\nExposure start!");
-//
-//    IMPFrameInfo *frame;
-//    Data_of_yuv frame_temp;
-//    int ret;
-//    double t_last = (double) cv::getTickCount();
-//    for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
-//        // get NV12 frame
-//        ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-//        if (ret < 0) {
-//            IMP_LOG_ERR(TAG, "IMP_FrameSource_GetFrameEx failed\n");
-//            return NULL;
-//        }
-////        readHCG();
-//        // calculate FPS
-//        double t_now_ = (double) cv::getTickCount();
-//        double t_s = (t_now_ - t_last) / cv::getTickFrequency();
-//        real_fps_exposure = 1 / t_s;
-//        t_last = t_now_;
-//
-////        cv::Mat gray = cv::Mat(frame->height, frame->width, CV_8UC1, (void *) frame->virAddr);
-////        Auto_IspD_gain_control(gray);
-//
-//        frame_temp.im_yuv = cv::Mat(1, frame->size, CV_32SC1, (void *) frame->virAddr);
-//        frame_temp.size = frame->size;
-//        frame_temp.timeStamp = frame->timeStamp;
-//
-//        /*release frame*/
-//        ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-//        if (ret < 0) {
-//            IMP_LOG_ERR(TAG, "IMP_FrameSource_ReleaseFrameEx failed\n");
-//            return NULL;
-//        }
-//    }
-//}
 
 static int thread_NPU() {
     /*set CPU affinity*/
@@ -589,42 +545,6 @@ static int thread_NPU() {
         cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
 
-//        // 肤色检测
-//        cv::Mat bgr;
-//        cv::Mat nv12(npu_size.height + npu_size.height * 0.5f, npu_size.width, CV_8UC1, (void *) yuv_data.im_yuv.data);
-//        cv::cvtColor(nv12, bgr, cv::COLOR_YUV2BGR_NV12);
-//        cv::Mat bgr_face = bgr(face_roi);
-//        cv::Mat yuv_image;
-//        if (night_flag) {
-//            skin_detection_result = 1;
-//        } else {
-//            if (!bgr_face.empty()) {
-//                try {
-//                    cv::cvtColor(bgr_face, yuv_image, cv::COLOR_BGR2YUV);
-//                    cv::Mat skin_mask;
-//                    cv::inRange(yuv_image, lower_yuv, upper_yuv, skin_mask);
-//
-//                    // 计算肤色像素比例
-//                    float skin_ratio = cv::countNonZero(skin_mask) / static_cast<float>(face_roi.area());
-//
-//                    // 打印肤色检测结果并更新 skin_detection_result
-//                    if (skin_ratio > 0.35) {
-////                    std::cout << "Skin color detected" << std::endl;
-//                        skin_detection_result = 1; // 检测到
-//                    } else {
-////                    std::cout << "Skin color not detected" << std::endl;
-//                        skin_detection_result = -1; // 未检测到
-//                    }
-//                }
-//                catch (const std::exception &e) {
-//                    std::cerr << "Exception during color conversion: " << e.what() << std::endl;
-//                    skin_detection_result = 0; // 在异常情况下设置为未检测
-//                }
-//            } else {
-//                skin_detection_result = 1;
-//            }
-//        }
-
         // 当你想写入或读取NPU_data时：
         {
             std::lock_guard <std::mutex> lock(npu_data_mutex);
@@ -638,8 +558,7 @@ static int thread_NPU() {
         }
     }
 
-    sample_ivs_facedet_stop(chn_for_npu, facecap_interface
-    );
+    sample_ivs_facedet_stop(chn_for_npu, facecap_interface);
 
     sample_ivs_facedet_exit(grp_num);
 

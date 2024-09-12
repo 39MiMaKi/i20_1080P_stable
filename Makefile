@@ -13,7 +13,7 @@ CXXFLAGS = $(CFLAGS)
 LDFLAGS += -L$(IPCHOME)/lib/uclibc -L$(IPCHOME)/opencv4.5.2/lib -L$(IPCHOME)/opencv4.5.2/lib/opencv4/3rdparty
 LDFLAGS += -lpthread -lm -lrt -ldl -limp -lalog -lfaceDet_inf -lvenus
 LDFLAGS += -lopencv_imgcodecs -lopencv_imgproc -lopencv_objdetect -lopencv_core -lopencv_highgui -lopencv_ml
-LDFLAGS += -llibpng -llibtiff -lzlib -llibjpeg-turbo -llibopenjp2 -llibwebp -llibprotobuf
+LDFLAGS += -llibpng -llibtiff -lzlib -llibjpeg-turbo
 LDFLAGS += -muclibc
 LDFLAGS += -lmxu_core
 

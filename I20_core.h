@@ -83,6 +83,8 @@ static int sleep_threshold = 5;
 static int live_counter = 0;
 static int live_threshold = 10;
 
+
+
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
     cv::Mat im_raw;
@@ -180,22 +182,23 @@ struct Data_of_NPU {
     int face_id;
     cv::Point2f scores;
     bool sleep_flag; // 新增的 bool 类型成员
+    int frame_idx;   // 新增的 int 类型成员
 
     // 默认构造函数
     Data_of_NPU()
             : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),
-              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true) // 初始化 is_active
+              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true), frame_idx(0) // 初始化 frame_idx
     {}
 
     // 参数化构造函数
-    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0, cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false)
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0, cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false, int frame_index = 0)
             : face_ROI(face), chest_ROI(chest), vote_result(vote), vote_mask_result(vote_mask),
-              face_id(id), scores(score_values), sleep_flag(active) // 初始化 scores 和 is_active
+              face_id(id), scores(score_values), sleep_flag(active), frame_idx(frame_index) // 初始化 frame_idx
     {}
 };
 
 // 创建 NPU_data 对象时
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true);
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true, 0);
 
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;

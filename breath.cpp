@@ -80,17 +80,28 @@ void breath::update_frame_buffer(const cv::Mat frame, std::deque <cv::Mat> &imbu
 
 std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, const cv::Mat &chest_mask) {
     if (imbuf.size() < 2) {
+
         cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
         cv::Mat localdy = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
         cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
 
         return std::vector < cv::Mat > {localdx, localdy, localdt};
+
+
+        //这里没有zeros函数
+//        mxu::Mat localdx = mxu::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+//        mxu::Mat localdy = mxu::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+//        mxu::Mat localdt = mxu::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+//        return mxu::Vector<mxu::Mat>{localdx,localdy,localdt};
     } else {
         cv::Mat frame_sub = imbuf.at(0) - imbuf.at(imbuf.size() - 1);
         cv::Mat frame_add = (imbuf.at(0) + imbuf.at(imbuf.size() - 1)) / 2;
 
         cv::Mat dx, dy, dt;
 
+//        mxu::Mat mxu_Mat_frame_sub(frame_sub);
+//        mxu::Mat mxu_Mat_frame_dt(dt);
+//
 //        mxu::Mat mxu_In_Mat_frame_add(frame_add);
 //        mxu::_InputArray mxu_In_Arr_frame_add(mxu_In_Mat_frame_add);
 //        mxu::Mat mxu_Out_Mat_dx(dx);
@@ -106,7 +117,7 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, c
 //        mxu::filter2D(mxu_In_Arr_frame_add,mxu_Out_Arr_dx,-1,mxu_In_Arr_param_kernel_dx,mxu::Point(-1,-1),0,mxu::BORDER_DEFAULT);
 //        mxu_Out_Mat_dx = mxu_Out_Arr_dx.getMat();
 //        dx = mxu_Out_Mat_dx.toCvMat();
-//
+
 //        mxu::filter2D(mxu_In_Arr_frame_add,mxu_Out_Arr_dy,-1,mxu_In_Arr_param_kernel_dy,mxu::Point(-1,-1),0,mxu::BORDER_DEFAULT);
 //        mxu_Out_Mat_dy = mxu_Out_Arr_dy.getMat();
 //        dy = mxu_Out_Mat_dy.toCvMat();
@@ -114,6 +125,7 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, c
         cv::filter2D(frame_add, dx, CV_32FC1, param.kernel_dx, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
         cv::filter2D(frame_add, dy, CV_32FC1, param.kernel_dy, cv::Point(-1, -1), 0, cv::BORDER_REPLICATE);
 
+        //mxu::divide(mxu_In_Mat_frame_sub,mxu_In_Mat_frame_add + 1e-3,mxu_Mat_frame_dt);
         cv::divide(frame_sub, frame_add + 1e-3, dt);
 
         // check RoI
@@ -126,6 +138,7 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, c
             cv::multiply(dt, mask, dt);
         }
         */
+
         cv::multiply(dt, chest_mask, dt);
 
         cv::Mat dydy, dydt, dxdx, dxdt, dxdy;

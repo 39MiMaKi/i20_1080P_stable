@@ -26,15 +26,97 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
     concatenate(rgb_triplet, rgb_trace, param.win_len);
 
     //*******************************测试******************************************/
-//    // 定义 cv::Mat 输入矩阵
-//    cv::Mat input = (cv::Mat_<double>(1, 9) << 1, 2, 3, 4, 5, 6, 7, 8, 9);
+    // 定义 cv::Mat 输入矩阵
+    // 定义两个输入矩阵
+//    cv::Mat input1 = (cv::Mat_<float>(1, 9) << 10, 20, 30, 40, 50, 60, 70, 80, 90);
+//    cv::Mat input2 = (cv::Mat_<float>(1, 9) << 1, 2, 3, 4, 5, 6, 7, 8, 9);
+//    mxu::Mat_<float> mxu_input1(1, 9);
+//    mxu_input1(0, 0) = 10;
+//    mxu_input1(0, 1) = 20;
+//    mxu_input1(0, 2) = 30;
+//    mxu_input1(0, 3) = 40;
+//    mxu_input1(0, 4) = 50;
+//    mxu_input1(0, 5) = 60;
+//    mxu_input1(0, 6) = 70;
+//    mxu_input1(0, 7) = 80;
+//    mxu_input1(0, 8) = 90;
 //
+//    mxu::Mat_<float> mxu_input2(1, 9);
+//    mxu_input2(0, 0) = 1;
+//    mxu_input2(0, 1) = 2;
+//    mxu_input2(0, 2) = 3;
+//    mxu_input2(0, 3) = 4;
+//    mxu_input2(0, 4) = 5;
+//    mxu_input2(0, 5) = 6;
+//    mxu_input2(0, 6) = 7;
+//    mxu_input2(0, 7) = 8;
+//    mxu_input2(0, 8) = 9;
+
+//    cv::Mat cv_out;
+//    cv::Mat input = (cv::Mat_<float>(3, 3) << 1, 2, 3,
+//            4, 5, 6,
+//            7, 8, 9);
 //
+//    mxu::Mat mxu_input(input);
+//    mxu::_InputArray mxu_In_Arr_input(mxu_input);
+//    mxu::Mat mxu_output(cv_out);
+//    mxu::_OutputArray mxu_Out_Arr_output(mxu_output);
+//    mxu::integral(mxu_In_Arr_input,mxu_Out_Arr_output,-1);
 //
-//    mxu::Mat input_mxu(input);
-//    mxu::_InputArray inputArray(input_mxu);
-//    mxu::Mat output_mxu;
-//    mxu::_OutputArray outputArray(output_mxu);
+//    cv::integral(input, cv_out, CV_32FC1);
+//
+//    // 打印mxu::integral的输出
+//    std::cout << "mxu::integral output: " << std::endl;
+//    cv::Mat out_mxu = mxu_output.toCvMat();
+//    for (int i = 0; i < out_mxu.rows; ++i) {
+//        for (int j = 0; j < out_mxu.cols; ++j) {
+//            std::cout << out_mxu.at<int>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+//
+//    // 打印cv::integral的输出
+//    std::cout << "cv::integral output: " << std::endl;
+//    for (int i = 0; i < cv_out.rows; ++i) {
+//        for (int j = 0; j < cv_out.cols; ++j) {
+//            std::cout << cv_out.at<int>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+//    // 创建mxu::Mat类型的矩阵
+//    mxu::Mat mxu_input1(input1);
+//    mxu::Mat mxu_input2(input2);
+//    mxu::Mat mxu_output;
+//    // 输出mxu::Mat矩阵的类型
+//    std::cout << "mxu_input1 type: " << mxu_input1.type() << std::endl;
+//    std::cout << "mxu_output type: " << mxu_output.type() << std::endl;
+//
+//    // 使用mxu::divide
+//
+//    mxu::divide(mxu_input1, mxu_input2, mxu_output);
+//
+//    // 使用cv::divide进行对比
+//    cv::Mat cv_output;
+//    cv::divide(input1, input2, cv_output);
+//    // 打印mxu::divide的输出
+//    std::cout << "mxu::divide output: " << std::endl;
+//
+//    for (int i = 0; i < mxu_output.rows; ++i) {
+//        for (int j = 0; j < mxu_output.cols; ++j) {
+//            std::cout << mxu_output.at<double>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+
+//    // 打印cv::divide的输出
+//    std::cout << "cv::divide output: " << std::endl;
+//    for (int i = 0; i < cv_output.rows; ++i) {
+//        for (int j = 0; j < cv_output.cols; ++j) {
+//            std::cout << cv_output.at<double>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+
 //    //OpenCV dft
 //    cv::Mat output_cv;
 //    auto start_cv = std::chrono::high_resolution_clock::now();

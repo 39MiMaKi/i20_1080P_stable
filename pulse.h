@@ -3,6 +3,8 @@
 #include <iostream>
 #include <numeric>
 #include "include/core/mxu_core.hpp"
+#include "include/imgproc/mxu_imgproc.hpp"
+
 struct pulse_info
 {
     std::vector<float> ppg_signal;

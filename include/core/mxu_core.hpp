@@ -559,7 +559,11 @@ public:
     template<typename _Tp2> operator Rect_<_Tp2>() const;
     //! conversion to the old-style MxuRect
     operator MxuRect() const;
-
+    //! print function to display rectangle data
+    void print() const {
+        std::cout << "Rect_(x: " << x << ", y: " << y
+                  << ", width: " << width << ", height: " << height << ")" << std::endl;
+    }
     //! checks whether the rectangle contains the point
     bool contains(const Point_<_Tp>& pt) const;
 
@@ -1211,7 +1215,7 @@ public:
     cv::Mat toCvMat() const {
         cv::Mat cvMat(rows, cols, type());
 
-        // 手动复制数据
+
         if (this->isContinuous() && cvMat.isContinuous()) {
             std::memcpy(cvMat.data, this->data, this->total() * this->elemSize());
         } else {
@@ -1222,6 +1226,21 @@ public:
 
         return cvMat;
     }
+//    cv::Mat toCvMat() const {
+//        return cv::Mat(rows, cols, type(), this->data);
+//    }
+
+    static Mat zeros(int rows, int cols, int type) {
+        Mat mat(rows, cols, type);
+        mat.setTo(Scalar(0)); // 初始化所有元素为零
+        return mat;
+    }
+
+    static Mat zeros(Size size, int type) {
+        return zeros(size.height, size.width, type); // 重载以接受 Size 类型
+    }
+
+
     //! constructs n-dimensional matrix
     Mat(int ndims, const int* sizes, int type);
     Mat(int ndims, const int* sizes, int type, const Scalar& s);

@@ -43,7 +43,7 @@
 #include "file_manager.h"
 #include "utils.h"
 #include "faceDet.h"
-
+#include "include/core/mxu_core.hpp"
 
 #define APP //run as APP
 //#define LOG //run logger
@@ -82,6 +82,8 @@ static int sleep_threshold = 5;
 
 static int live_counter = 0;
 static int live_threshold = 10;
+
+
 
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
@@ -180,22 +182,23 @@ struct Data_of_NPU {
     int face_id;
     cv::Point2f scores;
     bool sleep_flag; // 新增的 bool 类型成员
+    int frame_idx;   // 新增的 int 类型成员
 
     // 默认构造函数
     Data_of_NPU()
             : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),
-              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true) // 初始化 is_active
+              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true), frame_idx(0) // 初始化 frame_idx
     {}
 
     // 参数化构造函数
-    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0, cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false)
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0, cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false, int frame_index = 0)
             : face_ROI(face), chest_ROI(chest), vote_result(vote), vote_mask_result(vote_mask),
-              face_id(id), scores(score_values), sleep_flag(active) // 初始化 scores 和 is_active
+              face_id(id), scores(score_values), sleep_flag(active), frame_idx(frame_index) // 初始化 frame_idx
     {}
 };
 
 // 创建 NPU_data 对象时
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true);
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true, 0);
 
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
@@ -250,12 +253,14 @@ private:
 
 public:
     void updatemaskVote(const cv::Point2f &point) {
-        // 根据点的x和y值更新投票
-        if (point.x > point.y) {
-            currentVote = std::max(currentVote - 0.01f, -0.1f);
-        } else if (point.x < point.y) {
-            currentVote = std::min(currentVote + 0.01f, 0.1f);
-        } // 如果x=y，则不做任何事情（即增加0）
+        // 只有x或y其中一边超过0.8才纳入更新投票
+        if (point.x > 0.8f || point.y > 0.8f) {
+            if (point.x > point.y) {
+                currentVote = std::max(currentVote - 0.01f, -0.1f);
+            } else if (point.x < point.y) {
+                currentVote = std::min(currentVote + 0.01f, 0.1f);
+            } // 如果x=y，则不做任何事情（即增加0）
+        }
     }
     float getCurrentVote() const {
         return currentVote;
@@ -344,6 +349,26 @@ inline void raw2bgr(cv::Mat src, int rows, int cols, uchar *dst) {
     }
 }
 
+
+//inline void raw2bgr(cv::Mat src, int rows, int cols, uchar *dst) {
+//    mxu::Mat mxu_src(src);
+//    for (int y = 0, i = 0; y < (rows >> 1); y++) {
+//        uchar *S = mxu_src.data + ((cols * y) << 1);
+//        uchar *nextS = S + cols;
+//        for (int x = 0; x < (cols >> 1); x++) {
+//            int index = x << 1;
+//            uchar r = nextS[index + 1];
+//            uchar g1 = S[index + 1];
+//            uchar g2 = nextS[index];
+//            uchar b = S[index];
+//            uchar g = mxu::saturate_cast<uchar>((g1 + g2) >> 1);
+//            *(dst++) = r; // R
+//            *(dst++) = g; // G
+//            *(dst++) = b; // B
+//        }
+//    }
+//    src = mxu_src.toCvMat();
+//}
 // 将RAW数据转换为灰度图像
 inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
     for (int y = 0; y < (rows >> 1); y++) {
@@ -360,3 +385,20 @@ inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
         }
     }
 }
+//inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
+//    mxu::Mat mxu_src(src);
+//    for (int y = 0; y < (rows >> 1); y++) {
+//        uchar *S = mxu_src.data + ((cols * y) << 1);
+//        uchar *nextS = S + cols;
+//        for (int x = 0; x < (cols >> 1); x++) {
+//            int index = x << 1;
+//            uchar r = nextS[index + 1]; // R
+//            uchar g1 = S[index + 1];    // G1
+//            uchar g2 = nextS[index];    // G2
+//            uchar b = S[index];         // B
+//            uchar gray = mxu::saturate_cast<uchar>((r + g1 + g2 + b) >> 2); // RGGB平均
+//            *(dst++) = gray;
+//        }
+//    }
+//    src = mxu_src.toCvMat();
+//}

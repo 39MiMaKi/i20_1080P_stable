@@ -4,11 +4,11 @@
 #include <opencv2/highgui.hpp>
 #include <iostream>
 
-//视频参数
+//瑙嗛鍙傛暟
 #define PORT_of_video 6666
 
-#define BGR_WIDTH 240
-#define BGR_HEIGHT 135
+#define BGR_WIDTH 96
+#define BGR_HEIGHT 54
 
 #define PPG_size 150
 #define BRE_size 225
@@ -62,13 +62,13 @@ struct Data_of_video
 
     IBABY_MsgBreathResp_V7 data_pack;
 
-    // 构造函数
+    // 鏋勯€犲嚱鏁?
     Data_of_video()
             : timestamp(0.0), state(0), frame_idx(0)
     {
         memset(im_bgr, 0, sizeof(im_bgr));
         memset(eyes_coor, 0, sizeof(eyes_coor));
-        memset(&data_pack, 0, sizeof(data_pack)); // 初始化整个data_pack结构体为0
+        memset(&data_pack, 0, sizeof(data_pack)); // 鍒濆鍖栨暣涓猟ata_pack缁撴瀯浣撲负0
     }
 };
 
@@ -80,7 +80,7 @@ struct send_to_i20
     bool run_monitoring;
     bool use_static_face;
 
-    // 构造函数
+    // 鏋勯€犲嚱鏁?
     send_to_i20(int e_time = 0, int f = 0, int f0 = 0, int f1 = 0, int f2 = 0, int f3 = 0, bool run_mon = false, bool use_static = false)
             : exp_time(e_time), fps(f), run_monitoring(run_mon), use_static_face(use_static) {
         face[0] = f0;
@@ -89,4 +89,3 @@ struct send_to_i20
         face[3] = f3;
     }
 };
-

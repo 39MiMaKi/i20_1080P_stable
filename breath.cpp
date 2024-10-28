@@ -87,7 +87,6 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, c
 
         return std::vector < cv::Mat > {localdx, localdy, localdt};
 
-
         //这里没有zeros函数
 //        mxu::Mat localdx = mxu::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
 //        mxu::Mat localdy = mxu::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
@@ -717,9 +716,7 @@ void breath::gen_bbox(const int frame_width, const int frame_height, std::vector
     for (int i = 0; i < param.bbox_size.size(); i++) {
         for (int x = x_range.at(0);
              x <= x_range.at(1) - param.bbox_size.at(i); x = x + floor(param.bbox_size.at(i) * param.bbox_step.at(i))) {
-            for (int y = y_range.at(0); y <= y_range.at(1) - param.bbox_size.at(i); y = y +
-                                                                                        floor(param.bbox_size.at(i) *
-                                                                                              param.bbox_step.at(i))) {
+            for (int y = y_range.at(0); y <= y_range.at(1) - param.bbox_size.at(i); y = y +floor(param.bbox_size.at(i) *param.bbox_step.at(i))) {
                 bbox.push_back(cv::Rect(x, y, param.bbox_size.at(i), param.bbox_size.at(i)));
             }
         }

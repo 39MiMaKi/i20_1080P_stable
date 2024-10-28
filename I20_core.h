@@ -43,7 +43,7 @@
 #include "file_manager.h"
 #include "utils.h"
 #include "faceDet.h"
-
+#include "include/core/mxu_core.hpp"
 
 #define APP //run as APP
 //#define LOG //run logger
@@ -253,12 +253,14 @@ private:
 
 public:
     void updatemaskVote(const cv::Point2f &point) {
-        // 根据点的x和y值更新投票
-        if (point.x > point.y) {
-            currentVote = std::max(currentVote - 0.01f, -0.1f);
-        } else if (point.x < point.y) {
-            currentVote = std::min(currentVote + 0.01f, 0.1f);
-        } // 如果x=y，则不做任何事情（即增加0）
+        // 只有x或y其中一边超过0.8才纳入更新投票
+        if (point.x > 0.8f || point.y > 0.8f) {
+            if (point.x > point.y) {
+                currentVote = std::max(currentVote - 0.01f, -0.1f);
+            } else if (point.x < point.y) {
+                currentVote = std::min(currentVote + 0.01f, 0.1f);
+            } // 如果x=y，则不做任何事情（即增加0）
+        }
     }
     float getCurrentVote() const {
         return currentVote;
@@ -347,6 +349,26 @@ inline void raw2bgr(cv::Mat src, int rows, int cols, uchar *dst) {
     }
 }
 
+
+//inline void raw2bgr(cv::Mat src, int rows, int cols, uchar *dst) {
+//    mxu::Mat mxu_src(src);
+//    for (int y = 0, i = 0; y < (rows >> 1); y++) {
+//        uchar *S = mxu_src.data + ((cols * y) << 1);
+//        uchar *nextS = S + cols;
+//        for (int x = 0; x < (cols >> 1); x++) {
+//            int index = x << 1;
+//            uchar r = nextS[index + 1];
+//            uchar g1 = S[index + 1];
+//            uchar g2 = nextS[index];
+//            uchar b = S[index];
+//            uchar g = mxu::saturate_cast<uchar>((g1 + g2) >> 1);
+//            *(dst++) = r; // R
+//            *(dst++) = g; // G
+//            *(dst++) = b; // B
+//        }
+//    }
+//    src = mxu_src.toCvMat();
+//}
 // 将RAW数据转换为灰度图像
 inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
     for (int y = 0; y < (rows >> 1); y++) {
@@ -363,3 +385,20 @@ inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
         }
     }
 }
+//inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
+//    mxu::Mat mxu_src(src);
+//    for (int y = 0; y < (rows >> 1); y++) {
+//        uchar *S = mxu_src.data + ((cols * y) << 1);
+//        uchar *nextS = S + cols;
+//        for (int x = 0; x < (cols >> 1); x++) {
+//            int index = x << 1;
+//            uchar r = nextS[index + 1]; // R
+//            uchar g1 = S[index + 1];    // G1
+//            uchar g2 = nextS[index];    // G2
+//            uchar b = S[index];         // B
+//            uchar gray = mxu::saturate_cast<uchar>((r + g1 + g2 + b) >> 2); // RGGB平均
+//            *(dst++) = gray;
+//        }
+//    }
+//    src = mxu_src.toCvMat();
+//}

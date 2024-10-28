@@ -26,6 +26,32 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
     concatenate(rgb_triplet, rgb_trace, param.win_len);
 
     //*******************************测试******************************************/
+
+
+//    // 使用cv::Mat::zeros创建零矩阵
+//    cv::Mat cvMat = cv::Mat::zeros(cv::Size(3, 3), CV_32FC1);
+//    std::vector <cv::Rect> bbox;
+//    // 使用mxu::Mat::zeros创建零矩阵
+//    mxu::Mat mxuMat = mxu::Mat::zeros(mxu::Size(3,3),CV_32FC1);
+//    // 打印mxu::integral的输出
+//    std::cout << "mxu:: output: " << std::endl;
+//    for (int i = 0; i < mxuMat.rows; ++i) {
+//        for (int j = 0; j < mxuMat.cols; ++j) {
+//            std::cout << mxuMat.at<int>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+//
+//    // 打印cv::integral的输出
+//    std::cout << "cv:: output: " << std::endl;
+//    for (int i = 0; i < cvMat.rows; ++i) {
+//        for (int j = 0; j < cvMat.cols; ++j) {
+//            std::cout << cvMat.at<int>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+
+
     // 定义 cv::Mat 输入矩阵
     // 定义两个输入矩阵
 //    cv::Mat input1 = (cv::Mat_<float>(1, 9) << 10, 20, 30, 40, 50, 60, 70, 80, 90);

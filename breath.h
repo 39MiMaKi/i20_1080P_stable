@@ -54,6 +54,7 @@ struct breath_param {
     float chest_present_thr; // 2 min
 
     std::vector <cv::Rect> bbox;
+    std::vector<mxu::Rect> mxu_bbox;
 };
 
 

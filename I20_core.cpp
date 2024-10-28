@@ -353,13 +353,13 @@ static int thread_NPU() {
         rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
         rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
-        if (frame_idx % 4 == 1) {
-            detect_face = true;
-
-        } else {
-            detect_face = false;
-        }
-
+//        if (frame_idx % 4 == 1) {
+//            detect_face = true;
+//
+//        } else {
+//            detect_face = false;
+//        }
+        detect_face = true;
         if(detect_face){
             /*detect face*/
             int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
@@ -377,7 +377,7 @@ static int thread_NPU() {
         roi = best_face_box.face_roi;
         //std::cout<<"frame_idx "<<frame_idx<<std::endl;
         // 每隔 9 帧进行一次睡眠检测
-        if (frame_idx % 8 == 2) {
+        if (frame_idx % 18 == 0) {
 
             detect_sleep = true;
         } else {
@@ -385,7 +385,7 @@ static int thread_NPU() {
         }
 
         // 每隔 9 帧进行一次遮挡检测
-        if (frame_idx % 8 == 4) {
+        if (frame_idx % 18 == 9 ){
             detect_mask = true;
         } else {
             detect_mask = false;
@@ -494,8 +494,8 @@ static int thread_NPU() {
 
             if (detect_mask) {
                 // 计算120%的ROI用于遮脸检测
-                int mask_new_width = static_cast<int>(width * 1.2f); // 宽度放大为120%
-                int mask_new_height = static_cast<int>(height * 1.2f); // 高度放大为120%
+                int mask_new_width = static_cast<int>(width * 0.8f); // 宽度放大为120%
+                int mask_new_height = static_cast<int>(height * 0.8f); // 高度放大为120%
 
                 // 调整ROI的边界，使其放大为原始大小的120%
                 roi.x0 = center_x - (mask_new_width >> 1);
@@ -538,8 +538,11 @@ static int thread_NPU() {
 //                    std::cerr << "Failed to save face image" << std::endl;
 //                }
                 // 结束
-                std::cout << "frame idx:" << frame_idx << "mask_score = " << mask_scores->x << "," << mask_scores->y
-                          << "," << (mask_scores->x > mask_scores->y ? "unmask" : "mask") << std::endl;
+                if (mask_scores->x > 0.8f || mask_scores->y > 0.8f) {
+                    std::cout << "frame idx:" << frame_idx << " mask_score = " << mask_scores->x << "," << mask_scores->y
+                              << "," << (mask_scores->x > mask_scores->y ? "unmask" : "mask") << std::endl;
+                }
+
             }
 
         } else {
@@ -691,7 +694,7 @@ static int thread_pre_proc() {
             // read data from buffer
             do {
                 video_buf_raw.pop_front(raw_data);
-            } while (video_buf_raw.size() > 2);
+            } while (video_buf_raw.size() > 20);
 
             {
                 std::lock_guard <std::mutex> lock(npu_data_mutex);
@@ -919,20 +922,20 @@ static int thread_algorithm() {
                                 float max_score = std::max(scores.x, scores.y);
 
                                 if (max_score > 0.8f) {
-                                    if (frame_idx % 8 == 2) {
+                                    if (frame_idx % 18 == 0) {
                                     voteSystem.updateVote(scores, bi.activity_signal.back());
                                     vote_score = voteSystem.getCurrentVote();
                                     pre_scores = scores;  // 更新 pre_scores 为当前 scores
                                     }
                                 } else {
-                                    if (frame_idx % 8 == 2) {
+                                    if (frame_idx % 18 == 0) {
                                     voteSystem.updateAct(bi.activity_signal.back());
                                     vote_score = voteSystem.getCurrentVote();
                                     }
                                 }
                             }
                         } else {
-                            if (frame_idx % 8 == 2) {
+                            if (frame_idx % 18 == 0) {
                                 voteSystem.updateAct(bi.activity_signal.back());
                                 vote_score = voteSystem.getCurrentVote();
                             }
@@ -961,7 +964,7 @@ static int thread_algorithm() {
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
                 unsigned char minor = 10;
-                unsigned char patch = 22;
+                unsigned char patch = 25;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);

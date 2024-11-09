@@ -830,6 +830,8 @@ static int thread_algorithm() {
         // check
         if (video_buf_bgr.empty()) {
             usleep(1000); // 1 millisecond
+            IBABY_MsgBreathResp_V7 ibaby123 = {0};
+            OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
         } else {
             // calculate FPS
             double t_begin = (double) cv::getTickCount();

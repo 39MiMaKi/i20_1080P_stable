@@ -709,6 +709,7 @@ static int thread_pre_proc() {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
                 chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
 
+				if(!face_rect.empty() && !chest_rect.empty()) {
                 bgr_data.raw_FPS = real_fps_algorithm;
 
                 bgr_data.frame_idx = frame_idx;
@@ -747,6 +748,7 @@ static int thread_pre_proc() {
                 bgr_data.exposure_time = 0;
 
                 video_buf_bgr.push_back(bgr_data.clone());//lock free!
+                }
             } else {
                 face_rect = cv::Rect(0, 0, 0, 0);
 //                if (!night_flag.load(std::memory_order_acquire)) {
@@ -965,8 +967,8 @@ static int thread_algorithm() {
                 ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
-                unsigned char minor = 10;
-                unsigned char patch = 25;
+                unsigned char minor = 11;
+                unsigned char patch = 11;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);

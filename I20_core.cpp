@@ -831,7 +831,7 @@ static int thread_algorithm() {
     while (run_flag.load(std::memory_order_acquire)) {
         // check
         if (video_buf_bgr.empty()) {
-            usleep(1000); // 1 millisecond
+            usleep(20000); // 20 millisecond
             IBABY_MsgBreathResp_V7 ibaby123 = {0};
             OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
         } else {

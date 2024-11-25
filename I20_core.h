@@ -48,10 +48,9 @@
 #define APP //run as APP
 //#define LOG //run logger
 
-cv::Size raw_size(960, 540);
-cv::Size npu_size = raw_size;
-cv::Size bgr_size(raw_size.width / 2, raw_size.height / 2);
-cv::Size algorithm_size(raw_size.width / 10, raw_size.height / 10);
+cv::Size raw_size(1920, 1080);
+cv::Size npu_size = raw_size / 2;
+cv::Size algorithm_size(raw_size.width / 20, raw_size.height / 20);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 
@@ -83,8 +82,6 @@ static int sleep_threshold = 5;
 static int live_counter = 0;
 static int live_threshold = 10;
 
-
-
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
     cv::Mat im_raw;
@@ -104,37 +101,7 @@ struct Data_of_raw {
     }
 };
 
-
-struct Data_of_yuv {
-    cv::Mat im_yuv;  // YUV图像
-    int frame_idx;  // 帧索引
-
-    uint32_t width;            /**< 帧宽 */
-    uint32_t height;            /**< 帧高 */
-    uint32_t pixfmt;            /**< 帧的图像格式 */
-    uint32_t size;  // 帧所占用空间大小
-
-    int64_t timeStamp;  // 时间戳
-
-    // Constructor
-    Data_of_yuv() : im_yuv(), frame_idx(0), width(0), height(0), pixfmt(0), size(0), timeStamp(0) {}
-
-    // Method to clone the data (for deep copy)
-    Data_of_yuv clone() const {
-        Data_of_yuv copy;
-        copy.im_yuv = this->im_yuv.clone();  // Deep copy of cv::Mat
-        copy.frame_idx = this->frame_idx;
-        copy.width = this->width;
-        copy.height = this->height;
-        copy.pixfmt = this->pixfmt;
-        copy.size = this->size;
-        copy.timeStamp = this->timeStamp;
-        return copy;
-    }
-};
-
 lock_free_queue<Data_of_raw> video_buf_raw;//read to preproc
-lock_free_queue<Data_of_yuv> video_buf_exposure;  // 用于曝光调整
 
 /*This structure is used to transfer data between pre_proc and algorithm threads*/
 struct Data_of_bgr {

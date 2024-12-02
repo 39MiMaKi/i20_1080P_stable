@@ -301,16 +301,16 @@ typedef struct _IftImage
     int  nSize;             /* sizeof(IftImage) */
     int  ID;                /* version (=0)*/
     int  nChannels;         /* Most of OpenMXU functions support 1,2,3 or 4 channels */
-    //int  alphaChannel;      /* Ignored by OpenMXU */
+    int  alphaChannel;      /* Ignored by OpenMXU */
     int  depth;             /* Pixel depth in bits: IFT_DEPTH_8U, IFT_DEPTH_8S, IFT_DEPTH_16S,
                                IFT_DEPTH_32S, IFT_DEPTH_32F and IFT_DEPTH_64F are supported.  */
-    //char colorModel[4];     /* Ignored by OpenMXU */
+    char colorModel[4];     /* Ignored by OpenMXU */
     char channelSeq[4];     /* ditto */
     int  dataOrder;         /* 0 - interleaved color channels, 1 - separate color channels.
                                mxuCreateImage can only create interleaved images */
     int  origin;            /* 0 - top-left origin,
                                1 - bottom-left origin (Windows bitmaps style).  */
-    //int  align;             /* Alignment of image rows (4 or 8).
+    int  align;             /* Alignment of image rows (4 or 8).
                                //OpenMXU ignores it and uses widthStep instead.    */
     int  width;             /* Image width in pixels.                           */
     int  height;            /* Image height in pixels.                          */
@@ -323,7 +323,7 @@ typedef struct _IftImage
                                in case of interleaved data)*/
     char *imageData;        /* Pointer to aligned image data.         */
     int  widthStep;         /* Size of aligned image row in bytes.    */
-    //int  BorderMode[4];     /* Ignored by OpenMXU.                     */
+    int  BorderMode[4];     /* Ignored by OpenMXU.                     */
     int  BorderConst[4];    /* Ditto.                                 */
     char *imageDataOrigin;  /* Pointer to very origin of image data
                                (not necessarily aligned) -
@@ -1292,12 +1292,6 @@ typedef struct MxuSeqWriter
     MXU_SEQ_WRITER_FIELDS()
 }
 MxuSeqWriter;
-
-
-
-
-
-
 
 
 /****************************************************************************************\

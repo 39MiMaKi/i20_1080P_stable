@@ -985,9 +985,11 @@ static int thread_algorithm() {
 
                 auto now = std::chrono::system_clock::now();
                 auto duration = now.time_since_epoch();
-                long long timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+                double timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+
 
                 ibaby123.timestamp = timestamp2;
+
                 ibaby123.fps = bgr_data.raw_FPS;
                 ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
                 ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);

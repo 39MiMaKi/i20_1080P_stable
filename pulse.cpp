@@ -56,6 +56,7 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
     // 定义两个输入矩阵
 //    cv::Mat input1 = (cv::Mat_<float>(1, 9) << 10, 20, 30, 40, 50, 60, 70, 80, 90);
 //    cv::Mat input2 = (cv::Mat_<float>(1, 9) << 1, 2, 3, 4, 5, 6, 7, 8, 9);
+
 //    mxu::Mat_<float> mxu_input1(1, 9);
 //    mxu_input1(0, 0) = 10;
 //    mxu_input1(0, 1) = 20;
@@ -77,6 +78,47 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
 //    mxu_input2(0, 6) = 7;
 //    mxu_input2(0, 7) = 8;
 //    mxu_input2(0, 8) = 9;
+//
+//
+//    mxu::Mat_<float> mxu_output(1, 9);
+
+//     mxu::Mat_<float> mxu_input1(3, 3);
+//    mxu_input1(0, 0) = 10; mxu_input1(0, 1) = 20; mxu_input1(0, 2) = 30;
+//    mxu_input1(1, 0) = 40; mxu_input1(1, 1) = 50; mxu_input1(1, 2) = 60;
+//    mxu_input1(2, 0) = 70; mxu_input1(2, 1) = 80; mxu_input1(2, 2) = 90;
+//
+//    mxu::Mat_<float> mxu_input2(3, 3);
+//    mxu_input2(0, 0) = 1; mxu_input2(0, 1) = 2; mxu_input2(0, 2) = 3;
+//    mxu_input2(1, 0) = 4; mxu_input2(1, 1) = 5; mxu_input2(1, 2) = 6;
+//    mxu_input2(2, 0) = 7; mxu_input2(2, 1) = 8; mxu_input2(2, 2) = 9;
+//    mxu::Mat_<float> mxu_output(3, 3);
+//    mxu::MatExpr expr1(mxu_input1);
+//    mxu::MatExpr expr2(mxu_input2);
+//    mxu::MatExpr result(mxu_output);
+//    mxu::divide(expr1, expr2, result);
+
+
+
+    // 打印mxu::integral的输出
+//    std::cout << "mxu::output: " << std::endl;
+//
+//    for (int i = 0; i < mxu_output.rows; ++i) {
+//        for (int j = 0; j < mxu_output.cols; ++j) {
+//            std::cout << mxu_output.at<float>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
+
+//    mxu::Mat mxu_input1(input1);
+//    mxu::Mat mxu_input2(input2);
+//    std::cout << "mxu::output: " << std::endl;
+//    cv::Mat out_mxu = mxu_input1.toCvMat();
+//    for (int i = 0; i < mxu_input1.rows; ++i) {
+//        for (int j = 0; j < mxu_input1.cols; ++j) {
+//            std::cout << mxu_input1.at<int>(i, j) << " ";
+//        }
+//        std::cout << std::endl;
+//    }
 
 //    cv::Mat cv_out;
 //    cv::Mat input = (cv::Mat_<float>(3, 3) << 1, 2, 3,

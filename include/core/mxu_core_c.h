@@ -230,6 +230,19 @@ MXUAPI(void)  mxuSet( MxuArr* arr, MxuScalar value,
 MXUAPI(void)  mxuSetZero( MxuArr* arr );
 #define mxuZero  mxuSetZero
 
+/* Performs linear transformation on every source array element:
+   dst(x,y,c) = scale*src(x,y,c)+shift.
+   Arbitrary combination of input and output array depths are allowed
+   (number of channels must be the same), thus the function can be used
+   for type conversion */
+MXUAPI(void)  mxuConvertScale( const MxuArr* src, MxuArr* dst,
+                             double scale MXU_DEFAULT(1),
+                             double shift MXU_DEFAULT(0) );
+#define mxuMxutScale mxuConvertScale
+#define mxuScale  mxuConvertScale
+#define mxuConvert( src, dst )  mxuConvertScale( (src), (dst), 1, 0 )
+
+
 /* checks termination criteria validity and
    sets eps to default_eps (if it is not set),
    max_iter to default_max_iters (if it is not set)
@@ -248,8 +261,37 @@ MXUAPI(void) mxuAbsDiff( const MxuArr* src1, const MxuArr* src2, MxuArr* dst );
 /****************************************************************************************\
 *                                Matrix operations                                       *
 \****************************************************************************************/
+/* Makes an identity matrix (mat_ij = i == j) */
+MXUAPI(void)  mxuSetIdentity( MxuArr* mat, MxuScalar value MXU_DEFAULT(mxuRealScalar(1)) );
+
+
 /* Fills matrix with given range of numbers */
 MXUAPI(MxuArr*)  mxuRange( MxuArr* mat, double start, double end );
+
+/* Matrix transform: dst = A*B + C, C is optional */
+#define mxuMatMulAdd( src1, src2, src3, dst ) mxuGEMM( (src1), (src2), 1., (src3), 1., (dst), 0 )
+#define mxuMatMul( src1, src2, dst )  mxuMatMulAdd( (src1), (src2), NULL, (dst))
+
+#define MXU_GEMM_A_T 1
+#define MXU_GEMM_B_T 2
+#define MXU_GEMM_C_T 4
+/* Extended matrix transform:
+   dst = alpha*op(A)*op(B) + beta*op(C), where op(X) is X or X^T */
+MXUAPI(void)  mxuGEMM( const MxuArr* src1, const MxuArr* src2, double alpha,
+                     const MxuArr* src3, double beta, MxuArr* dst,
+                     int tABC MXU_DEFAULT(0));
+#define MxuMatMulAddEx mxuGEMM
+
+/* Tranposes matrix. Square matrices can be transposed in-place */
+MXUAPI(void)  mxuTranspose( const MxuArr* src, MxuArr* dst );
+#define mxuT mxuTranspose
+
+/* Completes the symmetric matrix from the lower (LtoR=0) or from the upper (LtoR!=0) part */
+MXUAPI(void)  mxuCompleteSymm( MxuMat* matrix, int LtoR MXU_DEFAULT(0) );
+
+#define MXU_SVD_MODIFY_A   1
+#define MXU_SVD_U_T        2
+#define MXU_SVD_V_T        4
 
 /****************************************************************************************\
  * *                              Dynamic data structures                                   *
@@ -289,7 +331,15 @@ MXUAPI(void)  mxuStartWriteSeq( int seq_flags, int header_size,
                               int elem_size, MxuMemStorage* storage,
                               MxuSeqWriter* writer );
 
+/* Performs Singular Value Decomposition of a matrix */
+MXUAPI(void)   mxuSVD( MxuArr* A, MxuArr* W, MxuArr* U MXU_DEFAULT(NULL),
+                     MxuArr* V MXU_DEFAULT(NULL), int flags MXU_DEFAULT(0));
 
+/* Performs Singular Value Back Substitution (solves A*X = B):
+   flags must be the same as in mxuSVD */
+MXUAPI(void)   mxuSVBkSb( const MxuArr* W, const MxuArr* U,
+                        const MxuArr* V, const MxuArr* B,
+                        MxuArr* X, int flags );
 
 /* Removes all the elements from the sequence. The freed memory
    can be reused later only by the same sequence unless mxuClearMemStorage
@@ -312,6 +362,11 @@ MXUAPI(void)  mxuStartAppendToSeq( MxuSeq* seq, MxuSeqWriter* writer );
 */
 MXUAPI(MxuSeq*)  mxuEndWriteSeq( MxuSeqWriter* writer );
 
+/* Finds eigen values and vectors of a symmetric matrix */
+MXUAPI(void)  mxuEigenVV( MxuArr* mat, MxuArr* evects, MxuArr* evals,
+                        double eps MXU_DEFAULT(0),
+                        int lowindex MXU_DEFAULT(-1),
+                        int highindex MXU_DEFAULT(-1));
 
 /* Creates sequence header for array.
    After that all the operations on sequences that do not alter the content
@@ -376,6 +431,14 @@ MXUAPI(double)  mxuNorm( const MxuArr* arr1, const MxuArr* arr2 MXU_DEFAULT(NULL
                        const MxuArr* mask MXU_DEFAULT(NULL) );
 
 
+#define MXU_REDUCE_SUM 0
+#define MXU_REDUCE_AVG 1
+#define MXU_REDUCE_MAX 2
+#define MXU_REDUCE_MIN 3
+
+MXUAPI(void)  mxuReduce( const MxuArr* src, MxuArr* dst, int dim MXU_DEFAULT(-1),
+                       int op MXU_DEFAULT(MXU_REDUCE_SUM) );
+
 /****************************************************************************************\
 *                      Discrete Linear Transforms and Related Functions                  *
 \****************************************************************************************/
@@ -427,6 +490,18 @@ MXUAPI(void) mxuNot(const MxuArr *_src1,MxuArr*_dst);
 MXUAPI(void) mxuCmp(const MxuArr *_src1,const MxuArr* _src2,MxuArr*_dst,int cmp_op);
 MXUAPI(void) mxuCmpS(const MxuArr *_src1,double value,MxuArr*_dst,int cmp_op);
 
+MXUAPI(void)  mxuDiv( const MxuArr* src1, const MxuArr* src2,
+                    MxuArr* dst, double scale MXU_DEFAULT(1));
+
+
+#define MXU_SORT_EVERY_ROW 0
+#define MXU_SORT_EVERY_COLUMN 1
+#define MXU_SORT_ASCENDING 0
+#define MXU_SORT_DESCENDING 16
+
+MXUAPI(void) mxuSort( const MxuArr* src, MxuArr* dst MXU_DEFAULT(NULL),
+                    MxuArr* idxmat MXU_DEFAULT(NULL),
+                    int flags MXU_DEFAULT(0));
 #ifdef __cplusplus
 }
 #endif

@@ -3,7 +3,7 @@
 
 
 #include "mxu_types_c.h"
-#include <opencv2/opencv.hpp>
+
 #ifdef __cplusplus
 
 #ifndef SKIP_INCLUDES
@@ -47,7 +47,8 @@ typedef std::string String;
 class Mat;
 class SparseMat;
 //typedef Mat MatND;
-
+class MatOp;
+class MatExpr;
 template<typename _Tp> class Mat_;
 
 //template<typename _Tp> class MatCommaInitializer_;
@@ -254,6 +255,13 @@ public:
 
     _Tp val[m*n]; //< matrix elements
 };
+
+template<typename _Tp, int m, int n> inline
+Vec<_Tp, n> Matx<_Tp, m, n>::solve(const Vec<_Tp, m>& rhs, int method) const
+{
+    Matx<_Tp, n, 1> x = solve((const Matx<_Tp, m, 1>&)(rhs), method);
+    return (Vec<_Tp, n>&)(x);
+}
 
 
 typedef Matx<float, 1, 2> Matx12f;
@@ -559,11 +567,7 @@ public:
     template<typename _Tp2> operator Rect_<_Tp2>() const;
     //! conversion to the old-style MxuRect
     operator MxuRect() const;
-    //! print function to display rectangle data
-    void print() const {
-        std::cout << "Rect_(x: " << x << ", y: " << y
-                  << ", width: " << width << ", height: " << height << ")" << std::endl;
-    }
+
     //! checks whether the rectangle contains the point
     bool contains(const Point_<_Tp>& pt) const;
 
@@ -1003,9 +1007,6 @@ public:
     _InputArray();
 
     _InputArray(const Mat& m);
-    void print() const {
-
-        }
     //_InputArray(const MatExpr& expr);
     template<typename _Tp> _InputArray(const _Tp* vec, int n);
     template<typename _Tp> _InputArray(const vector<_Tp>& vec);
@@ -1123,16 +1124,10 @@ MXU_EXPORTS OutputArray noArray();
 
 
 
-
-
-
-
-
-
-MXU_EXPORTS_W void add(const Mat& a, const Mat& b, Mat& c);
-MXU_EXPORTS_W void subtract(const Mat& a, const Mat& b, Mat& c);
+//MXU_EXPORTS_W void add(const Mat& a, const Mat& b, Mat& c);
+//MXU_EXPORTS_W void subtract(const Mat& a, const Mat& b, Mat& c);
 MXU_EXPORTS_W void gemm(const Mat& a, const Mat& b, Mat& c);
-
+#if 0
 //! implements generalized matrix product algorithm GEMM from BLAS
 MXU_EXPORTS_W void gemm(InputArray src1, InputArray src2, double alpha,
                        InputArray src3, double gamma, OutputArray dst, int flags=0);
@@ -1151,9 +1146,7 @@ MXU_EXPORTS_W void addWeighted(InputArray src1, double alpha, InputArray src2,
                               double beta, double gamma, OutputArray dst, int dtype=-1);
 
 
-
-
-
+#endif
 
 /////////////////////////////////////// Mat ///////////////////////////////////////////
 
@@ -1188,7 +1181,17 @@ public:
     Mat(int rows, int cols, int type, const Scalar& s);
     Mat(Size size, int type, const Scalar& s);
 
-    void print() const {
+    //! constructs n-dimensional matrix
+    Mat(int ndims, const int* sizes, int type);
+    Mat(int ndims, const int* sizes, int type, const Scalar& s);
+
+    //! copy constructor
+    Mat(const Mat& m);
+    //! constructor for matrix headers pointing to user-allocated data
+    Mat(int rows, int cols, int type, void* data, size_t step=AUTO_STEP);
+    Mat(Size size, int type, void* data, size_t step=AUTO_STEP);
+    Mat(int ndims, const int* sizes, int type, void* data, const size_t* steps=0);
+     void print() const {
             for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j) {
                     std::cout << at<float>(i, j) << " ";
@@ -1196,7 +1199,7 @@ public:
                 std::cout << std::endl;
             }
     }
-    // 从 cv::Mat 构造 mxu::Mat 的构造函数
+// 从 cv::Mat 构造 mxu::Mat 的构造函数
     Mat(const cv::Mat& cvMat) : size(&rows) {
         initEmpty();
         create(cvMat.rows, cvMat.cols, cvMat.type());
@@ -1210,7 +1213,6 @@ public:
             }
         }
     }
-
     // 转换为 cv::Mat
     cv::Mat toCvMat() const {
         cv::Mat cvMat(rows, cols, type());
@@ -1226,36 +1228,15 @@ public:
 
         return cvMat;
     }
-//    cv::Mat toCvMat() const {
-//        return cv::Mat(rows, cols, type(), this->data);
-//    }
-
-    static Mat zeros(int rows, int cols, int type) {
-        Mat mat(rows, cols, type);
-        mat.setTo(Scalar(0)); // 初始化所有元素为零
-        return mat;
-    }
-
-    static Mat zeros(Size size, int type) {
-        return zeros(size.height, size.width, type); // 重载以接受 Size 类型
-    }
-
-
-    //! constructs n-dimensional matrix
-    Mat(int ndims, const int* sizes, int type);
-    Mat(int ndims, const int* sizes, int type, const Scalar& s);
-
-    //! copy constructor
-    Mat(const Mat& m);
-    //! constructor for matrix headers pointing to user-allocated data
-    Mat(int rows, int cols, int type, void* data, size_t step=AUTO_STEP);
-    Mat(Size size, int type, void* data, size_t step=AUTO_STEP);
-    Mat(int ndims, const int* sizes, int type, void* data, const size_t* steps=0);
-
+    
     //! creates a matrix header for a part of the bigger matrix
     Mat(const Mat& m, const Range& rowRange, const Range& colRange=Range::all());
     Mat(const Mat& m, const Rect& roi);
     Mat(const Mat& m, const Range* ranges);
+
+    //! converts old-style IftImage to the new matrix; the data is not copied by default
+    Mat(const IftImage* img, bool copyData=false);
+    
 
     /** @overload
     @param vec STL vector whose elements form the matrix. The matrix has a single column and the number
@@ -1335,18 +1316,18 @@ public:
     Mat reshape(int cn, int newndims, const int* newsz) const;
 
     //! matrix transposition by means of matrix expressions
-    //MatExpr t() const;
+    MatExpr t() const;
     //! matrix inversion by means of matrix expressions
-    //MatExpr inv(int method=DECOMP_LU) const;
+    MatExpr inv(int method=DECOMP_LU) const;
     //! per-element matrix multiplication by means of matrix expressions
-    //MatExpr mul(InputArray m, double scale=1) const;
+    MatExpr mul(InputArray m, double scale=1) const;
 
     //! computes cross-product of 2 3D vectors
     //Mat cross(InputArray m) const;
     //! computes dot-product
     double dot(InputArray m) const;
 
-    /*! Matlab-style matrix initialization
+    //! Matlab-style matrix initialization
     static MatExpr zeros(int rows, int cols, int type);
     static MatExpr zeros(Size size, int type);
     static MatExpr zeros(int ndims, const int* sz, int type);
@@ -1355,7 +1336,7 @@ public:
     static MatExpr ones(int ndims, const int* sz, int type);
     static MatExpr eye(int rows, int cols, int type);
     static MatExpr eye(Size size, int type);
-    */
+
     //! allocates new matrix data unless the matrix already has specified size and type.
     // previous data is unreferenced if needed.
     void create(int rows, int cols, int type);
@@ -1678,6 +1659,136 @@ MXU_EXPORTS BinaryFunc getConvertFunc(int sdepth, int ddepth);
 MXU_EXPORTS BinaryFunc getConvertScaleFunc(int sdepth, int ddepth);
 MXU_EXPORTS BinaryFunc getCopyMaskFunc(size_t esz);
 
+
+// MXU_EXPORTS_W void add(const Mat& a, const Mat& b, Mat& c);
+// MXU_EXPORTS_W void subtract(const Mat& a, const Mat& b, Mat& c);
+
+// MXU_EXPORTS_W void gemm(const Mat& a, const Mat& b, Mat& c);
+enum
+{
+    SORT_EVERY_ROW=0,
+    SORT_EVERY_COLUMN=1,
+    SORT_ASCENDING=0,
+    SORT_DESCENDING=16
+};
+//! sorts independently each matrix row or each matrix column
+MXU_EXPORTS_W void sort(InputArray src, OutputArray dst, int flags);
+//! sorts independently each matrix row or each matrix column
+MXU_EXPORTS_W void sortIdx(InputArray src, OutputArray dst, int flags);
+//! finds real roots of a cubic polynomial
+MXU_EXPORTS_W int solveCubic(InputArray coeffs, OutputArray roots);
+//! finds real and complex roots of a polynomial
+MXU_EXPORTS_W double solvePoly(InputArray coeffs, OutputArray roots, int maxIters=300);
+//! finds eigenvalues of a symmetric matrix
+MXU_EXPORTS bool eigen(InputArray src, OutputArray eigenvalues, int lowindex=-1,
+                      int highindex=-1);
+//! finds eigenvalues and eigenvectors of a symmetric matrix
+MXU_EXPORTS bool eigen(InputArray src, OutputArray eigenvalues,
+                      OutputArray eigenvectors,
+                      int lowindex=-1, int highindex=-1);
+MXU_EXPORTS_W bool eigen(InputArray src, bool computeEigenvectors,
+                        OutputArray eigenvalues, OutputArray eigenvectors);
+
+//! computes covariation matrix of a set of samples
+MXU_EXPORTS void calcCovarMatrix( const Mat* samples, int nsamples, Mat& covar, Mat& mean,
+                                 int flags, int ctype=MXU_64F);
+//! computes covariation matrix of a set of samples
+MXU_EXPORTS_W void calcCovarMatrix( InputArray samples, OutputArray covar,
+                                   OutputArray mean, int flags, int ctype=MXU_64F);
+
+//! implements generalized matrix product algorithm GEMM from BLAS
+MXU_EXPORTS_W void gemm(InputArray src1, InputArray src2, double alpha,
+                       InputArray src3, double gamma, OutputArray dst, int flags=0);
+
+////! multiplies matrix by its transposition from the left or from the right
+MXU_EXPORTS_W void mulTransposed( InputArray src, OutputArray dst, bool aTa,
+                                 InputArray delta=noArray(),
+                                 double scale=1, int dtype=-1 );
+//! transposes the matrix
+MXU_EXPORTS_W void transpose(InputArray src, OutputArray dst);
+
+//! computes element-wise weighted quotient of the two arrays (dst = scale*src1/src2)
+MXU_EXPORTS_W void divide(InputArray src1, InputArray src2, OutputArray dst,
+                         double scale=1, int dtype=-1);
+
+//! computes element-wise weighted reciprocal of an array (dst = scale/src2)
+MXU_EXPORTS_W void divide(double scale, InputArray src2,
+                         OutputArray dst, int dtype=-1);
+
+//! adds scaled array to another one (dst = alpha*src1 + src2)
+MXU_EXPORTS_W void scaleAdd(InputArray src1, double alpha, InputArray src2, OutputArray dst);
+
+MXU_EXPORTS void hconcat(const Mat* src, size_t nsrc, OutputArray dst);
+MXU_EXPORTS void hconcat(InputArray src1, InputArray src2, OutputArray dst);
+MXU_EXPORTS_W void hconcat(InputArrayOfArrays src, OutputArray dst);
+//! computes element-wise absolute difference of two arrays (dst = abs(src1 - src2))
+MXU_EXPORTS_W void absdiff(InputArray src1, InputArray src2, OutputArray dst);
+//! set mask elements for those array elements which are within the element-specific bounding box (dst = lowerb <= src && src < upperb)
+MXU_EXPORTS_W void inRange(InputArray src, InputArray lowerb,
+                          InputArray upperb, OutputArray dst);
+//! compares elements of two arrays (dst = src1 <cmpop> src2)
+MXU_EXPORTS_W void compare(InputArray src1, InputArray src2, OutputArray dst, int cmpop);
+
+//! computes per-element minimum of two arrays (dst = min(src1, src2))
+MXU_EXPORTS_W void min(InputArray src1, InputArray src2, OutputArray dst);
+//! computes per-element maximum of two arrays (dst = max(src1, src2))
+MXU_EXPORTS_W void max(InputArray src1, InputArray src2, OutputArray dst);
+
+//! computes per-element minimum of two arrays (dst = min(src1, src2))
+MXU_EXPORTS void min(const Mat& src1, const Mat& src2, Mat& dst);
+//! computes per-element minimum of array and scalar (dst = min(src1, src2))
+MXU_EXPORTS void min(const Mat& src1, double src2, Mat& dst);
+//! computes per-element maximum of two arrays (dst = max(src1, src2))
+MXU_EXPORTS void max(const Mat& src1, const Mat& src2, Mat& dst);
+//! computes per-element maximum of array and scalar (dst = max(src1, src2))
+MXU_EXPORTS void max(const Mat& src1, double src2, Mat& dst);
+
+//! computes square root of each matrix element (dst = src**0.5
+MXU_EXPORTS_W void sqrt(InputArray src, OutputArray dst);
+//! raises the input matrix elements to the specified power (b = a**power)
+MXU_EXPORTS_W void pow(InputArray src, double power, OutputArray dst);
+//! computes natural logarithm of absolute value of each matrix element: dst = log(abs(src))
+MXU_EXPORTS_W void log(InputArray src, OutputArray dst);
+//! computes natural logarithm of absolute value of each matrix element: dst = log(abs(src))
+MXU_EXPORTS_W void log(InputArray src, OutputArray dst);
+//! extends the symmetrical matrix from the lower half or from the upper half
+MXU_EXPORTS_W void completeSymm(InputOutputArray mtx, bool lowerToUpper=false);
+
+//! initializes scaled identity matrix
+MXU_EXPORTS_W void setIdentity(InputOutputArray mtx, const Scalar& s=Scalar(1));
+//! computes determinant of a square matrix
+MXU_EXPORTS_W double determinant(InputArray mtx);
+//! computes trace of a matrix
+MXU_EXPORTS_W Scalar trace(InputArray mtx);
+//! computes inverse or pseudo-inverse matrix
+MXU_EXPORTS_W double invert(InputArray src, OutputArray dst, int flags=DECOMP_LU);
+//! solves linear system or a least-square problem
+MXU_EXPORTS_W bool solve(InputArray src1, InputArray src2,
+                        OutputArray dst, int flags=DECOMP_LU);
+
+
+//! adds one matrix to another (dst = src1 + src2)
+//MXU_EXPORTS_W void add(InputArray src1, InputArray src2, OutputArray dst,
+//                      InputArray mask=noArray(), int dtype=-1);
+//! subtracts one matrix from another (dst = src1 - src2)
+//MXU_EXPORTS_W void subtract(InputArray src1, InputArray src2, OutputArray dst,
+//                          InputArray mask=noArray(), int dtype=-1);
+
+//! computes element-wise weighted product of the two arrays (dst = scale*src1*src2)
+MXU_EXPORTS_W void multiply(InputArray src1, InputArray src2,
+                           OutputArray dst, double scale=1, int dtype=-1);
+
+//! computes weighted sum of two arrays (dst = alpha*src1 + beta*src2 + gamma)
+MXU_EXPORTS_W void addWeighted(InputArray src1, double alpha, InputArray src2,
+                              double beta, double gamma, OutputArray dst, int dtype=-1);
+
+// //! scales array elements, computes absolute values and converts the results to 8-bit unsigned integers: dst(i)=saturate_cast<uchar>abs(src(i)*alpha+beta)
+// MXU_EXPORTS_W void convertScaleAbs(InputArray src, OutputArray dst,
+//                                   double alpha=1, double beta=0);
+//! transforms array of numbers using a lookup table: dst(i)=lut(src(i))
+MXU_EXPORTS_W void LUT(InputArray src, InputArray lut, OutputArray dst,
+                      int interpolation=0);
+
 //! swaps two matrices
 MXU_EXPORTS void swap(Mat& a, Mat& b);
 //! converts array (MxuMat or IftImage) to mxu::Mat
@@ -1704,12 +1815,26 @@ MXU_EXPORTS_W double norm(InputArray src1, int normType=NORM_L2, InputArray mask
 MXU_EXPORTS_W double norm(InputArray src1, InputArray src2,
               int normType=NORM_L2, InputArray mask=noArray());
 
+//! naive nearest neighbor finder
+MXU_EXPORTS_W void batchDistance(InputArray src1, InputArray src2,
+                                OutputArray dist, int dtype, OutputArray nidx,
+                                int normType=NORM_L2, int K=0,
+                                InputArray mask=noArray(), int update=0,
+                                bool crosscheck=false);
+
+//! scales and shifts array elements so that either the specified norm (alpha) or the minimum (alpha) and maximum (beta) array values get the specified values
+MXU_EXPORTS_W void normalize( InputArray src, OutputArray dst, double alpha=1, double beta=0,
+                             int norm_type=NORM_L2, int dtype=-1, InputArray mask=noArray());
+
 //! finds global minimum and maximum array elements and returns their values and their locations
 MXU_EXPORTS_W void minMaxLoc(InputArray src, double* minVal,
                  double* maxVal=0, Point* minLoc=0,
                  Point* maxLoc=0, InputArray mask=noArray());
 MXU_EXPORTS void minMaxIdx(InputArray src, double* minVal, double* maxVal,
                           int* minIdx=0, int* maxIdx=0, InputArray mask=noArray());
+
+//! transforms 2D matrix to 1D row or column vector by taking sum, minimum, maximum or mean value over all the rows
+MXU_EXPORTS_W void reduce(InputArray src, OutputArray dst, int dim, int rtype, int dtype=-1);
 
 //! makes multi-channel array out of several single-channel arrays
 MXU_EXPORTS void merge(const Mat* mv, size_t count, OutputArray dst);
@@ -1742,6 +1867,23 @@ MXU_EXPORTS_W void insertChannel(InputArray src, InputOutputArray dst, int coi);
 //! reverses the order of the rows, columns or both in a matrix
 MXU_EXPORTS_W void flip(InputArray src, OutputArray dst, int flipCode);
 
+//! replicates the input matrix the specified number of times in the horizontal and/or vertical direction
+MXU_EXPORTS_W void repeat(InputArray src, int ny, int nx, OutputArray dst);
+MXU_EXPORTS Mat repeat(const Mat& src, int ny, int nx);
+
+//! computes bitwise conjunction of the two arrays (dst = src1 & src2)
+//MXU_EXPORTS_W void bitwise_and(InputArray src1, InputArray src2,
+//                             OutputArray dst, InputArray mask=noArray());
+//! computes bitwise disjunction of the two arrays (dst = src1 | src2)
+//MXU_EXPORTS_W void bitwise_or(InputArray src1, InputArray src2,
+//                             OutputArray dst, InputArray mask=noArray());
+//! computes bitwise exclusive-or of the two arrays (dst = src1 ^ src2)
+//MXU_EXPORTS_W void bitwise_xor(InputArray src1, InputArray src2,
+//                              OutputArray dst, InputArray mask=noArray());
+//! inverts each bit of array (dst = ~src)
+//MXU_EXPORTS_W void bitwise_not(InputArray src, OutputArray dst,
+//                              InputArray mask=noArray());
+
 //! computes element-wise absolute difference of two arrays (dst = abs(src1 - src2))
 MXU_EXPORTS_W void absdiff(InputArray src1, InputArray src2, OutputArray dst);
 
@@ -1749,7 +1891,8 @@ MXU_EXPORTS_W void absdiff(InputArray src1, InputArray src2, OutputArray dst);
 MXU_EXPORTS_W void exp(InputArray src, OutputArray dst);
 
 MXU_EXPORTS void exp(const float* src, float* dst, int n);
-
+MXU_EXPORTS void magnitude(const float* x, const float* y, float* dst, int n);
+MXU_EXPORTS_W void magnitude(InputArray x, InputArray y, OutputArray magnitude);
 //! draws a filled convex polygon in the image
 MXU_EXPORTS void fillConvexPoly(Mat& img, const Point* pts, int npts,
                                const Scalar& color, int lineType=8,
@@ -1929,7 +2072,7 @@ public:
     //! returns step()/sizeof(_Tp)
     size_t stepT(int i=0) const;
 
-    /*! overridden forms of Mat::zeros() etc. Data type is omitted, of course
+    //! overridden forms of Mat::zeros() etc. Data type is omitted, of course
     static MatExpr zeros(int rows, int cols);
     static MatExpr zeros(Size size);
     static MatExpr zeros(int _ndims, const int* _sizes);
@@ -1938,7 +2081,7 @@ public:
     static MatExpr ones(int _ndims, const int* _sizes);
     static MatExpr eye(int rows, int cols);
     static MatExpr eye(Size size);
-    */
+
     //! some more overriden methods
     Mat_& adjustROI( int dtop, int dbottom, int dleft, int dright );
     Mat_ operator()( const Range& rowRange, const Range& colRange ) const;
@@ -2079,7 +2222,16 @@ public:
     operator _Tp* ();
     //! returns read-only pointer to the real buffer, stack-allocated or head-allocated
     operator const _Tp* () const;
-
+#if 1
+    //! resizes the buffer and preserves the content
+    //void resize(size_t _size);
+    //! returns the current buffer size
+    //size_t size() const;
+    //! returns pointer to the real buffer, stack-allocated or heap-allocated
+    inline _Tp* data() { return ptr; }
+    //! returns read-only pointer to the real buffer, stack-allocated or heap-allocated
+    inline const _Tp* data() const { return ptr; }
+#endif    
 protected:
     //! pointer to the real buffer, can point to buf if the buffer is small enough
     _Tp* ptr;
@@ -2131,11 +2283,565 @@ protected:
 };
 
 //typedef NAryMatIterator NAryMatNDIterator;
+#if 1
+
+class MXU_EXPORTS_W_SIMPLE KeyPoint
+{
+public:
+    //! the default constructor
+    MXU_WRAP KeyPoint();
+    /**
+    @param _pt x & y coordinates of the keypoint
+    @param _size keypoint diameter
+    @param _angle keypoint orientation
+    @param _response keypoint detector response on the keypoint (that is, strength of the keypoint)
+    @param _octave pyramid octave in which the keypoint has been detected
+    @param _class_id object id
+     */
+    KeyPoint(Point2f _pt, float _size, float _angle=-1, float _response=0, int _octave=0, int _class_id=-1);
+    /**
+    @param x x-coordinate of the keypoint
+    @param y y-coordinate of the keypoint
+    @param _size keypoint diameter
+    @param _angle keypoint orientation
+    @param _response keypoint detector response on the keypoint (that is, strength of the keypoint)
+    @param _octave pyramid octave in which the keypoint has been detected
+    @param _class_id object id
+     */
+    MXU_WRAP KeyPoint(float x, float y, float _size, float _angle=-1, float _response=0, int _octave=0, int _class_id=-1);
+
+    size_t hash() const;
+
+    /**
+    This method converts vector of keypoints to vector of points or the reverse, where each keypoint is
+    assigned the same size and the same orientation.
+
+    @param keypoints Keypoints obtained from any feature detection algorithm like SIFT/SURF/ORB
+    @param points2f Array of (x,y) coordinates of each keypoint
+    @param keypointIndexes Array of indexes of keypoints to be converted to points. (Acts like a mask to
+    convert only specified keypoints)
+    */
+    MXU_WRAP static void convert(const std::vector<KeyPoint>& keypoints,
+                                MXU_OUT std::vector<Point2f>& points2f,
+                                const std::vector<int>& keypointIndexes=std::vector<int>());
+    /** @overload
+    @param points2f Array of (x,y) coordinates of each keypoint
+    @param keypoints Keypoints obtained from any feature detection algorithm like SIFT/SURF/ORB
+    @param size keypoint diameter
+    @param response keypoint detector response on the keypoint (that is, strength of the keypoint)
+    @param octave pyramid octave in which the keypoint has been detected
+    @param class_id object id
+    */
+    MXU_WRAP static void convert(const std::vector<Point2f>& points2f,
+                                MXU_OUT std::vector<KeyPoint>& keypoints,
+                                float size=1, float response=1, int octave=0, int class_id=-1);
+
+    /**
+    This method computes overlap for pair of keypoints. Overlap is the ratio between area of keypoint
+    regions' intersection and area of keypoint regions' union (considering keypoint region as circle).
+    If they don't overlap, we get zero. If they coincide at same location with same size, we get 1.
+    @param kp1 First keypoint
+    @param kp2 Second keypoint
+    */
+    MXU_WRAP static float overlap(const KeyPoint& kp1, const KeyPoint& kp2);
+
+    MXU_PROP_RW Point2f pt; //!< coordinates of the keypoints
+    MXU_PROP_RW float size; //!< diameter of the meaningful keypoint neighborhood
+    MXU_PROP_RW float angle; //!< computed orientation of the keypoint (-1 if not applicable);
+                            //!< it's in [0,360) degrees and measured relative to
+                            //!< image coordinate system, ie in clockwise.
+    MXU_PROP_RW float response; //!< the response by which the most strong keypoints have been selected. Can be used for the further sorting or subsampling
+    MXU_PROP_RW int octave; //!< octave (pyramid layer) from which the keypoint has been extracted
+    MXU_PROP_RW int class_id; //!< object class (if the keypoints need to be clustered by an object they belong to)
+};
 
 
 
+////////////// convenient wrappers for operating old-style dynamic structures //////////////
+
+template<typename _Tp> class SeqIterator;
+
+typedef Ptr<MxuMemStorage> MemStorage;
+
+/*!
+ Template Sequence Class derived from MxuSeq
+
+ The class provides more convenient access to sequence elements,
+ STL-style operations and iterators.
+
+ \note The class is targeted for simple data types,
+    i.e. no constructors or destructors
+    are called for the sequence elements.
+*/
+template<typename _Tp> class Seq
+{
+public:
+    typedef SeqIterator<_Tp> iterator;
+    typedef SeqIterator<_Tp> const_iterator;
+
+    //! the default constructor
+    Seq();
+    //! the constructor for wrapping MxuSeq structure. The real element type in MxuSeq should match _Tp.
+    Seq(const MxuSeq* seq);
+    //! creates the empty sequence that resides in the specified storage
+    Seq(MemStorage& storage, int headerSize = sizeof(MxuSeq));
+    //! returns read-write reference to the specified element
+    _Tp& operator [](int idx);
+    //! returns read-only reference to the specified element
+    const _Tp& operator[](int idx) const;
+    //! returns iterator pointing to the beginning of the sequence
+    SeqIterator<_Tp> begin() const;
+    //! returns iterator pointing to the element following the last sequence element
+    SeqIterator<_Tp> end() const;
+    //! returns the number of elements in the sequence
+    size_t size() const;
+    //! returns the type of sequence elements (MXU_8UC1 ... MXU_64FC(MXU_CN_MAX) ...)
+    int type() const;
+    //! returns the depth of sequence elements (MXU_8U ... MXU_64F)
+    int depth() const;
+    //! returns the number of channels in each sequence element
+    int channels() const;
+    //! returns the size of each sequence element
+    size_t elemSize() const;
+    //! returns index of the specified sequence element
+    size_t index(const _Tp& elem) const;
+    //! appends the specified element to the end of the sequence
+    void push_back(const _Tp& elem);
+    //! appends the specified element to the front of the sequence
+    void push_front(const _Tp& elem);
+    //! appends zero or more elements to the end of the sequence
+    void push_back(const _Tp* elems, size_t count);
+    //! appends zero or more elements to the front of the sequence
+    void push_front(const _Tp* elems, size_t count);
+    //! inserts the specified element to the specified position
+    void insert(int idx, const _Tp& elem);
+    //! inserts zero or more elements to the specified position
+    void insert(int idx, const _Tp* elems, size_t count);
+    //! removes element at the specified position
+    void remove(int idx);
+    //! removes the specified subsequence
+    void remove(const Range& r);
+
+    //! returns reference to the first sequence element
+    _Tp& front();
+    //! returns read-only reference to the first sequence element
+    const _Tp& front() const;
+    //! returns reference to the last sequence element
+    _Tp& back();
+    //! returns read-only reference to the last sequence element
+    const _Tp& back() const;
+    //! returns true iff the sequence contains no elements
+    bool empty() const;
+
+    //! removes all the elements from the sequence
+    void clear();
+    //! removes the first element from the sequence
+    void pop_front();
+    //! removes the last element from the sequence
+    void pop_back();
+    //! removes zero or more elements from the beginning of the sequence
+    void pop_front(_Tp* elems, size_t count);
+    //! removes zero or more elements from the end of the sequence
+    void pop_back(_Tp* elems, size_t count);
+
+    //! copies the whole sequence or the sequence slice to the specified vector
+    void copyTo(vector<_Tp>& vec, const Range& range=Range::all()) const;
+    //! returns the vector containing all the sequence elements
+    operator vector<_Tp>() const;
+
+    MxuSeq* seq;
+};
 
 
+/*!
+ STL-style Sequence Iterator inherited from the MxuSeqReader structure
+*/
+template<typename _Tp> class SeqIterator : public MxuSeqReader
+{
+public:
+    //! the default constructor
+    SeqIterator();
+    //! the constructor setting the iterator to the beginning or to the end of the sequence
+    SeqIterator(const Seq<_Tp>& seq, bool seekEnd=false);
+    //! positions the iterator within the sequence
+    void seek(size_t pos);
+    //! reports the current iterator position
+    size_t tell() const;
+    //! returns reference to the current sequence element
+    _Tp& operator *();
+    //! returns read-only reference to the current sequence element
+    const _Tp& operator *() const;
+    //! moves iterator to the next sequence element
+    SeqIterator& operator ++();
+    //! moves iterator to the next sequence element
+    SeqIterator operator ++(int) const;
+    //! moves iterator to the previous sequence element
+    SeqIterator& operator --();
+    //! moves iterator to the previous sequence element
+    SeqIterator operator --(int) const;
+
+    //! moves iterator forward by the specified offset (possibly negative)
+    SeqIterator& operator +=(int);
+    //! moves iterator backward by the specified offset (possibly negative)
+    SeqIterator& operator -=(int);
+
+    // this is index of the current element module seq->total*2
+    // (to distinguish between 0 and seq->total)
+    int index;
+};
+
+
+////////////////////////////////Algorithm////////////////////////////////
+class MXU_EXPORTS Algorithm;
+class MXU_EXPORTS AlgorithmInfo;
+struct MXU_EXPORTS AlgorithmInfoData;
+
+template<typename _Tp> struct ParamType {};
+
+/*!
+  Base class for high-level OpenMXU algorithms
+*/
+class MXU_EXPORTS_W Algorithm
+{
+public:
+    Algorithm();
+    virtual ~Algorithm();
+    string name() const;
+
+    template<typename _Tp> typename ParamType<_Tp>::member_type get(const string& name) const;
+    template<typename _Tp> typename ParamType<_Tp>::member_type get(const char* name) const;
+
+    MXU_WRAP int getInt(const string& name) const;
+    MXU_WRAP double getDouble(const string& name) const;
+    MXU_WRAP bool getBool(const string& name) const;
+    MXU_WRAP string getString(const string& name) const;
+    MXU_WRAP Mat getMat(const string& name) const;
+    MXU_WRAP vector<Mat> getMatVector(const string& name) const;
+    MXU_WRAP Ptr<Algorithm> getAlgorithm(const string& name) const;
+
+    void set(const string& name, int value);
+    void set(const string& name, double value);
+    void set(const string& name, bool value);
+    void set(const string& name, const string& value);
+    void set(const string& name, const Mat& value);
+    void set(const string& name, const vector<Mat>& value);
+    void set(const string& name, const Ptr<Algorithm>& value);
+    template<typename _Tp> void set(const string& name, const Ptr<_Tp>& value);
+
+    MXU_WRAP void setInt(const string& name, int value);
+    MXU_WRAP void setDouble(const string& name, double value);
+    MXU_WRAP void setBool(const string& name, bool value);
+    MXU_WRAP void setString(const string& name, const string& value);
+    MXU_WRAP void setMat(const string& name, const Mat& value);
+    MXU_WRAP void setMatVector(const string& name, const vector<Mat>& value);
+    MXU_WRAP void setAlgorithm(const string& name, const Ptr<Algorithm>& value);
+    template<typename _Tp> void setAlgorithm(const string& name, const Ptr<_Tp>& value);
+
+    void set(const char* name, int value);
+    void set(const char* name, double value);
+    void set(const char* name, bool value);
+    void set(const char* name, const string& value);
+    void set(const char* name, const Mat& value);
+    void set(const char* name, const vector<Mat>& value);
+    void set(const char* name, const Ptr<Algorithm>& value);
+    template<typename _Tp> void set(const char* name, const Ptr<_Tp>& value);
+
+    void setInt(const char* name, int value);
+    void setDouble(const char* name, double value);
+    void setBool(const char* name, bool value);
+    void setString(const char* name, const string& value);
+    void setMat(const char* name, const Mat& value);
+    void setMatVector(const char* name, const vector<Mat>& value);
+    void setAlgorithm(const char* name, const Ptr<Algorithm>& value);
+    template<typename _Tp> void setAlgorithm(const char* name, const Ptr<_Tp>& value);
+
+    MXU_WRAP string paramHelp(const string& name) const;
+    int paramType(const char* name) const;
+    MXU_WRAP int paramType(const string& name) const;
+    MXU_WRAP void getParams(MXU_OUT vector<string>& names) const;
+
+
+//virtual void write(FileStorage& fs) const;
+//virtual void read(const FileNode& fn);
+
+    typedef Algorithm* (*Constructor)(void);
+    typedef int (Algorithm::*Getter)() const;
+    typedef void (Algorithm::*Setter)(int);
+
+    MXU_WRAP static void getList(MXU_OUT vector<string>& algorithms);
+    MXU_WRAP static Ptr<Algorithm> _create(const string& name);
+    template<typename _Tp> static Ptr<_Tp> create(const string& name);
+
+    virtual AlgorithmInfo* info() const /* TODO: make it = 0;*/ { return 0; }
+};
+
+
+class MXU_EXPORTS AlgorithmInfo
+{
+public:
+    friend class Algorithm;
+    AlgorithmInfo(const string& name, Algorithm::Constructor create);
+    ~AlgorithmInfo();
+    void get(const Algorithm* algo, const char* name, int argType, void* value) const;
+    void addParam_(Algorithm& algo, const char* name, int argType,
+                   void* value, bool readOnly,
+                   Algorithm::Getter getter, Algorithm::Setter setter,
+                   const string& help=string());
+    string paramHelp(const char* name) const;
+    int paramType(const char* name) const;
+    void getParams(vector<string>& names) const;
+
+//    void write(const Algorithm* algo, FileStorage& fs) const;
+//  void read(Algorithm* algo, const FileNode& fn) const;
+    string name() const;
+
+    void addParam(Algorithm& algo, const char* name,
+                  int& value, bool readOnly=false,
+                  int (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(int)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  short& value, bool readOnly=false,
+                  int (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(int)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  bool& value, bool readOnly=false,
+                  int (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(int)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  double& value, bool readOnly=false,
+                  double (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(double)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  string& value, bool readOnly=false,
+                  string (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(const string&)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  Mat& value, bool readOnly=false,
+                  Mat (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(const Mat&)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  vector<Mat>& value, bool readOnly=false,
+                  vector<Mat> (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(const vector<Mat>&)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  Ptr<Algorithm>& value, bool readOnly=false,
+                  Ptr<Algorithm> (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(const Ptr<Algorithm>&)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  float& value, bool readOnly=false,
+                  float (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(float)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  unsigned int& value, bool readOnly=false,
+                  unsigned int (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(unsigned int)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  uint64& value, bool readOnly=false,
+                  uint64 (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(uint64)=0,
+                  const string& help=string());
+    void addParam(Algorithm& algo, const char* name,
+                  uchar& value, bool readOnly=false,
+                  uchar (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(uchar)=0,
+                  const string& help=string());
+    template<typename _Tp, typename _Base> void addParam(Algorithm& algo, const char* name,
+                  Ptr<_Tp>& value, bool readOnly=false,
+                  Ptr<_Tp> (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(const Ptr<_Tp>&)=0,
+                  const string& help=string());
+    template<typename _Tp> void addParam(Algorithm& algo, const char* name,
+                  Ptr<_Tp>& value, bool readOnly=false,
+                  Ptr<_Tp> (Algorithm::*getter)()=0,
+                  void (Algorithm::*setter)(const Ptr<_Tp>&)=0,
+                  const string& help=string());
+protected:
+    AlgorithmInfoData* data;
+    void set(Algorithm* algo, const char* name, int argType,
+              const void* value, bool force=false) const;
+};
+
+
+struct MXU_EXPORTS Param
+{
+    enum { INT=0, BOOLEAN=1, REAL=2, STRING=3, MAT=4, MAT_VECTOR=5, ALGORITHM=6, FLOAT=7, UNSIGNED_INT=8, UINT64=9, SHORT=10, UCHAR=11 };
+
+    Param();
+    Param(int _type, bool _readonly, int _offset,
+          Algorithm::Getter _getter=0,
+          Algorithm::Setter _setter=0,
+          const string& _help=string());
+    int type;
+    int offset;
+    bool readonly;
+    Algorithm::Getter getter;
+    Algorithm::Setter setter;
+    string help;
+};
+
+template<> struct ParamType<bool>
+{
+    typedef bool const_param_type;
+    typedef bool member_type;
+
+    enum { type = Param::BOOLEAN };
+};
+
+template<> struct ParamType<int>
+{
+    typedef int const_param_type;
+    typedef int member_type;
+
+    enum { type = Param::INT };
+};
+
+template<> struct ParamType<short>
+{
+    typedef int const_param_type;
+    typedef int member_type;
+
+    enum { type = Param::SHORT };
+};
+
+template<> struct ParamType<double>
+{
+    typedef double const_param_type;
+    typedef double member_type;
+
+    enum { type = Param::REAL };
+};
+
+template<> struct ParamType<string>
+{
+    typedef const string& const_param_type;
+    typedef string member_type;
+
+    enum { type = Param::STRING };
+};
+
+template<> struct ParamType<Mat>
+{
+    typedef const Mat& const_param_type;
+    typedef Mat member_type;
+
+    enum { type = Param::MAT };
+};
+
+template<> struct ParamType<vector<Mat> >
+{
+    typedef const vector<Mat>& const_param_type;
+    typedef vector<Mat> member_type;
+
+    enum { type = Param::MAT_VECTOR };
+};
+
+template<> struct ParamType<Algorithm>
+{
+    typedef const Ptr<Algorithm>& const_param_type;
+    typedef Ptr<Algorithm> member_type;
+
+    enum { type = Param::ALGORITHM };
+};
+
+template<> struct ParamType<float>
+{
+    typedef float const_param_type;
+    typedef float member_type;
+
+    enum { type = Param::FLOAT };
+};
+
+template<> struct ParamType<unsigned>
+{
+    typedef unsigned const_param_type;
+    typedef unsigned member_type;
+
+    enum { type = Param::UNSIGNED_INT };
+};
+
+template<> struct ParamType<uint64>
+{
+    typedef uint64 const_param_type;
+    typedef uint64 member_type;
+
+    enum { type = Param::UINT64 };
+};
+
+template<> struct ParamType<uchar>
+{
+    typedef uchar const_param_type;
+    typedef uchar member_type;
+
+    enum { type = Param::UCHAR };
+};
+
+
+//////////////////////////////// KeyPoint ///////////////////////////////
+
+inline
+KeyPoint::KeyPoint()
+    : pt(0,0), size(0), angle(-1), response(0), octave(0), class_id(-1) {}
+
+inline
+KeyPoint::KeyPoint(Point2f _pt, float _size, float _angle, float _response, int _octave, int _class_id)
+    : pt(_pt), size(_size), angle(_angle), response(_response), octave(_octave), class_id(_class_id) {}
+
+inline
+KeyPoint::KeyPoint(float x, float y, float _size, float _angle, float _response, int _octave, int _class_id)
+    : pt(x, y), size(_size), angle(_angle), response(_response), octave(_octave), class_id(_class_id) {}
+
+
+#endif
+
+class MXU_EXPORTS SVD
+{
+public:
+    enum { MODIFY_A=1, NO_UV=2, FULL_UV=4 };
+    //! the default constructor
+    SVD();
+    //! the constructor that performs SVD
+    SVD( InputArray src, int flags=0 );
+    //! the operator that performs SVD. The previously allocated SVD::u, SVD::w are SVD::vt are released.
+    SVD& operator ()( InputArray src, int flags=0 );
+
+    //! decomposes matrix and stores the results to user-provided matrices
+    static void compute( InputArray src, OutputArray w,
+                         OutputArray u, OutputArray vt, int flags=0 );
+    //! computes singular values of a matrix
+    static void compute( InputArray src, OutputArray w, int flags=0 );
+    //! performs back substitution
+    static void backSubst( InputArray w, InputArray u,
+                           InputArray vt, InputArray rhs,
+                           OutputArray dst );
+
+    template<typename _Tp, int m, int n, int nm> static void compute( const Matx<_Tp, m, n>& a,
+        Matx<_Tp, nm, 1>& w, Matx<_Tp, m, nm>& u, Matx<_Tp, n, nm>& vt );
+    template<typename _Tp, int m, int n, int nm> static void compute( const Matx<_Tp, m, n>& a,
+        Matx<_Tp, nm, 1>& w );
+    template<typename _Tp, int m, int n, int nm, int nb> static void backSubst( const Matx<_Tp, nm, 1>& w,
+        const Matx<_Tp, m, nm>& u, const Matx<_Tp, n, nm>& vt, const Matx<_Tp, m, nb>& rhs, Matx<_Tp, n, nb>& dst );
+
+    //! finds dst = arg min_{|dst|=1} |m*dst|
+    static void solveZ( InputArray src, OutputArray dst );
+    //! performs back substitution, so that dst is the solution or pseudo-solution of m*dst = rhs, where m is the decomposed matrix
+    void backSubst( InputArray rhs, OutputArray dst ) const;
+
+    Mat u, w, vt;
+};
+
+//! computes SVD of src
+MXU_EXPORTS_W void SVDecomp( InputArray src, MXU_OUT OutputArray w,
+    MXU_OUT OutputArray u, MXU_OUT OutputArray vt, int flags=0 );
 /////////////////TIAOSHI///////////
 MXU_EXPORTS_W int comparemat(void *mat1,void *mat2);
 MXU_EXPORTS_W void printmat(Mat mat);
@@ -2180,14 +2886,66 @@ MXU_EXPORTS_W void mulSpectrums(InputArray a, InputArray b, OutputArray c,
                                int flags, bool conjB=false);
 //! computes the minimal vector size vecsize1 >= vecsize so that the dft() of the vector of length vecsize1 can be computed efficiently
 MXU_EXPORTS_W int getOptimalDFTSize(int vecsize);
+#if 1
 
+MXU_EXPORTS_W float fastAtan2(float y, float x);
+void fastAtan32f(const float *Y, const float *X, float *angle, int len, bool angleInDegrees);
+void fastAtan64f(const double *Y, const double *X, double *angle, int len, bool angleInDegrees);
 
-
+MXU_EXPORTS_W void phase(InputArray x, InputArray y, OutputArray angle,
+                        bool angleInDegrees = false);
+#endif
 MXU_EXPORTS_W void cartToPolar(InputArray src1, InputArray src2,
                   OutputArray dst1, OutputArray dst2, bool angleInDegrees);
 MXU_EXPORTS_W bool mxu_solve(InputArray _src, InputArray _src2arg, OutputArray _dst, int method);
-}
+MXU_EXPORTS_W bool mxu_solve_surf(InputArray _src, InputArray _src2arg, OutputArray _dst, int method);
+/** @brief Performs the perspective matrix transformation of vectors.
+@param src input two-channel or three-channel floating-point array; each
+element is a 2D/3D vector to be transformed.
+@param dst output array of the same size and type as src.
+@param m 3x3 or 4x4 floating-point transformation matrix.
+*/
+MXU_EXPORTS_W void perspectiveTransform(InputArray src, OutputArray dst, InputArray m );
 
+
+class MXU_EXPORTS PCA
+{
+public:
+    //! default constructor
+    PCA();
+    //! the constructor that performs PCA
+    PCA(InputArray data, InputArray mean, int flags, int maxComponents=0);
+    PCA(InputArray data, InputArray mean, int flags, double retainedVariance);
+    //! operator that performs PCA. The previously stored data, if any, is released
+    PCA& operator()(InputArray data, InputArray mean, int flags, int maxComponents=0);
+    PCA& computeVar(InputArray data, InputArray mean, int flags, double retainedVariance);
+    //! projects vector from the original space to the principal components subspace
+    Mat project(InputArray vec) const;
+    //! projects vector from the original space to the principal components subspace
+    void project(InputArray vec, OutputArray result) const;
+    //! reconstructs the original vector from the projection
+    Mat backProject(InputArray vec) const;
+    //! reconstructs the original vector from the projection
+    void backProject(InputArray vec, OutputArray result) const;
+
+    Mat eigenvectors; //!< eigenvectors of the covariation matrix
+    Mat eigenvalues; //!< eigenvalues of the covariation matrix
+    Mat mean; //!< mean value subtracted before the projection and added after the back projection
+};
+
+MXU_EXPORTS_W void PCACompute(InputArray data, MXU_OUT InputOutputArray mean,
+                             OutputArray eigenvectors, int maxComponents=0);
+
+MXU_EXPORTS_W void PCAComputeVar(InputArray data, MXU_OUT InputOutputArray mean,
+                             OutputArray eigenvectors, double retainedVariance);
+
+MXU_EXPORTS_W void PCAProject(InputArray data, InputArray mean,
+                             InputArray eigenvectors, OutputArray result);
+
+MXU_EXPORTS_W void PCABackProject(InputArray data, InputArray mean,
+                                 InputArray eigenvectors, OutputArray result);
+
+}
 
 
 #endif // __cplusplus
@@ -2195,7 +2953,5 @@ MXU_EXPORTS_W bool mxu_solve(InputArray _src, InputArray _src2arg, OutputArray _
 
 #include "mxu_operations.hpp"
 #include "mxu_mat.hpp"
-//#include "/home/lzwang/function/common/include/core/mxu_operations.hpp"
-//#include "/home/lzwang/function/common/include/core/mxu_mat.hpp"
 
 #endif /*__JZ_MXU_CORE_HPP__*/

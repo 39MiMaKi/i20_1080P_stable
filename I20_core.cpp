@@ -711,63 +711,65 @@ static int thread_pre_proc() {
             if (!face_roi.empty()) {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
                 chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
-                bgr_data.raw_FPS = real_fps_algorithm;
+                if(!face_rect.empty() && !chest_rect.empty()) {
+                    bgr_data.raw_FPS = real_fps_algorithm;
 
-                bgr_data.frame_idx = frame_idx;
-                bgr_data.votescore = votescore;
-                bgr_data.vote_mask_score = vote_mask_score;
-                bgr_data.face = face_rect;
-                bgr_data.chest = chest_rect;
-
-
-//                //计时
-//                double t1 = cv::getTickCount();
-//                // 胸框
-//                chestRoi_in_raw = chest_rect & raw_imageRect;
-//                cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw);
-//                raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
-//                double t2 = cv::getTickCount();
-//                std::cout << "chest time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
-//                cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
-//                cv::resize(chest_gray, bgr_data.im_chest, algorithm_size, cv::INTER_NEAREST);
-
-                // 改为先resize后debayer
-
-//                double t1 = cv::getTickCount();
-                // 胸框
-                chestRoi_in_raw = chest_rect & raw_imageRect;
-                cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw);
-                cv::resize(chest_raw, chest_temp, algorithm_size*2, cv::INTER_NEAREST);
-                raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, bgr_data.im_chest.data);
-//                double t2 = cv::getTickCount();
-//                std::cout << "chest time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
+                    bgr_data.frame_idx = frame_idx;
+                    bgr_data.votescore = votescore;
+                    bgr_data.vote_mask_score = vote_mask_score;
+                    bgr_data.face = face_rect;
+                    bgr_data.chest = chest_rect;
 
 
+                    //                //计时
+                    //                double t1 = cv::getTickCount();
+                    //                // 胸框
+                    //                chestRoi_in_raw = chest_rect & raw_imageRect;
+                    //                cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw);
+                    //                raw2gray(chest_raw, chest_raw.rows, chest_raw.cols, buffer);
+                    //                double t2 = cv::getTickCount();
+                    //                std::cout << "chest time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
+                    //                cv::Mat chest_gray = cv::Mat(chest_raw.rows >> 1, chest_raw.cols >> 1, CV_8UC1, buffer);
+                    //                cv::resize(chest_gray, bgr_data.im_chest, algorithm_size, cv::INTER_NEAREST);
 
-                // 脸框
-                faceRoi_in_raw = face_rect & raw_imageRect;
-                cv::Mat face_raw = raw_data.im_raw(faceRoi_in_raw).clone();
-                raw2bgr(face_raw, face_raw.rows, face_raw.cols, buffer);
-                cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
-                cv::resize(face_bgr, bgr_data.im_face, algorithm_size, cv::INTER_AREA);
+                    // 改为先resize后debayer
 
-                // 创建脸框在胸框内的mask
-                bgr_data.chest_mask = cv::Mat();
-//                rawMask.setTo(1);  // 重置为 1
-//                rawMask(faceRoi_in_raw).setTo(0);
-//                cv::resize(rawMask(chestRoi_in_raw), bgr_data.chest_mask, algorithm_size, 0, 0, cv::INTER_NEAREST);
+                    //                double t1 = cv::getTickCount();
+                    // 胸框
+                    chestRoi_in_raw = chest_rect & raw_imageRect;
+                    cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw);
+                    cv::resize(chest_raw, chest_temp, algorithm_size*2, cv::INTER_NEAREST);
+                    raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, bgr_data.im_chest.data);
+                    //                double t2 = cv::getTickCount();
+                    //                std::cout << "chest time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
 
-//                if (night_flag.load(std::memory_order_acquire)) {
-//                    openHCG(true);
-//                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
-//                                                             raw_data.frame_idx, false);//不用全图
-//                    set_EXP(exp, pid_controller.current_brightness);
-//
-//                    bgr_data.exposure_time = exp;
-//                }
-                //set_Auto_EXP();
-                bgr_data.exposure_time = 0;
-                video_buf_bgr.push_back(bgr_data.clone());//lock free!
+
+
+                    // 脸框
+                    faceRoi_in_raw = face_rect & raw_imageRect;
+                    cv::Mat face_raw = raw_data.im_raw(faceRoi_in_raw).clone();
+                    raw2bgr(face_raw, face_raw.rows, face_raw.cols, buffer);
+                    cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
+                    cv::resize(face_bgr, bgr_data.im_face, algorithm_size, cv::INTER_AREA);
+
+                    // 创建脸框在胸框内的mask
+                    bgr_data.chest_mask = cv::Mat();
+                    //                rawMask.setTo(1);  // 重置为 1
+                    //                rawMask(faceRoi_in_raw).setTo(0);
+                    //                cv::resize(rawMask(chestRoi_in_raw), bgr_data.chest_mask, algorithm_size, 0, 0, cv::INTER_NEAREST);
+
+                    //                if (night_flag.load(std::memory_order_acquire)) {
+                    //                    openHCG(true);
+                    //                    int exp = pid_controller.compute_new_exp(face_bgr, cv::Rect(0, 0, face_bgr.cols, face_bgr.rows),
+                    //                                                             raw_data.frame_idx, false);//不用全图
+                    //                    set_EXP(exp, pid_controller.current_brightness);
+                    //
+                    //                    bgr_data.exposure_time = exp;
+                    //                }
+                    //set_Auto_EXP();
+                    bgr_data.exposure_time = 0;
+                    video_buf_bgr.push_back(bgr_data.clone());//lock free!
+                }
             } else {
                 face_rect = cv::Rect(0, 0, 0, 0);
 //                if (!night_flag.load(std::memory_order_acquire)) {
@@ -850,7 +852,9 @@ static int thread_algorithm() {
     while (run_flag.load(std::memory_order_acquire)) {
         // check
         if (video_buf_bgr.empty()) {
-            usleep(1000); // 1 millisecond
+            usleep(20000); // 20  ms
+            IBABY_MsgBreathResp_V7 ibaby123 = {0};
+            OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
         } else {
             // calculate FPS
             double t_begin = (double) cv::getTickCount();
@@ -978,14 +982,19 @@ static int thread_algorithm() {
                     }
                 }
 
-                ibaby123.timestamp = cv::getTickCount() / cv::getTickFrequency();
+
+                auto now = std::chrono::system_clock::now();
+                auto duration = now.time_since_epoch();
+                long long timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+
+                ibaby123.timestamp = timestamp2;
                 ibaby123.fps = bgr_data.raw_FPS;
                 ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
                 ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                 ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                 unsigned char major = 24;
-                unsigned char minor = 11;
-                unsigned char patch = 25;
+                unsigned char minor = 12;
+                unsigned char patch = 2;
                 unsigned char build = 1;
                 // 打包版本号
                 unsigned int packed_version = pack_version(major, minor, patch, build);

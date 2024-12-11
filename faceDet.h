@@ -34,7 +34,7 @@
 /*custom*/
 #include "sample-common.h"
 #include "_1EuroFilter.h"
-const float face_conf = 0.2f;
+const float face_conf = 0.3f;
 
 // 结构体：用于保存人脸信息
 typedef struct face_box {

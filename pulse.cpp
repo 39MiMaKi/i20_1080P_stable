@@ -613,6 +613,7 @@ cv::Mat pulse::extract_ppg(cv::Mat& rgb_trace, const bool night_flag)
             mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
             A = mxu_Out_Mat_A.toCvMat();
 
+
             //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
             B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
             cv::scaleAdd(B, bias, A, C);

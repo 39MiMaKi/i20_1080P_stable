@@ -61,6 +61,7 @@ static int thread_NPU() {
     cv::Point2f *scores = new cv::Point2f(0.0f, 0.0f);
     cv::Point2f NPU_scores;
     bool sleep_flag = true;
+    bool bug_flag = false;
     cv::Point2f *mask_scores = new cv::Point2f(0.0f, 0.0f);
 
     mask_VoteSystem maskVoteSystem;
@@ -356,12 +357,12 @@ static int thread_NPU() {
 //            detect_face = false;
 //        }
         detect_face = true;
-        if (detect_face) {
-            /*detect face*/
-            int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
-            updateFaceBoxes(face_boxes, facedet_result);
-            ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
-        }
+
+        /*detect face*/
+        int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
+
+        updateFaceBoxes(face_boxes, facedet_result);
+        ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
         ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
         if (ret < 0) {
             printf("IMP_FrameSource_ReleaseFrame failed\n");
@@ -369,8 +370,10 @@ static int thread_NPU() {
         }
 
         best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);//是不是padding size更合适
+        //std::cout<<"track_id"<<best_face_box.track_id<<"     pre_id    "<<previous_largest_face_id<<std::endl;
 
         roi = best_face_box.face_roi;
+
         //std::cout<<"frame_idx "<<frame_idx<<std::endl;
         // 每隔 9 帧进行一次睡眠检测
         if (frame_idx % 18 == 0) {
@@ -386,7 +389,10 @@ static int thread_NPU() {
         } else {
             detect_mask = false;
         }
-        if (calculateArea(roi) != 0) {  // 检测到人脸
+
+        if (calculateArea(roi) != 0) {
+            bug_flag = false;
+            // 检测到人脸
             roi = face_filter.calculate(roi, t_now);
             cv::Rect temp_rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
             cv::Rect intersection = temp_rect & roi_rect;
@@ -405,7 +411,7 @@ static int thread_NPU() {
 
             int width = static_cast<int>(roi.x1 - roi.x0);
             int height = static_cast<int>(roi.y1 - roi.y0);
-            if (width < 55 || height < 55) {
+            if (width < 110 || height < 110) {
                 sleep_flag = false;
             } else {
                 sleep_flag = true;
@@ -483,8 +489,8 @@ static int thread_NPU() {
                 softmax(scores);
                 NPU_scores = *scores;
                 // 结束
-//                std::cout << "frame idx:" << frame_idx << "sleep_score = " << scores->x << "," << scores->y << ","
-//                          << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
+                std::cout << "frame idx:" << frame_idx << "sleep_score = " << scores->x << "," << scores->y << ","
+                          << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
             }
 
 
@@ -519,7 +525,7 @@ static int thread_NPU() {
                 /*get output*/
                 std::unique_ptr<const venus::Tensor> output_mask_ptr = model_mask->get_output(0);
                 magik::venus::memcopy(mask_scores, (void *) output_mask_ptr.get()->mudata<float>(), 2 * sizeof(float));
-                //std::cout << "Mode output scores: " << mask_scores[0] << "," << mask_scores[1] << std::endl;
+                std::cout << "Mode output scores: " << mask_scores[0] << "," << mask_scores[1] << std::endl;
                 softmax(mask_scores);
                 maskVoteSystem.updatemaskVote(*mask_scores);
                 mask_vote_score = maskVoteSystem.getCurrentVote();
@@ -543,7 +549,18 @@ static int thread_NPU() {
             }
 
         } else {
+            std::cout<<"no detectface"<<std::endl;
+            previous_largest_face_id= -1;
+            if (best_face_box.track_id == 0) {
+                {
+                    std::lock_guard <std::mutex> lock(npu_data_mutex);
+                    NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
+                    NPU_data.chest_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
+                }
+            }
+            bug_flag = true;
             roi_rect = cv::Rect(0, 0, 0, 0);
+
         }
 
 
@@ -570,6 +587,7 @@ static int thread_NPU() {
             NPU_data.vote_mask_result = mask_vote_score;
             NPU_data.scores = NPU_scores;
             NPU_data.sleep_flag = sleep_flag;
+            NPU_data.bug_flag = bug_flag;
             NPU_data.frame_idx = frame_idx;
         }
     }
@@ -836,6 +854,7 @@ static int thread_algorithm() {
     float previous_face_id = -1.0f;  // 初始化为一个无效的ID
     float vote_mask_score;
     float det;
+    bool bug_flag;
     int frame_idx;
     DataProcessor
     HRProcessor(fps * 10);
@@ -846,191 +865,199 @@ static int thread_algorithm() {
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
+
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
-#endif // LOG
+#endif // LOG   && NPU_data.bug_flag == false
     while (run_flag.load(std::memory_order_acquire)) {
-        // check
-        if (video_buf_bgr.empty()) {
-            usleep(20000); // 20  ms
-            IBABY_MsgBreathResp_V7 ibaby123 = {0};
-            OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
-        } else {
-            // calculate FPS
-            double t_begin = (double) cv::getTickCount();
 
-            // read data from buffer
-            do {
-                video_buf_bgr.pop_front(bgr_data);
-            } while (video_buf_bgr.size() > 2);
+            // check
+            if (video_buf_bgr.empty()) {
+                usleep(20000); // 20  ms
+                IBABY_MsgBreathResp_V7 ibaby123 = {0};
+                OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
+            } else {
+                 if (NPU_data.bug_flag == false) {
+                     // calculate FPS
+                     double t_begin = (double) cv::getTickCount();
 
-            if (!det_angle_flag.load(std::memory_order_acquire)) {
-                breath_info bi = bre.detect(bgr_data.im_chest, cv::Mat::ones(algorithm_size, CV_32FC1));
-                //breath_info bi = breath_info();
+                     // read data from buffer
+                     do {
+                         video_buf_bgr.pop_front(bgr_data);
+                     } while (video_buf_bgr.size() > 2);
 
-                pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
-//                pulse_info pi;
+                     if (!det_angle_flag.load(std::memory_order_acquire)) {
+                         breath_info bi = bre.detect(bgr_data.im_chest, cv::Mat::ones(algorithm_size, CV_32FC1));
+                         //breath_info bi = breath_info();
 
-                ACTProcessor.addDataPoint(bi.activity_signal.back());
-                HRProcessor.addDataPoint(pi.heartrate);
-                RRProcessor.addDataPoint(bi.breath_rates.back());
+                         pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
+                         //                pulse_info pi;
 
-                face_roi = bgr_data.face;
-                chest_roi = bgr_data.chest;
-                face_id = NPU_data.face_id;
-                vote_mask_score = bgr_data.vote_mask_score;
-                scores = NPU_data.scores;
-                sleep_flag_alg = NPU_data.sleep_flag;
-                frame_idx = bgr_data.frame_idx;
+                         ACTProcessor.addDataPoint(bi.activity_signal.back());
+                         HRProcessor.addDataPoint(pi.heartrate);
+                         RRProcessor.addDataPoint(bi.breath_rates.back());
 
-                float skin_result = skin_detection_result; // 获取肤色检测结果
+                         face_roi = bgr_data.face;
+                         chest_roi = bgr_data.chest;
+                         face_id = NPU_data.face_id;
+                         vote_mask_score = bgr_data.vote_mask_score;
+                         scores = NPU_data.scores;
+                         sleep_flag_alg = NPU_data.sleep_flag;
+                         frame_idx = bgr_data.frame_idx;
 
-                if (face_roi.empty())//这个没用了
-                {
-                    memset(&ibaby123, 0, sizeof(ibaby123));
-                } else {
+                         float skin_result = skin_detection_result; // 获取肤色检测结果
+
+                         if (face_roi.empty())//这个没用了
+                         {
+                             memset(&ibaby123, 0, sizeof(ibaby123));
+                         } else {
 
 #ifdef APP
-                    ibaby123.face_x = static_cast<float>(face_roi.x) * 0.667f;
-                    ibaby123.face_y = static_cast<float>(face_roi.y) * 0.667f;
-                    ibaby123.face_w = static_cast<float>(face_roi.width) * 0.667f;
-                    ibaby123.face_h = static_cast<float>(face_roi.height) * 0.667f;
-                    ibaby123.chest_x = static_cast<float>(chest_roi.x) * 0.667f;
-                    ibaby123.chest_y = static_cast<float>(chest_roi.y) * 0.667f;
-                    ibaby123.chest_w = static_cast<float>(chest_roi.width)  * 0.667f;
-                    ibaby123.chest_h = static_cast<float>(chest_roi.height) * 0.667f;
+                             ibaby123.face_x = static_cast<float>(face_roi.x) * 0.667f;
+                             ibaby123.face_y = static_cast<float>(face_roi.y) * 0.667f;
+                             ibaby123.face_w = static_cast<float>(face_roi.width) * 0.667f;
+                             ibaby123.face_h = static_cast<float>(face_roi.height) * 0.667f;
+                             ibaby123.chest_x = static_cast<float>(chest_roi.x) * 0.667f;
+                             ibaby123.chest_y = static_cast<float>(chest_roi.y) * 0.667f;
+                             ibaby123.chest_w = static_cast<float>(chest_roi.width)  * 0.667f;
+                             ibaby123.chest_h = static_cast<float>(chest_roi.height) * 0.667f;
 
 #else
-                    ibaby123.face_x = static_cast<float>(face_roi.x);
-                    ibaby123.face_y = static_cast<float>(face_roi.y);
-                    ibaby123.face_w = static_cast<float>(face_roi.width);
-                    ibaby123.face_h = static_cast<float>(face_roi.height);
+                             ibaby123.face_x = static_cast<float>(face_roi.x);
+                             ibaby123.face_y = static_cast<float>(face_roi.y);
+                             ibaby123.face_w = static_cast<float>(face_roi.width);
+                             ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-                    if (face_id != previous_face_id) {
-                        detector.resetVote();  // 重置投票计数
-                        previous_face_id = face_id;  // 更新previous_face_id
-                        det = 1;
-                    }
-//                    if (night_flag) {
-//                        det = 1; // 直接置为1
-//                    } else {
-//                    }
+                             if (face_id != previous_face_id) {
+                                 detector.resetVote();  // 重置投票计数
+                                 previous_face_id = face_id;  // 更新previous_face_id
+                                 det = 1;
+                             }
+                             //                    if (night_flag) {
+                             //                        det = 1; // 直接置为1
+                             //                    } else {
+                             //                    }
+                              detector.updateVote(bre.motion, pul.smoothed_ratio);
+                             float vote_live = detector.getCurrentVote();
 
-                    detector.updateVote(bre.motion, pul.smoothed_ratio);
-                    float vote_live = detector.getCurrentVote();
+                             if (vote_live == -6.0f) {
+                                 det = -1;
+                             } else if (vote_live == 2.0f) {
+                                 det = 1;
+                             }
 
-                    if (vote_live == -6.0f) {
-                        det = -1;
-                    } else if (vote_live == 2.0f) {
-                        det = 1;
-                    }
+                             ibaby123.vote = det;
 
-                    ibaby123.vote = det;
+                             if (vote_mask_score != -2) {
+                                 if (vote_mask_score > 0) {
+                                     ibaby123.is_on_bed = 1;
+                                 } else {
+                                     ibaby123.is_on_bed = 0;
+                                 }
+                             }
 
-                    if (vote_mask_score != -2) {
-                        if (vote_mask_score > 0) {
-                            ibaby123.is_on_bed = 1;
-                        } else {
-                            ibaby123.is_on_bed = 0;
-                        }
-                    }
+                             if (!bi.breath_signal.empty()) {
+                                 ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
+                                         RRProcessor.calculateAverage());
+                                 ibaby123.activity = bi.activity_signal.back();
+                                 ibaby123.bpm_pp = bi.breath_signal.back();
+                                 if (sleep_flag_alg) {
+                                     if (scores != pre_scores) {
+                                         // 找到 scores 中较大的那个数
+                                         float max_score = std::max(scores.x, scores.y);
 
-                    if (!bi.breath_signal.empty()) {
-                        ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
-                                RRProcessor.calculateAverage());
-                        ibaby123.activity = bi.activity_signal.back();
-                        ibaby123.bpm_pp = bi.breath_signal.back();
-                        if (sleep_flag_alg) {
-                            if (scores != pre_scores) {
-                                // 找到 scores 中较大的那个数
-                                float max_score = std::max(scores.x, scores.y);
+                                         if (max_score > 0.8f) {
+                                             if (frame_idx % 18 == 0) {
+                                                 voteSystem.updateVote(scores, bi.activity_signal.back());
+                                                 vote_score = voteSystem.getCurrentVote();
+                                                 pre_scores = scores;  // 更新 pre_scores 为当前 scores
+                                             }
+                                         } else {
+                                             if (frame_idx % 18 == 0) {
+                                                 voteSystem.updateAct(bi.activity_signal.back());
+                                                 vote_score = voteSystem.getCurrentVote();
+                                             }
+                                         }
+                                     }
+                                 } else {
+                                     if (frame_idx % 18 == 0) {
+                                         voteSystem.updateAct(bi.activity_signal.back());
+                                         vote_score = voteSystem.getCurrentVote();
+                                     }
+                                 }
+                                 ibaby123.avg_act = vote_score;
+                                 if (vote_score > 0.05) {
+                                     ibaby123.sleep_score = 2;
+                                 } else if (vote_score < -0.05) {
+                                     ibaby123.sleep_score = 1;
+                                 }
 
-                                if (max_score > 0.8f) {
-                                    if (frame_idx % 18 == 0) {
-                                        voteSystem.updateVote(scores, bi.activity_signal.back());
-                                        vote_score = voteSystem.getCurrentVote();
-                                        pre_scores = scores;  // 更新 pre_scores 为当前 scores
-                                    }
-                                } else {
-                                    if (frame_idx % 18 == 0) {
-                                        voteSystem.updateAct(bi.activity_signal.back());
-                                        vote_score = voteSystem.getCurrentVote();
-                                    }
-                                }
-                            }
-                        } else {
-                            if (frame_idx % 18 == 0) {
-                                voteSystem.updateAct(bi.activity_signal.back());
-                                vote_score = voteSystem.getCurrentVote();
-                            }
-                        }
-                        ibaby123.avg_act = vote_score;
-                        if (vote_score > 0.05) {
-                            ibaby123.sleep_score = 2;
-                        } else if (vote_score < -0.05) {
-                            ibaby123.sleep_score = 1;
-                        }
+                             } else {
+                                 ibaby123.bpm_pp = 0.0f;
+                             }
 
-                    } else {
-                        ibaby123.bpm_pp = 0.0f;
-                    }
-
-                    if (pi.ppg_signal.size() == 150) {
-                        ibaby123.pul_value = pi.heartrate == 0 ? pi.heartrate : int(HRProcessor.calculateAverage());
-                        memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
-                    }
-                }
-
-
-                auto now = std::chrono::system_clock::now();
-                auto duration = now.time_since_epoch();
-                double timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+                             if (pi.ppg_signal.size() == 150) {
+                                 ibaby123.pul_value = pi.heartrate == 0 ? pi.heartrate : int(HRProcessor.calculateAverage());
+                                 memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
+                             }
+                         }
 
 
-                ibaby123.timestamp = timestamp2;
+                         auto now = std::chrono::system_clock::now();
+                         auto duration = now.time_since_epoch();
+                         double timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
 
-                ibaby123.fps = bgr_data.raw_FPS;
-                ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
-                ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
-                ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
-                unsigned char major = 24;
-                unsigned char minor = 12;
-                unsigned char patch = 2;
-                unsigned char build = 1;
-                // 打包版本号
-                unsigned int packed_version = pack_version(major, minor, patch, build);
-                ibaby123.version = packed_version;
+
+                         ibaby123.timestamp = timestamp2;
+
+                         ibaby123.fps = bgr_data.raw_FPS;
+                         ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
+                         ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
+                         ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
+                         unsigned char major = 24;
+                         unsigned char minor = 12;
+                         unsigned char patch = 9;
+                         unsigned char build = 1;
+                         // 打包版本号
+                         unsigned int packed_version = pack_version(major, minor, patch, build);
+                         ibaby123.version = packed_version;
 #ifdef LOG
-                FrameData frame_data(ibaby123.bpm_value, ibaby123.pul_value, ibaby123.activity, ibaby123.sleep_score, ibaby123.is_on_bed);
-                logger.accumulateAndProcessFrameData(frame_data);
-                NotifyOverFile(logger.getAndClearProcessedFiles());
+                         FrameData frame_data(ibaby123.bpm_value, ibaby123.pul_value, ibaby123.activity, ibaby123.sleep_score, ibaby123.is_on_bed);
+                         logger.accumulateAndProcessFrameData(frame_data);
+                         NotifyOverFile(logger.getAndClearProcessedFiles());
 #endif
-            } else {
-                memset(&ibaby123, 0, sizeof(ibaby123));
-            }
+                     } else {
+                         memset(&ibaby123, 0, sizeof(ibaby123));
+                     }
 
 #ifndef APP
-            data_to_pc.frame_idx = bgr_data.frame_idx;
+                     data_to_pc.frame_idx = bgr_data.frame_idx;
 
-            memcpy(data_to_pc.im_bgr, bgr_data.im_face.data, bgr_length);
-            memcpy(&(data_to_pc.data_pack), &ibaby123, sizeof(ibaby123));
-            video_client.send_data((char *) (&data_to_pc), sizeof(data_to_pc));
+                     memcpy(data_to_pc.im_bgr, bgr_data.im_face.data, bgr_length);
+                     memcpy(&(data_to_pc.data_pack), &ibaby123, sizeof(ibaby123));
+                     video_client.send_data((char *) (&data_to_pc), sizeof(data_to_pc));
 #else
-            OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
+                     OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
 #endif
 
-            // calculate FPS
-            double t_end = (double) cv::getTickCount();
-            double t_s = (t_end - t_begin) / cv::getTickFrequency();
-            real_fps_algorithm = 1 / t_s;
-//            std::cout << "time:  " << t_s * 1000 << " ms" << std::endl;
+                     // calculate FPS
+                     double t_end = (double) cv::getTickCount();
+                     double t_s = (t_end - t_begin) / cv::getTickFrequency();
+                     real_fps_algorithm = 1 / t_s;
+                     //            std::cout << "time:  " << t_s * 1000 << " ms" << std::endl;
+                 }else {
+                     usleep(20000); // 20  ms
+                     IBABY_MsgBreathResp_V7 ibaby123 = {0};
+                     OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
+                 }
+            }
         }
-    }
 #ifndef APP
-    video_client.socket_close();
+        video_client.socket_close();
 #endif
-    return 0;
+        return 0;
+
 }
 
 int main(int argc, char *argv[]) {

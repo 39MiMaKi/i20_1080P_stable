@@ -878,7 +878,7 @@ void pulse::calc_heartrate(const cv::Mat pulse, int& heartrate, float& quality)
     int len = 5 * param.fps;
 
     //if (heartrate >= 40 && heartrate <= 120)
-    if (heartrate >= 40 && heartrate <= 180)
+    if (heartrate >= 40 && heartrate <= 240)
     {
         update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float)heartrate), heartrate_trace, len); // 3 sec
     }

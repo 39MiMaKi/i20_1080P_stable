@@ -62,7 +62,7 @@ class breath {
 public:
     breath(const cv::Size frame_size, const int fps);
 
-    breath_info detect(const cv::Mat &rgb, const cv::Mat chest_mask);
+    breath_info detect(const cv::Mat &rgb);
 
     cv::Mat plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Rect roi);
 
@@ -76,7 +76,7 @@ private:
 
     std::vector <cv::Mat> gen_y_shifts(const cv::Mat frame_pre, const cv::Mat frame_cur, const cv::Rect roi);
 
-    std::vector <cv::Mat> gen_xy_shifts(const std::deque <cv::Mat> &imbuf, const cv::Mat &chest_mask);
+    std::vector <cv::Mat> gen_xy_shifts(const std::deque <cv::Mat> &imbuf);
 
     cv::Mat gen_breath_trace(const cv::Mat dx, const cv::Mat dy);
 

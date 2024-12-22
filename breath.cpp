@@ -26,12 +26,12 @@ breath::breath(const cv::Size frame_size, const int fps) {
 }
 
 
-breath_info breath::detect(const cv::Mat &rgb, const cv::Mat chest_mask) {
+breath_info breath::detect(const cv::Mat &rgb) {
     // update frame buffer
     update_frame_buffer(rgb, imbuf);
 
     // generate local shifts
-    std::vector <cv::Mat> shifts = gen_xy_shifts(imbuf, chest_mask);
+    std::vector <cv::Mat> shifts = gen_xy_shifts(imbuf);
 
     // generate breath trace
     cv::Mat breath_trace = gen_breath_trace(shifts.at(0), shifts.at(1));
@@ -78,7 +78,7 @@ void breath::update_frame_buffer(const cv::Mat frame, std::deque <cv::Mat> &imbu
     }
 }
 
-std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, const cv::Mat &chest_mask) {
+std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf) {
     if (imbuf.size() < 2) {
 
         cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
@@ -138,7 +138,7 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf, c
         }
         */
 
-        cv::multiply(dt, chest_mask, dt);
+//        cv::multiply(dt, chest_mask, dt);
 
         cv::Mat dydy, dydt, dxdx, dxdt, dxdy;
         cv::Mat idydy, idydt, idxdx, idxdt, idxdy, idt;
@@ -335,18 +335,26 @@ cv::Mat combineXY3(const cv::Mat trace_dx, const cv::Mat trace_dy) {
     cv::reduce(trace_dy_pow, trace_dy_std, 1, cv::REDUCE_AVG);
     cv::sqrt(trace_dy_std, trace_dy_std);
 
-    static cv::Mat trace_dx_std_pow, trace_dy_std_pow;
-    cv::pow(trace_dx_std, 2, trace_dx_std_pow);
-    cv::pow(trace_dy_std, 2, trace_dy_std_pow);
-
-    static cv::Mat norm;
-    cv::add(trace_dx_std_pow, trace_dy_std_pow, norm);
-    cv::sqrt(norm, norm);
-
-    static cv::Mat Wx, Wy;
+//    static cv::Mat trace_dx_std_pow, trace_dy_std_pow;
+//    cv::pow(trace_dx_std, 2, trace_dx_std_pow);
+//    cv::pow(trace_dy_std, 2, trace_dy_std_pow);
+//
+//    static cv::Mat norm;
+//    cv::add(trace_dx_std_pow, trace_dy_std_pow, norm);
+//    cv::sqrt(norm, norm);
+//
+//    static cv::Mat Wx, Wy;
+//    norm += 1e-6;
+//    cv::divide(trace_dx_std, norm, Wx);
+//    cv::divide(trace_dy_std, norm, Wy);
+    cv::Mat norm_sq;
+    cv::add(trace_dx_std.mul(trace_dx_std), trace_dy_std.mul(trace_dy_std), norm_sq); //避免 pow 和 sqrt
+    cv::Mat norm;
+    cv::sqrt(norm_sq, norm);
     norm += 1e-6;
-    cv::divide(trace_dx_std, norm, Wx);
-    cv::divide(trace_dy_std, norm, Wy);
+    cv::Mat Wx = trace_dx_std / norm; // 广播
+    cv::Mat Wy = trace_dy_std / norm; // 广播
+
 
     static cv::Mat trace_dxdy_prod;
     cv::multiply(trace_dx_n, trace_dy_n, trace_dxdy_prod);
@@ -631,7 +639,7 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity) {
 //    float quality = (float) maxval;
 
     // check and update buffer
-    if (breathrate >= 5 && breathrate <= 100 && activity > param.activity_thr_low &&
+    if (breathrate >= 5 && breathrate <= 125 && activity > param.activity_thr_low &&
         activity < param.activity_thr_hig) // || quality > qual_thr)
     {
         update_buf(cv::Mat(1, 1, CV_32FC1, (float) breathrate), globaltrace_resprate, param.globaltrace_resprate_len,
@@ -756,12 +764,6 @@ cv::Mat breath::createA(const int framelen, const float lambda) {
 
     cv::Mat A = IDD.inv(cv::DECOMP_SVD); // cv::subtract(I, IDD.inv(cv::DECOMP_SVD), A);
 
-    // release local variables
-    D.release();
-    I.release();
-    DD.release();
-    IDD.release();
-
     return A;
 }
 
@@ -773,11 +775,6 @@ cv::Mat breath::createC(const int framelen, const float lambda_low, const float 
 
     cv::Mat C;
     cv::gemm(A_low, I - A_hig, 1, cv::Mat(), 0, C); // C = B * (eye(L) - A);
-
-    I.release();
-    A_low.release();
-    A_hig.release();
-
     return C;
 }
 

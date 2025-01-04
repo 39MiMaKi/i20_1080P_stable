@@ -7,7 +7,7 @@ pulse::pulse(const cv::Size frame_size, const int fps)
     param.win_len = fps * 3; // 3 sec//4sec
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
-    param.snr_threshold = 0.55;
+    param.snr_threshold = 0.5;
     param.ratio_threshold = 0.1; // 新增的比例阈值
     gen_bbox(frame_size.width, frame_size.height, bbox);
     hann = create_hann(param.rate_len);
@@ -878,7 +878,7 @@ void pulse::calc_heartrate(const cv::Mat pulse, int& heartrate, float& quality)
     int len = 5 * param.fps;
 
     //if (heartrate >= 40 && heartrate <= 120)
-    if (heartrate >= 40 && heartrate <= 240)
+    if (heartrate >= 30 && heartrate <= 270)
     {
         update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float)heartrate), heartrate_trace, len); // 3 sec
     }
@@ -948,9 +948,6 @@ cv::Mat pulse::gen_spectrum(const cv::Mat trace)
     cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
     cv::magnitude(tmp[0], tmp[1], fft_mag);
 
-    // release
-    tmp->release();
-
     return fft_mag;
 }
 
@@ -982,8 +979,6 @@ void pulse::bandpass(cv::Mat& trace, const float band[2])
     trace = output_trace.toCvMat();
     //cv::dft(fft_band, trace, cv::DFT_SCALE + cv::DFT_REAL_OUTPUT + cv::DFT_ROWS + cv::DFT_INVERSE);
 
-    // release
-    tmp->release();
 }
 
 

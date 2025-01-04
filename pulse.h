@@ -31,8 +31,9 @@ struct pulse_param
     //float bandpassfilt[2] = { 10, 40 }; //win=10s
     //float bandpassfilt[2] = { 5, 20 }; //win=10s
 
-    float bandpassfilt[2] = { 3, 12 }; //win=7s
-    //float bandpassfilt[2] = { 3, 12 }; //60 - 240
+//    float bandpassfilt[2] = { 3, 12 }; //win=7s
+    float bandpassfilt[2] = { 1, 15 }; //20 - 300
+    //float bandpassfilt[2] = { 3, 12 }; //60 - 240  // i20
     float overlap_ratio_min = 0.8;
     float size_ratio_max = 2;
     float size_ratio_min = 0.1;

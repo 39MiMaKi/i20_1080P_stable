@@ -121,7 +121,7 @@ static int thread_NPU() {
     model = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model->load_model(model_path.c_str());
     if (ret < 0) {
-        fprintf(stderr, "load model failed.\n");
+        fprintf(stderr, "load sleep model failed.\n");
         return NULL;
     }
 
@@ -130,7 +130,7 @@ static int thread_NPU() {
     model_mask = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model_mask->load_model(model_mask_path.c_str());
     if (ret < 0) {
-        fprintf(stderr, "load model failed.\n");
+        fprintf(stderr, "load mask model failed.\n");
         return NULL;
     }
 
@@ -567,7 +567,6 @@ static int thread_NPU() {
 //        }
 
 //        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
-
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
         int y = static_cast<int>(roi_nopad.y0);
         int width = static_cast<int>(roi_nopad.x1 - roi_nopad.x0);
@@ -625,8 +624,6 @@ static int thread_pre_proc() {
     frame_raw.raw_height = raw_size.height;
     frame_raw.raw_width = raw_size.width;
 
-    static Data_of_raw raw_data;
-
     /*wait until algorithm is ready*/
     while (algorithm_init_done_flag == false)
         usleep(1000 * 1000);
@@ -650,6 +647,7 @@ static int thread_pre_proc() {
     struct timeval now;
     gettimeofday(&last, NULL);
 
+    cv::Mat im_raw(raw_size, CV_8UC1);
     // reading
     for (int frame_idx = 0; run_flag; frame_idx++) {
         /*calculate fps*/
@@ -664,7 +662,7 @@ static int thread_pre_proc() {
                 IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
                 // 计时
                 double t1 = cv::getTickCount();
-                raw_data.im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
+                im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 
                 // 获取人脸信息
                 {
@@ -691,27 +689,27 @@ static int thread_pre_proc() {
 
                         // 胸框
                         chestRoi_in_raw = chest_rect & raw_imageRect;
-                        cv::Mat chest_raw = raw_data.im_raw(chestRoi_in_raw);
+                        cv::Mat chest_raw = im_raw(chestRoi_in_raw);
                         cv::resize(chest_raw, chest_temp, algorithm_size * 2, cv::INTER_NEAREST);
-                        raw2gray(chest_temp, chest_temp.rows, chest_temp.cols,raw_data.im_raw.cols, bgr_data.im_chest.data);  // 双指针避免拷贝
+                        raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, bgr_data.im_chest.data);
 
                         // 脸框
                         faceRoi_in_raw = face_rect & raw_imageRect;
-                        cv::Mat face_raw = raw_data.im_raw(faceRoi_in_raw);
-                        raw2bgr(face_raw, faceRoi_in_raw.height, faceRoi_in_raw.width,raw_data.im_raw.cols, buffer);  // 双指针避免拷贝
+                        cv::Mat face_raw = im_raw(faceRoi_in_raw);
+                        raw2bgr(face_raw, faceRoi_in_raw.height, faceRoi_in_raw.width,im_raw.cols, buffer);  // 双指针避免拷贝
                         cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
                         cv::resize(face_bgr, bgr_data.im_face, algorithm_size, cv::INTER_AREA);
 
-                        // 创建脸框在胸框内的mask
                         bgr_data.exposure_time = 0;
                         video_buf_bgr.push_back(bgr_data.clone());//lock free!
                     }
                 } else {
                     face_rect = cv::Rect(0, 0, 0, 0);
+                    chest_rect = cv::Rect(0, 0, 0, 0);
                 }
                 // 计时
                 double t2 = cv::getTickCount();
-                std::cout << "read time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
+//                std::cout << "read time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
             }
         } else {
             video_buf_bgr.clear();
@@ -853,8 +851,10 @@ static int thread_algorithm() {
 
                         if (vote_live == -6.0f) {
                             det = -1;
+//                            std::cout << "not live" << std::endl;
                         } else if (vote_live == 2.0f) {
                             det = 1;
+//                            std::cout << "live" << std::endl;
                         }
 
                         ibaby123.vote = det;
@@ -925,10 +925,10 @@ static int thread_algorithm() {
                     ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
                     ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                     ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
-                    unsigned char major = 24;
-                    unsigned char minor = 12;
-                    unsigned char patch = 9;
-                    unsigned char build = 1;
+                    unsigned char major = 25;
+                    unsigned char minor = 1;
+                    unsigned char patch = 4;
+                    unsigned char build = 2;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

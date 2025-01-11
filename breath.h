@@ -48,10 +48,18 @@ struct breath_param {
 
     float activity_thr_low; // activity threshold low
     float activity_thr_hig; // activity threshold high
-    int breathrate_minmax_thr; // 5 bpm contrast
     float qual_thr; // 5;
     float chestroi_thr;
     float chest_present_thr; // 2 min
+
+    int max_breathrate = 270;
+    int min_breathrate = 30;
+    int max_activity = 10;
+    int breathrate_minmax_thr = 5;
+
+    int breath_signal_len;
+    int activity_signal_len;
+    int breathrate_len;
 
     std::vector <cv::Rect> bbox;
     std::vector<mxu::Rect> mxu_bbox;

@@ -31,8 +31,8 @@ struct pulse_param
     //float bandpassfilt[2] = { 10, 40 }; //win=10s
     //float bandpassfilt[2] = { 5, 20 }; //win=10s
 
-    float bandpassfilt[2] = { 2, 14 }; //40 - 280
-    //float bandpassfilt[2] = { 3, 12 }; //60 - 240  // i20
+//    float bandpassfilt[2] = { 2, 13 }; //40 - 280
+    float bandpassfilt[2] = { 3, 12 }; //60 - 240  // i20
     float overlap_ratio_min = 0.8;
     float size_ratio_max = 2;
     float size_ratio_min = 0.1;
@@ -48,7 +48,7 @@ struct pulse_param
     float ratio_threshold = 0.1; // 新增的比例阈值
     int max_heartrate = 270;
     int min_heartrate = 30;
-    int max_heartrate_diff = 10;
+    int max_heartrate_diff = 5;
 };
 class pulse
 {

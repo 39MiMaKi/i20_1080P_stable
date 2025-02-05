@@ -10,10 +10,10 @@ breath::breath(const cv::Size frame_size, const int fps) {
     param.localtrace_resp_len = 15 * fps; // 15 sec length
     param.localtrace_acti_len = 10 * fps; // 10 sec length
 
-    param.detrend_mat = createC(param.motion_len, 1, 100);
+    param.detrend_mat = createC(param.motion_len, 0.1, 1000);
     param.hann = create_hann(param.localtrace_resp_len);
 
-    param.globaltrace_resprate_len = fps * 3; // 3-sec buffer
+    param.globaltrace_resprate_len = fps * 5; // 5-sec buffer
     param.globaltrace_activity_len = fps * 1; // 3-sec buffer
 
     param.activity_thr_low = 0.1; // activity threshold low

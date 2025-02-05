@@ -933,8 +933,8 @@ static int thread_algorithm() {
                     ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 1;
-                    unsigned char patch = 11;
-                    unsigned char build = 1;
+                    unsigned char patch = 22;
+                    unsigned char build = 2;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

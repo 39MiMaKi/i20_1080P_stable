@@ -6,7 +6,7 @@ pulse::pulse(const cv::Size frame_size, const int fps) {
     param.win_len = fps * 3; // 3 sec//4sec
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
-    param.heartrate_buffer_len = fps * 5;
+    param.heartrate_buffer_len = fps * 10;
     gen_bbox(frame_size.width, frame_size.height, bbox);
 //    hann = create_hann(param.rate_len);
 }

@@ -234,7 +234,7 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-                set_Auto_EXP();//防止过曝欠曝导致检测不到
+                //set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
 
@@ -277,10 +277,10 @@ static int thread_NPU() {
                     best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);
 
                 //不等冷却 直接传出去
-                roi = best_face_box.face_roi;
+               roi = best_face_box.face_roi;
+//                roi = {400,400,800,600};
                 if (calculateArea(roi) != 0) {
                     roi = face_filter.calculate(roi, t_now);
-
                     int x = static_cast<int>(roi.x0);//npu的分辨率是960*540
                     int y = static_cast<int>(roi.y0);
                     int width = static_cast<int>(roi.x1 - roi.x0);
@@ -373,7 +373,7 @@ static int thread_NPU() {
         //std::cout<<"track_id"<<best_face_box.track_id<<"     pre_id    "<<previous_largest_face_id<<std::endl;
 
         roi = best_face_box.face_roi;
-
+//        roi = {400,400,600,600};
         //std::cout<<"frame_idx "<<frame_idx<<std::endl;
         // 每隔 9 帧进行一次睡眠检测
         if (frame_idx % 18 == 0) {
@@ -530,16 +530,16 @@ static int thread_NPU() {
                 maskVoteSystem.updatemaskVote(*mask_scores);
                 mask_vote_score = maskVoteSystem.getCurrentVote();
 
-//                std::ostringstream face_filename;
-//                face_filename << "/opt/sd/data2/img/face_" << frame_counter << ".jpg";
-//
-//                // 保存人脸区域图像到 SD 卡
+                std::ostringstream face_filename;
+                face_filename << "/opt/sd/data2/img/face_" << frame_counter << ".jpg";
+
+                // 保存人脸区域图像到 SD 卡
 //                if (cv::imwrite(face_filename.str(), gray_image)) {
 //                    std::cout << "Face image saved successfully to " << face_filename.str() << std::endl;
 //                } else {
 //                    std::cerr << "Failed to save face image" << std::endl;
 //                }
-                // 结束
+//
 //                if (mask_scores->x > 0.8f || mask_scores->y > 0.8f) {
 //                    std::cout << "frame idx:" << frame_idx << " mask_score = " << mask_scores->x << ","
 //                              << mask_scores->y
@@ -572,14 +572,17 @@ static int thread_NPU() {
         int y = static_cast<int>(roi_nopad.y0);
         int width = static_cast<int>(roi_nopad.x1 - roi_nopad.x0);
         int height = static_cast<int>(roi_nopad.y1 - roi_nopad.y0);//这里是按照大图算的坐标，得换算回去
+
         cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
+
 
         // 当你想写入或读取NPU_data时：
         {
             std::lock_guard <std::mutex> lock(npu_data_mutex);
             NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
                                          face_roi.height * 2);//960 -> 1080
+
             NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
                                           chest_roi.height * 2);//960 -> 1080
             NPU_data.face_id = previous_largest_face_id;
@@ -589,6 +592,7 @@ static int thread_NPU() {
             NPU_data.sleep_flag = sleep_flag;
             NPU_data.bug_flag = bug_flag;
             NPU_data.frame_idx = frame_idx;
+
         }
     }
 
@@ -722,9 +726,21 @@ static int thread_pre_proc() {
                 std::lock_guard <std::mutex> lock(npu_data_mutex);
                 face_roi = NPU_data.face_ROI;
                 chest_roi = NPU_data.chest_ROI;
+
                 votescore = NPU_data.vote_result;
                 vote_mask_score = NPU_data.vote_mask_result;
                 frame_idx = NPU_data.frame_idx;
+//                std::cout << "face_roi: ("
+//                          << face_roi.x << ", "
+//                          << face_roi.y << ", "
+//                          << face_roi.width << ", "
+//                          << face_roi.height << ")" << std::endl;
+//
+//                std::cout << "NPU_data.chest_ROI: ("
+//                          << chest_roi.x << ", "
+//                          << chest_roi.y << ", "
+//                          << chest_roi.width << ", "
+//                          << chest_roi.height << ")" << std::endl;
             }
             if (!face_roi.empty()) {
                 face_rect = adjust_rect(face_rect, face_roi, raw_size);
@@ -812,6 +828,24 @@ static int thread_pre_proc() {
     return 0;
 }
 
+// 检查时间是否超过指定的年月日时分
+bool isTimeExceeded(int year, int month, int day, int hour, int minute) {
+    // 获取当前时间
+    std::time_t current_time = std::time(nullptr);
+    std::tm expiration_time = {};
+    expiration_time.tm_year = year - 1900; // 年份需要从1900开始
+    expiration_time.tm_mon = month - 1;   // 月份需要从0开始
+    expiration_time.tm_mday = day;
+    expiration_time.tm_hour = hour;
+    expiration_time.tm_min = minute;
+    expiration_time.tm_sec = 0;
+
+    // 转换为时间戳
+    std::time_t expiration_timestamp = std::mktime(&expiration_time);
+
+    return current_time > expiration_timestamp;
+}
+
 
 static int thread_algorithm() {
     /*set CPU affinity*/
@@ -870,9 +904,25 @@ static int thread_algorithm() {
     DataLogger logger("/mnt/sd/log/");
 #endif // LOG   && NPU_data.bug_flag == false
     while (run_flag.load(std::memory_order_acquire)) {
+// 目标年月日时分，可以手动填写
+        int target_year = 2028;
+        int target_month = 7;
+        int target_day = 16;
+        int target_hour = 01;   // 24小时制
+        int target_minute = 01;
 
+// 检查时间
+        if (isTimeExceeded(target_year, target_month, target_day, target_hour, target_minute)) {
+            std::cerr << "Program has expired. Exiting..." << std::endl;
+
+            // 如果需要自毁操作，可以在这里实现，如删除自身文件
+            // std::remove(argv[0]); // 删除当前执行文件，需确保文件系统支持
+            //exit(0);
+            return 0;
+        }
             // check
-            if (video_buf_bgr.empty()) {
+//            if (video_buf_bgr.empty()) {
+            if (det_angle_flag.load(std::memory_order_acquire)){
                 usleep(20000); // 20  ms
                 IBABY_MsgBreathResp_V7 ibaby123 = {0};
                 OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
@@ -950,9 +1000,9 @@ static int thread_algorithm() {
                              ibaby123.vote = det;
 
                              if (vote_mask_score != -2) {
-                                 if (vote_mask_score > 0) {
+                                 if (vote_mask_score > 0.02) {
                                      ibaby123.is_on_bed = 1;
-                                 } else {
+                                 } else if(vote_mask_score < -0.02){
                                      ibaby123.is_on_bed = 0;
                                  }
                              }
@@ -1015,9 +1065,9 @@ static int thread_algorithm() {
                          ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
                          ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                          ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
-                         unsigned char major = 24;
-                         unsigned char minor = 12;
-                         unsigned char patch = 9;
+                         unsigned char major = 25;
+                         unsigned char minor = 02;
+                         unsigned char patch = 18;
                          unsigned char build = 1;
                          // 打包版本号
                          unsigned int packed_version = pack_version(major, minor, patch, build);
@@ -1052,6 +1102,7 @@ static int thread_algorithm() {
                      OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
                  }
             }
+
         }
 #ifndef APP
         video_client.socket_close();

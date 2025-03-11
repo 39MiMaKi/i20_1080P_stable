@@ -101,13 +101,12 @@ struct Data_of_raw {
     }
 };
 
-lock_free_queue<Data_of_raw> video_buf_raw;//read to preproc
+//lock_free_queue<Data_of_raw> video_buf_raw;//read to preproc
 
 /*This structure is used to transfer data between pre_proc and algorithm threads*/
 struct Data_of_bgr {
     cv::Mat im_face;
     cv::Mat im_chest;
-    cv::Mat chest_mask;
     float raw_FPS;
     int frame_idx;
     cv::Rect face;
@@ -118,7 +117,7 @@ struct Data_of_bgr {
 
     // 默认构造函数
     Data_of_bgr()
-            : im_face(), im_chest(), chest_mask(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),vote_mask_score(0.0f),
+            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),vote_mask_score(0.0f),
               exposure_time(0) {}
 
     // 深拷贝方法
@@ -126,7 +125,6 @@ struct Data_of_bgr {
         Data_of_bgr copy;
         copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
         copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
-        copy.chest_mask = this->chest_mask.clone();    // 深拷贝 cv::Mat
         copy.raw_FPS = this->raw_FPS;
         copy.frame_idx = this->frame_idx;
         copy.face = this->face;  // 深拷贝 cv::Rect
@@ -240,10 +238,11 @@ private:
 
 public:
     void updateVote(const float motion,const float smoothed_ratio) {
-        // 根据点的x和y值更新投票
-        if (motion<8 && smoothed_ratio < 0.02) {
+        if (motion<8 && smoothed_ratio < 0.01) {
+//            std::cout << "subtract -----------------------" << std::endl;
             currentVote = std::max(currentVote - 0.02f, -6.0f);
         } else{
+//            std::cout << "smoothed_ratio     " << smoothed_ratio << std::endl;
             currentVote = std::min(currentVote + 0.01f, 2.0f);
         }
     }
@@ -299,11 +298,11 @@ private:
 };
 
 // 将RAW数据转换为BGR图像
-inline void raw2bgr(cv::Mat src, int rows, int cols, uchar *dst) {
-    for (int y = 0, i = 0; y < (rows >> 1); y++) {
-        uchar *S = src.data + ((cols * y) << 1);
-        uchar *nextS = S + cols;
-        for (int x = 0; x < (cols >> 1); x++) {
+inline void raw2bgr(cv::Mat src, int roi_rows, int roi_cols, int img_cols, uchar *dst) {
+    for (int y = 0, i = 0; y < (roi_rows >> 1); y++) {
+        uchar *S = src.data + ((img_cols * y) << 1);
+        uchar *nextS = S + img_cols;
+        for (int x = 0; x < (roi_cols >> 1); x++) {
             int index = x << 1;
             uchar r = nextS[index + 1];
             uchar g1 = S[index + 1];

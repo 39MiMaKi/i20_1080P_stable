@@ -362,12 +362,20 @@ void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate, float &quality) 
 
     double min_hr = -1, max_hr = -1;
     cv::minMaxIdx(heartrate_trace, &min_hr, &max_hr);
+//    int mean_hr = (int) cv::mean(heartrate_trace)[0];
+
+    cv::Scalar hr_std, hr_mean;
 
     // calculate average heart rate
     if (heartrate_trace.empty()) {
         heartrate = 0;
     } else {  // max_hr - min_hr < 10
-        heartrate = (int) (max_hr - min_hr) < param.max_heartrate_diff ? (int) cv::mean(heartrate_trace)[0] : 0;
+//        heartrate = (int) (max_hr - min_hr) < param.max_heartrate_diff ? (int) mean_hr : 0;
+        cv::meanStdDev(heartrate_trace, hr_mean, hr_std);
+        if (hr_std[0] < param.max_heartrate_diff)
+            heartrate = (int) hr_mean[0];
+        else
+            heartrate = 0;
     }
 }
 

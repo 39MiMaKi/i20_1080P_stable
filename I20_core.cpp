@@ -863,7 +863,7 @@ static int thread_algorithm() {
 //                            std::cout << "live" << std::endl;
                         }
 
-                        ibaby123.vote = det;
+                        ibaby123.vote = det;  // 1为活体，-1为非活体
 
                         if (vote_mask_score != -2) {
                             if (vote_mask_score > 0) {
@@ -932,9 +932,9 @@ static int thread_algorithm() {
                     ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                     ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
-                    unsigned char minor = 1;
-                    unsigned char patch = 22;
-                    unsigned char build = 2;
+                    unsigned char minor = 3;
+                    unsigned char patch = 14;
+                    unsigned char build = 1;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

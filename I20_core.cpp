@@ -786,7 +786,8 @@ static int thread_algorithm() {
     while (run_flag.load(std::memory_order_acquire)) {
 
         // check
-        if (video_buf_bgr.empty()) {
+//        if (video_buf_bgr.empty()) {
+            if (det_angle_flag.load(std::memory_order_acquire)){
             usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V7 ibaby123 = {0};
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
@@ -865,13 +866,13 @@ static int thread_algorithm() {
 
                         ibaby123.vote = det;  // 1为活体，-1为非活体
 
-                        if (vote_mask_score != -2) {
-                            if (vote_mask_score > 0) {
-                                ibaby123.is_on_bed = 1;
-                            } else {
-                                ibaby123.is_on_bed = 0;
-                            }
-                        }
+                             if (vote_mask_score != -2) {
+                                 if (vote_mask_score > 0.02) {
+                                     ibaby123.is_on_bed = 1;
+                                 } else if(vote_mask_score < -0.02){
+                                     ibaby123.is_on_bed = 0;
+                                 }
+                             }
 
                         if (!bi.breath_signal.empty()) {
                             ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
@@ -934,7 +935,7 @@ static int thread_algorithm() {
                     unsigned char major = 25;
                     unsigned char minor = 3;
                     unsigned char patch = 14;
-                    unsigned char build = 1;
+                    unsigned char build = 2;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

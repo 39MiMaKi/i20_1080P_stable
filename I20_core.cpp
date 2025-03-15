@@ -175,7 +175,6 @@ static int thread_NPU() {
     int frame_counter = 0; // 用于计数帧号
     for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
         /*check rotation angle*/
-//        best_face_box.track_id = previous_largest_face_id;
         if (best_face_box.track_id != previous_largest_face_id) {
             std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
                       << std::endl;
@@ -281,7 +280,6 @@ static int thread_NPU() {
                 roi = best_face_box.face_roi;
                 if (calculateArea(roi) != 0) {
                     roi = face_filter.calculate(roi, t_now);
-
                     int x = static_cast<int>(roi.x0);//npu的分辨率是960*540
                     int y = static_cast<int>(roi.y0);
                     int width = static_cast<int>(roi.x1 - roi.x0);
@@ -390,11 +388,6 @@ static int thread_NPU() {
         } else {
             detect_mask = false;
         }
-
-        // 固定
-//        roi = {400,400,600,600};
-//        det_angle_flag.store(false, std::memory_order_release);
-        //
 
         if (calculateArea(roi) != 0) {
             bug_flag = false;

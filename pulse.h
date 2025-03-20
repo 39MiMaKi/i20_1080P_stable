@@ -55,8 +55,9 @@ class pulse
 public:
     //pulse(const cv::Size frame_size, const int fps);
     pulse(const cv::Size frame_size, const int fps);
-    pulse_info	detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag);
+    pulse_info	detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag,const float face_id);
     std::vector<cv::Rect> bbox, bbox_select, bbox_topK_bgr, bbox_topK_g;
+    float previous_face_id = -1.0f;
 
     pulse_param param;
     cv::Mat		PPG_bgr;
@@ -68,7 +69,7 @@ private:
     void		concatenate(const cv::Mat val, cv::Mat& trace, int len);
     cv::Vec3f	get_bbox_sum(const cv::Mat mat, int x1, int y1, int x2, int y2);
 
-    void		calc_heartrate(const cv::Mat pulse, int& heartrate, float& quality);
+    void		calc_heartrate(const cv::Mat pulse, int& heartrate, float face_id);
 
     cv::Mat   extract_ppg(cv::Mat& rgb_trace, const bool night_flag);
     cv::Mat		gen_snr(const cv::Mat trace);

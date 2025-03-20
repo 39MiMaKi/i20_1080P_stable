@@ -801,10 +801,11 @@ static int thread_algorithm() {
                 } while (video_buf_bgr.size() > 2);
 
                 if (!det_angle_flag.load(std::memory_order_acquire)) {
+                    face_id = NPU_data.face_id;
                     breath_info bi = bre.detect(bgr_data.im_chest);
                     //breath_info bi = breath_info();
 
-                    pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
+                    pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag,face_id);
                     //                pulse_info pi;
 
                     ACTProcessor.addDataPoint(bi.activity_signal.back());
@@ -813,7 +814,7 @@ static int thread_algorithm() {
 
                     face_roi = bgr_data.face;
                     chest_roi = bgr_data.chest;
-                    face_id = NPU_data.face_id;
+
                     vote_mask_score = bgr_data.vote_mask_score;
                     scores = NPU_data.scores;
                     sleep_flag_alg = NPU_data.sleep_flag;
@@ -914,7 +915,8 @@ static int thread_algorithm() {
                         }
 
                         if (pi.ppg_signal.size() == 150) {
-                            ibaby123.pul_value = pi.heartrate == 0 ? pi.heartrate : int(HRProcessor.calculateAverage());
+                            //ibaby123.pul_value = pi.heartrate == 0 ? pi.heartrate : int(HRProcessor.calculateAverage());
+                            ibaby123.pul_value = pi.heartrate;
                             memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
                         }
                     }
@@ -932,9 +934,9 @@ static int thread_algorithm() {
                     ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
                     ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
-                    unsigned char minor = 1;
-                    unsigned char patch = 22;
-                    unsigned char build = 2;
+                    unsigned char minor = 3;
+                    unsigned char patch = 20;
+                    unsigned char build = 1;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

@@ -46,8 +46,8 @@ struct pulse_param
     int heartrate_buffer_len;
     float snr_threshold = 0.5;
     float ratio_threshold = 0.1; // 新增的比例阈值
-    int max_heartrate = 270;
-    int min_heartrate = 30;
+    int max_heartrate = 180;
+    int min_heartrate = 40;
     int max_heartrate_diff = 5;
 };
 class pulse

@@ -222,9 +222,9 @@ public:
         // 只有x或y其中一边超过0.8才纳入更新投票
         if (point.x > 0.8f || point.y > 0.8f) {
             if (point.x > point.y) {
-                currentVote = std::max(currentVote - 0.01f, -0.1f);
+                currentVote = std::max(currentVote - 0.01f, -0.03f);
             } else if (point.x < point.y) {
-                currentVote = std::min(currentVote + 0.01f, 0.1f);
+                currentVote = std::min(currentVote + 0.01f, 0.03f);
             } // 如果x=y，则不做任何事情（即增加0）
         }
     }
@@ -238,8 +238,8 @@ private:
 
 public:
     void updateVote(const float motion,const float smoothed_ratio) {
-        if (motion<8 && smoothed_ratio < 0.01) {
-//            std::cout << "subtract -----------------------" << std::endl;
+        // 根据点的x和y值更新投票
+        if (motion<8 && smoothed_ratio < 0.02) {
             currentVote = std::max(currentVote - 0.02f, -6.0f);
         } else{
 //            std::cout << "smoothed_ratio     " << smoothed_ratio << std::endl;

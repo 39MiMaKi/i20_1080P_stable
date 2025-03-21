@@ -456,12 +456,17 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity) {
 
     if (globaltrace_resprate.cols == param.globaltrace_resprate_len) {
         // check resprate buffer contrast (max-min)
-        double min_breathrate = -1, max_breathrate = -1;
-        cv::minMaxIdx(globaltrace_resprate, &min_breathrate, &max_breathrate);
-        int breathrate_dif = (int) (max_breathrate - min_breathrate);
-
+//        double min_breathrate = -1, max_breathrate = -1;
+//        cv::minMaxIdx(globaltrace_resprate, &min_breathrate, &max_breathrate);
+//        int breathrate_dif = (int) (max_breathrate - min_breathrate);
         // calculate average respiratory rate
-        breathrate = breathrate_dif < param.breathrate_minmax_thr ? (int) cv::mean(globaltrace_resprate)[0] : 0;
+//        breathrate = breathrate_dif < param.breathrate_minmax_thr ? (int) cv::mean(globaltrace_resprate)[0] : 0;
+        cv::Scalar breathrate_std, breathrate_mean;
+        cv::meanStdDev(globaltrace_resprate, breathrate_mean, breathrate_std);
+        if (breathrate_std[0] <= param.breathrate_minmax_thr)
+            breathrate = (int) breathrate_mean[0];
+        else
+            breathrate = 0;
     }
     return breathrate;
 }

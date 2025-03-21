@@ -89,7 +89,7 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
         overlap_add(ppg_bgr, PPG_bgr, param.rate_len);
 
         // calculate HR and Q
-        calc_heartrate(PPG_bgr, pi.heartrate, face_id);
+        calc_heartrate(PPG_bgr, pi.heartrate, face_id,pi.ppg_qual);
         pi.ppg_signal = (std::vector < float > )(PPG_bgr.reshape(1, 1));
     }
 
@@ -326,43 +326,47 @@ void pulse::overlap_add(const std::vector<float> val, std::vector<float> &buf, i
         }
     }
 }
-double calculateWeightedStd(const std::unordered_map<int, int>& peak_counts) {
-    std::vector<int> expanded_data;
 
 
-    for (const auto& peak : peak_counts) {
-        int peak_value = peak.first;
-        int count = peak.second;
+void customCalcHistv2(const std::vector<int>& data, const std::vector<float>& quality_data, std::vector<int>& hist, std::vector<float>& quality_sum, int bins, int min_range, int max_range) {
+    // Calculate the width of each bin
+    float bin_width = static_cast<float>(max_range - min_range) / bins;
 
-        // 将 peak_value 添加 count 次到 expanded_data
-        for (int i = 0; i < count; ++i) {
-            expanded_data.push_back(peak_value);
+    // Initialize the histogram and quality sum accumulator
+    hist.resize(bins, 0);
+    quality_sum.resize(bins, 0.0f);
+
+    // Iterate through data and categorize into corresponding bins
+    for (int i = 0; i < data.size(); ++i) {
+        int value = data[i];
+        float quality = quality_data[i]; // Get the quality for this heart rate
+
+        // If the value is within the valid range
+        if (value >= min_range && value <= max_range) {
+            // Calculate which bin it belongs to
+            int bin_index = static_cast<int>((value - min_range) / bin_width);
+            // Prevent exceeding the upper bound of the bins
+            if (bin_index == bins) {
+                bin_index--;
+            }
+            // Increment the corresponding bin's count
+            hist[bin_index]++;
+            // Add the quality to the corresponding bin
+            quality_sum[bin_index] += quality;
         }
     }
-
-    // 计算标准差
-    double mean = 0;
-    for (int value : expanded_data) {
-        mean += value;
-    }
-    mean /= expanded_data.size();
-
-    double variance = 0;
-    for (int value : expanded_data) {
-        variance += std::pow(value - mean, 2);
-    }
-    variance /= expanded_data.size();
-
-    return std::sqrt(variance);
 }
-void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate, float face_id) {
+
+void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate, float face_id, float& quality) {
     if (pulse.empty()) {
         heartrate = 0;
         return;
     }
+    float max_count = 0;
     if (face_id != previous_face_id) {
-        // 如果不同，清空 heartrate_trace
+// 如果不同，清空 heartrate_trace
         heartrate_trace.release();  // 或者你可以使用 heartrate_trace = cv::Mat(); 来清空
+        max_count = 0;
         std::cout << "Face ID changed, clearing heartrate trace." << std::endl;
     }
     previous_face_id = face_id;
@@ -382,125 +386,75 @@ void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate, float face_id) {
     double maxval = 0;
     cv::minMaxIdx(spec.t(), 0, &maxval, 0, &rate);
     heartrate = rate;
-    int max_count = 0;
+
+    // pulse quality
+    quality = (float)maxval / (cv::sum(spec).val[0] - maxval);
+
+
     int max_bin_index = -1;
+    int max_bin_lower = 0;
+    int max_bin_upper = 0;
     int avg_in_max_bin = 0;
-    int bins_above_10_count = 0;
-    std::vector<float> values_in_max_bin;
-    std::vector<int> peaks;
-    std::unordered_map<int, int> peak_counts;
     double stdev = 0;
-        if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate) {
-            int bins = 80;
-            cv::Mat hist;
-            int histSize[] = {bins};
-            float hrRange[] = {float(param.min_heartrate), float(param.max_heartrate)};
-            const float* ranges[] = {hrRange};
-            cv::calcHist(&heartrate_trace, 1, 0, cv::Mat(), hist, 1, histSize, ranges);
+    if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate) {
+        update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float)heartrate), heartrate_trace, param.heartrate_buffer_len);
+        update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float)quality), quality_trace, param.heartrate_buffer_len);
+        int bins = 80;
+        std::vector<int> hist; // Store histogram counts
+        std::vector<float> quality_sum; // Store cumulative quality values per bin
+        float hrRange[] = {float(param.min_heartrate), float(param.max_heartrate)};
+        const float* ranges[] = {hrRange};
+        customCalcHistv2(heartrate_trace, quality_trace, hist, quality_sum, bins, param.min_heartrate, param.max_heartrate);
 
-            int hist_w = 2200;
-            int hist_h = 500;
-            int bin_w = cvRound((double) hist_w / bins);
-            cv::Mat histImage(hist_h, hist_w, CV_8UC1, cv::Scalar(0));
+        int hist_w = 2400;
+        int hist_h = 500;
+        int bin_w = cvRound((double) hist_w / bins);
+        cv::Mat histImage(hist_h, hist_w, CV_8UC1, cv::Scalar(0));
 
-            double max_val = 0;
-            cv::minMaxLoc(hist, 0, &max_val);
+        double max_val = 0;
+        auto max_it = std::max_element(hist.begin(), hist.end());
+        max_val = *max_it;
+        int maxBinIndex = std::distance(hist.begin(), max_it);
 
-            int maxBinIndex = 0;
-            for (int i = 1; i < bins; i++) {
-                if (hist.at<float>(i) > hist.at<float>(maxBinIndex)) {
-                    maxBinIndex = i;
-                }
 
+        std::vector<float> values_in_max_bin;
+
+        for (int i = 1; i < bins; i++) {
+            int bin_value = cvRound(param.min_heartrate + i * (param.max_heartrate - param.min_heartrate) / bins);
+            int bin_count = hist[i];
+            float bin_quality_sum = quality_sum[i];  // Get the total quality for this bin
+
+            // Find the bin with maximum quality
+            if (bin_quality_sum > max_count) {
+                max_count = bin_quality_sum;
+                max_bin_index = i;
             }
 
-            int maxBinRangeStart = cvRound(hrRange[0] + maxBinIndex * (hrRange[1] - hrRange[0]) / bins);
-            int maxBinRangeEnd = cvRound(hrRange[0] + (maxBinIndex + 1) * (hrRange[1] - hrRange[0]) / bins);
-                     std::vector<float> values_in_max_bin;
+            max_bin_lower = param.min_heartrate + max_bin_index  * (param.max_heartrate - param.min_heartrate) / bins;
+            max_bin_upper = param.min_heartrate + (max_bin_index + 1) * (param.max_heartrate - param.min_heartrate) / bins;
 
             for (int i = 0; i < heartrate_trace.cols; ++i) {
                 float value = heartrate_trace.at<float>(0, i);
-                if (value >= maxBinRangeStart && value <= maxBinRangeEnd) {
+                if (value >= (float)max_bin_lower && value <= (float)max_bin_upper) {
                     values_in_max_bin.push_back(value);
                 }
             }
-
-
             if (!values_in_max_bin.empty()) {
                 avg_in_max_bin = std::accumulate(values_in_max_bin.begin(), values_in_max_bin.end(), 0.0f) / values_in_max_bin.size();
 
             }
 
-            update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float)heartrate), heartrate_trace, param.heartrate_buffer_len);
-
-            for (int i = 0; i < bins; i++) {
-
-                int bin_value = cvRound(hrRange[0] + i * (hrRange[1] - hrRange[0]) / bins);
-                int bin_count = cvRound(hist.at<float>(i));
-
-//                if (bin_count > max_count) {
-//                    max_count = bin_count;
-//                    max_bin_index = i;
-//                    peaks.push_back(bin_value);
-//                }
-//
-//                if (peaks.size() > 1) {
-//                    double mean = std::accumulate(peaks.begin(), peaks.end(), 0.0) / peaks.size();
-//                    double sq_sum = std::inner_product(peaks.begin(), peaks.end(), peaks.begin(), 0.0);
-//                    stdev = std::sqrt(sq_sum / peaks.size() - mean * mean);
-//                    //std::cout << "Standard deviation of the peaks' heart rate values: " << stdev << std::endl;
-//                }
-                if (bin_count > 10) {
-                    // 如果该峰值已经存在于 peak_counts 中，增加计数
-                    if (peak_counts.find(bin_value) != peak_counts.end()) {
-                        peak_counts[bin_value] += bin_count;
-                    } else {
-                        // 如果该峰值没有出现在 peak_counts 中，则新增
-                        peak_counts[bin_value] = bin_count;
-                    }
-
-
-                    if (peak_counts[bin_value] > 10) {
-                        if (std::find(peaks.begin(), peaks.end(), bin_value) == peaks.end()) {
-                            peaks.push_back(bin_value);
-                        }
-                    }
-
-                }
-
-                if (bin_count > 10) {
-                    bins_above_10_count++;
-                }
-
-            }
-            // 输出当前的 peaks
-            std::ostringstream oss;
-            for (int i = 0; i < peaks.size(); ++i) {
-                int peak_value = peaks[i];
-                int peak_count = peak_counts[peak_value];  // 获取该峰值的计数
-
-                oss << peak_value << "（" << peak_count << "）";  // 输出峰值和对应的计数
-
-                if (i != peaks.size() - 1) {
-                    oss << ", ";  // 添加逗号和空格，除了最后一个元素
-                }
-            }
-            //std::cout << "Peak values: " << oss.str() << std::endl;
-
-            stdev = calculateWeightedStd(peak_counts);
-            // 输出标准差
-            //std::cout << "Calculated standard deviation of peaks: " << stdev << std::endl;
         }
 
+    }
+    //std::cout<<"max_quality:"<<max_count<<std::endl;
 
-    if (heartrate_trace.empty() ||stdev >8) {
-         heartrate = 0;
-    } else {  // max_hr - min_hr < 10
+    if (max_count < 2) {
+        heartrate = 0;
+    } else {
         heartrate = avg_in_max_bin;
     }
-
 }
-
 void pulse::update_rate_trace(const cv::Mat val, cv::Mat &trace, int len) {
     if (val.empty()) return;
 

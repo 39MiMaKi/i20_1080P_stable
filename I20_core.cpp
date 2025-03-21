@@ -417,7 +417,7 @@ static int thread_NPU() {
 
             int width = static_cast<int>(roi.x1 - roi.x0);
             int height = static_cast<int>(roi.y1 - roi.y0);
-            if (width < 110 || height < 110) {
+            if (width < 55 || height < 55) {
                 sleep_flag = false;
             } else {
                 sleep_flag = true;
@@ -777,8 +777,17 @@ static int thread_algorithm() {
     DataProcessor
     ACTProcessor(fps * 5);
 
-    algorithm_init_done_flag.store(true, std::memory_order_release);
 
+    IMPISPGETRawiConfig frame_raw;
+    memset(&frame_raw, 0, sizeof(frame_raw));
+    frame_raw.raw_bit = 8;
+    frame_raw.raw_height = raw_size.height;
+    frame_raw.raw_width = raw_size.width;
+    cv::Mat chest_temp(algorithm_size, CV_8UC1);
+    cv::Mat im_raw(raw_size, CV_8UC1);
+
+
+    algorithm_init_done_flag.store(true, std::memory_order_release);
 
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
@@ -786,7 +795,7 @@ static int thread_algorithm() {
     while (run_flag.load(std::memory_order_acquire)) {
 
         // check
-        if (video_buf_bgr.empty()) {
+        if (det_angle_flag.load(std::memory_order_acquire)){  // 无人脸
             usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V7 ibaby123 = {0};
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
@@ -849,28 +858,25 @@ static int thread_algorithm() {
                             previous_face_id = face_id;  // 更新previous_face_id
                             det = 1;
                         }
-                        //                    if (night_flag) {
-                        //                        det = 1; // 直接置为1
-                        //                    } else {
-                        //                    }
+
                         detector.updateVote(bre.motion, pul.smoothed_ratio);
                         float vote_live = detector.getCurrentVote();
 
                         if (vote_live == -6.0f) {
-                            det = -1;
+                            det = LIVE_NOT_LIVE;
 //                            std::cout << "not live" << std::endl;
                         } else if (vote_live == 2.0f) {
-                            det = 1;
+                            det = LIVE_LIVE;
 //                            std::cout << "live" << std::endl;
                         }
 
                         ibaby123.vote = det;
 
                         if (vote_mask_score != -2) {
-                            if (vote_mask_score > 0) {
-                                ibaby123.is_on_bed = 1;
-                            } else {
-                                ibaby123.is_on_bed = 0;
+                            if (vote_mask_score > 0.02) {
+                                ibaby123.is_on_bed = MASK_COVERED;
+                            } else if(vote_mask_score < -0.02){
+                                ibaby123.is_on_bed = MASK_UNCOVERED;
                             }
                         }
 
@@ -905,9 +911,9 @@ static int thread_algorithm() {
                             }
                             ibaby123.avg_act = vote_score;
                             if (vote_score > 0.05) {
-                                ibaby123.sleep_score = 2;
+                                ibaby123.sleep_score = SLEEP_AWAKE;
                             } else if (vote_score < -0.05) {
-                                ibaby123.sleep_score = 1;
+                                ibaby123.sleep_score = SLEEP_ASLEEP;
                             }
 
                         } else {
@@ -935,7 +941,7 @@ static int thread_algorithm() {
                     ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 3;
-                    unsigned char patch = 20;
+                    unsigned char patch = 21;
                     unsigned char build = 1;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);

@@ -369,3 +369,20 @@ inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
 //    }
 //    src = mxu_src.toCvMat();
 //}
+
+enum LIVE_STATUS {
+    LIVE_UNKNOWN = 0,
+    LIVE_NOT_LIVE = -1,
+    LIVE_LIVE = 1,
+};
+
+enum MASK_STATUS {
+    MASK_UNCOVERED = 0,
+    MASK_COVERED = 1,
+};
+
+enum SLEEP_STATUS {
+    SLEEP_UNKNOWN = 0,
+    SLEEP_AWAKE = 2,
+    SLEEP_ASLEEP = 1,
+};

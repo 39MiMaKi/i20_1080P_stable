@@ -5,6 +5,8 @@
 #include <numeric>
 #include "include/core/mxu_core.hpp"
 #include "include/imgproc/mxu_imgproc.hpp"
+#include "utils.h"
+
 struct breath_info {
     std::vector<float> breath_signal;
     std::vector<float> activity_signal;
@@ -52,7 +54,7 @@ struct breath_param {
     float chestroi_thr;
     float chest_present_thr; // 2 min
 
-    int max_breathrate = 105;
+    int max_breathrate = 99;
     int min_breathrate = 5;
     int max_activity = 10;
     int breathrate_minmax_thr = 3;
@@ -77,6 +79,8 @@ public:
     cv::Mat plot_signal(const cv::Mat im, const std::vector<float> breath_signal);
 
     float motion;
+
+    void reset();
 private:
     void gen_bbox(const int frame_width, const int frame_height, std::vector <cv::Rect> &bbox);
 

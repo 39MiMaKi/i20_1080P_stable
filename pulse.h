@@ -4,6 +4,7 @@
 #include <numeric>
 #include "include/core/mxu_core.hpp"
 #include "include/imgproc/mxu_imgproc.hpp"
+#include "utils.h"
 
 struct pulse_info
 {
@@ -55,6 +56,7 @@ class pulse
 public:
     //pulse(const cv::Size frame_size, const int fps);
     pulse(const cv::Size frame_size, const int fps);
+    void reset();
     pulse_info	detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag,const float face_id);
     std::vector<cv::Rect> bbox, bbox_select, bbox_topK_bgr, bbox_topK_g;
     float previous_face_id = -1.0f;
@@ -87,4 +89,5 @@ private:
     cv::Mat	rgb_trace;
     cv::Mat heartrate_trace;
     cv::Mat temp_buf;
+
 };

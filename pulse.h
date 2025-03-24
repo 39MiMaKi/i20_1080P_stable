@@ -47,8 +47,8 @@ struct pulse_param
     int heartrate_buffer_len;
     float snr_threshold = 0.5;
     float ratio_threshold = 0.1; // 新增的比例阈值
-    int max_heartrate = 270;
-    int min_heartrate = 30;
+    int max_heartrate = 180;
+    int min_heartrate = 40;
     int max_heartrate_diff = 5;
 };
 class pulse
@@ -71,7 +71,7 @@ private:
     void		concatenate(const cv::Mat val, cv::Mat& trace, int len);
     cv::Vec3f	get_bbox_sum(const cv::Mat mat, int x1, int y1, int x2, int y2);
 
-    void		calc_heartrate(const cv::Mat pulse, int& heartrate, float face_id);
+    void		calc_heartrate(const cv::Mat pulse, int& heartrate, float face_id,float &quality);
 
     cv::Mat   extract_ppg(cv::Mat& rgb_trace, const bool night_flag);
     cv::Mat		gen_snr(const cv::Mat trace);
@@ -88,6 +88,7 @@ private:
     cv::Mat	hann, hann_mat;
     cv::Mat	rgb_trace;
     cv::Mat heartrate_trace;
+    cv::Mat quality_trace;
     cv::Mat temp_buf;
 
 };

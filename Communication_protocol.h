@@ -7,8 +7,8 @@
 //瑙嗛鍙傛暟
 #define PORT_of_video 6666
 
-#define BGR_WIDTH 96
-#define BGR_HEIGHT 54
+#define BGR_WIDTH 48
+#define BGR_HEIGHT 27
 
 #define PPG_size 150
 #define BRE_size 225

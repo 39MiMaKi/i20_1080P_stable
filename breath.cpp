@@ -440,28 +440,69 @@ int breath::calc_breathrate(const cv::Mat breath_trace, const float activity) {
     // breath quality
 //    float quality = (float) maxval;
 
+    int avg_in_max_bin = 0;
+    int bins_above_10_count = 0;
+    float stdev = 0;
     // check and update buffer
     if (breathrate >= param.min_breathrate && breathrate <= param.max_breathrate && activity > param.activity_thr_low &&
         activity < param.activity_thr_hig) // || quality > qual_thr)
     {
         update_buf(cv::Mat(1, 1, CV_32FC1, (float) breathrate), globaltrace_resprate, param.globaltrace_resprate_len,
                    false, false);
+
+        /********************  BEGIN  直方图峰值检测  ********************/
+        int bins = 94;
+        cv::Mat hist;
+        int histSize[] = {bins};
+        float brRange[] = {float(param.min_breathrate), float(param.max_breathrate)};
+        const float *ranges[] = {brRange};
+        // 计算呼吸值直方图
+        cv::calcHist(&globaltrace_resprate, 1, 0, cv::Mat(), hist, 1, histSize, ranges);
+
+        // 找到最大 bin（呼吸值出现最多的区间）
+        int maxBinIndex = std::max_element(hist.begin<float>(), hist.end<float>()) - hist.begin<float>();
+
+        // 计算该 bin 对应的心率区间
+        int maxBinRangeStart = cvRound(brRange[0] + maxBinIndex * (brRange[1] - brRange[0]) / bins);
+        int maxBinRangeEnd = cvRound(brRange[0] + (maxBinIndex + 1) * (brRange[1] - brRange[0]) / bins);
+
+        // 计算该区间的平均值
+        std::vector<float> values_in_max_bin;
+        for (int i = 0; i < globaltrace_resprate.cols; ++i) {
+            float value = globaltrace_resprate.at<float>(0, i);
+            if (value >= maxBinRangeStart && value <= maxBinRangeEnd) {
+                values_in_max_bin.push_back(value);
+            }
+        }
+
+        if (!values_in_max_bin.empty()) {
+            avg_in_max_bin = std::accumulate(values_in_max_bin.begin(), values_in_max_bin.end(), 0.0f) /
+                             values_in_max_bin.size();
+        }
+
+        std::unordered_map<int, int> peak_counts;
+        // 遍历直方图，统计各 bin 计数，只有当计数大于 10 时才计入峰值检测
+        for (int i = 0; i < bins; i++) {
+            int bin_value = cvRound(brRange[0] + i * (brRange[1] - brRange[0]) / bins);
+            int bin_count = cvRound(hist.at<float>(i));
+
+            if (bin_count > 10) {  // 当前簇的计数
+                peak_counts[bin_value] += bin_count;
+                bins_above_10_count++;
+            }
+        }
+        stdev = calculateWeightedStd(peak_counts);
     }
+    /********************  END  直方图峰值检测  ********************/
+    if (globaltrace_resprate.empty() || stdev > 5)
+        breathrate = 0;
+    else
+        breathrate = avg_in_max_bin;
 
     if (activity <= param.activity_thr_low) // no-subject case
     {
         breathrate = 0;
         globaltrace_resprate = cv::Mat();
-    }
-
-    if (globaltrace_resprate.cols == param.globaltrace_resprate_len) {
-        // check resprate buffer contrast (max-min)
-        double min_breathrate = -1, max_breathrate = -1;
-        cv::minMaxIdx(globaltrace_resprate, &min_breathrate, &max_breathrate);
-        int breathrate_dif = (int) (max_breathrate - min_breathrate);
-
-        // calculate average respiratory rate
-        breathrate = breathrate_dif < param.breathrate_minmax_thr ? (int) cv::mean(globaltrace_resprate)[0] : 0;
     }
     return breathrate;
 }
@@ -599,4 +640,16 @@ void breath::concatenate(const float activity, std::vector<float> &activity_sign
     if (activity_signal.size() > len) {
         activity_signal.erase(activity_signal.begin());
     }
+}
+
+void breath::reset()
+{
+    localtrace_shift_dx = cv::Mat();
+    localtrace_shift_dy = cv::Mat();
+    localtrace_resp = cv::Mat();
+    localtrace_acti = cv::Mat();
+    globaltrace_resprate = cv::Mat();
+    globaltrace_activity = cv::Mat();
+    breath_trace_ref = cv::Mat();
+    motion = 0;
 }

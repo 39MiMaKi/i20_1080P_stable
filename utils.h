@@ -38,6 +38,7 @@ void set_EXP(int exp, int currentBrightness);
 
 cv::Rect adjust_rect(const cv::Rect &currentRect, const cv::Rect &detectedFaceRect, const cv::Size &boundarySize);
 
+float calculateWeightedStd(const std::unordered_map<int, int> &peak_counts);
 
 unsigned int pack_version(unsigned char major, unsigned char minor, unsigned char patch, unsigned char build);
 

@@ -5,6 +5,8 @@
 #include <numeric>
 #include "include/core/mxu_core.hpp"
 #include "include/imgproc/mxu_imgproc.hpp"
+#include "utils.h"
+
 struct breath_info {
     std::vector<float> breath_signal;
     std::vector<float> activity_signal;
@@ -24,11 +26,8 @@ struct breath_param {
     int fps;
     cv::Size frame_size;
 
-//	std::vector<int> bbox_size = std::vector<int>{ 10, 20, 40, 80 };
-//	std::vector<float> bbox_step = std::vector<float>{ 1, 1, 1, 0.5 };
-//    std::vector<int> bbox_size = std::vector < int > {20, 80, 100};
-//    std::vector<float> bbox_step = std::vector < float > {1, 0.5, 0.25};
-    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
+//    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
+    std::vector<int> bbox_size = std::vector<int>{  8, 16,32 };
     std::vector<float> bbox_step = std::vector<float>{  1, 0.5,0.5 };
 
     float data[3] = {0.5, 0.0, -0.5};
@@ -52,7 +51,7 @@ struct breath_param {
     float chestroi_thr;
     float chest_present_thr; // 2 min
 
-    int max_breathrate = 105;
+    int max_breathrate = 99;
     int min_breathrate = 5;
     int max_activity = 10;
     int breathrate_minmax_thr = 3;
@@ -77,6 +76,8 @@ public:
     cv::Mat plot_signal(const cv::Mat im, const std::vector<float> breath_signal);
 
     float motion;
+
+    void reset();
 private:
     void gen_bbox(const int frame_width, const int frame_height, std::vector <cv::Rect> &bbox);
 

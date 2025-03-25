@@ -4,6 +4,7 @@
 #include <numeric>
 #include "include/core/mxu_core.hpp"
 #include "include/imgproc/mxu_imgproc.hpp"
+#include "utils.h"
 
 struct pulse_info
 {
@@ -17,10 +18,8 @@ struct pulse_info
 
 struct pulse_param
 {
-    /*std::vector<int> bbox_size = std::vector<int>{ 10, 20, 40, 80, 120 };
-    std::vector<float> bbox_step = std::vector<float>{ 1, 1, 1, 0.5, 0.5 };*/
-
-    std::vector<int> bbox_size = std::vector<int>{ 10, 20, 48 };
+//    std::vector<int> bbox_size = std::vector<int>{ 10, 20, 48 };
+        std::vector<int> bbox_size = std::vector<int>{ 10, 24, 48 };
     std::vector<float> bbox_step = std::vector<float>{1, 0.5, 0.25 };
 
     float data[3] = { 0.5, 0.8, 0.3 };
@@ -55,21 +54,21 @@ class pulse
 public:
     //pulse(const cv::Size frame_size, const int fps);
     pulse(const cv::Size frame_size, const int fps);
-    pulse_info	detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag,const float face_id);
+    pulse_info	detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag);
     std::vector<cv::Rect> bbox, bbox_select, bbox_topK_bgr, bbox_topK_g;
-    float previous_face_id = -1.0f;
 
     pulse_param param;
     cv::Mat		PPG_bgr;
     float      smoothed_ratio;
+    void reset();
 private:
     std::vector<float> ratio_trace;
-    void		gen_bbox(const int frame_width, const int frame_height, std::vector<cv::Rect>& bbox);
+    void		gen_bbox(const int frame_width, const int fstrame_height, std::vector<cv::Rect>& bbox);
     cv::Mat		gen_color_triplet(const cv::Mat rgb, const std::vector<cv::Rect> bbox);
     void		concatenate(const cv::Mat val, cv::Mat& trace, int len);
     cv::Vec3f	get_bbox_sum(const cv::Mat mat, int x1, int y1, int x2, int y2);
 
-    void		calc_heartrate(const cv::Mat pulse, int& heartrate, float face_id);
+    void		calc_heartrate(const cv::Mat pulse, int& heartrate);
 
     cv::Mat   extract_ppg(cv::Mat& rgb_trace, const bool night_flag);
     cv::Mat		gen_snr(const cv::Mat trace);

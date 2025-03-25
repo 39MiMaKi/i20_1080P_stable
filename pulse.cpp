@@ -11,7 +11,7 @@ pulse::pulse(const cv::Size frame_size, const int fps) {
 //    hann = create_hann(param.rate_len);
 }
 
-pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag,const float face_id) {
+pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag) {
     pulse_info pi;
 
     // generate spatial mean
@@ -34,53 +34,65 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
             cv::sortIdx(snr_bgr, sort_idx_bgr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
 
             bbox_topK_bgr.clear();
-            /********************Liveness Detection********************************/
-            std::vector<int> valid_indices; // 用于存储满足条件的索引
-            for (int i = 0; i < snr_bgr.rows; ++i) {
-                // 判断每行的第一个元素是否大于信噪比阈值
-                if (snr_bgr.at<float>(i, 0) > param.snr_threshold) {
-                    valid_indices.push_back(i); // 如果满足条件，保存当前索引
-                }
+            cv::Mat ppg_sel_bgr;
+            for (int i = 0; i < param.select_topK; i++) {
+                ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
+                bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
             }
+            cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
 
-            int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
-            // 计算有效框的比例（有效框数 / 总框数）
-            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
+//            /********************Liveness Detection********************************/
+//            std::vector<int> valid_indices; // 用于存储满足条件的索引
+//            for (int i = 0; i < snr_bgr.rows; ++i) {
+//                // 判断每行的第一个元素是否大于信噪比阈值
+//                if (snr_bgr.at<float>(i, 0) > param.snr_threshold) {
+//                    valid_indices.push_back(i); // 如果满足条件，保存当前索引
+//                }
+//            }
+//
+//            int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
+//            // 计算有效框的比例（有效框数 / 总框数）
+//            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
+//
+//            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
+//            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
+//            if (ratio_trace.size() > param.live_len) {
+//                ratio_trace.erase(ratio_trace.begin());
+//            }
+//
+//            // 计算跟踪列表中的比例的平均值作为平滑后的比例
+//            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
+//
+//            /**************************************************************************/
+//            if (num_valid_boxes < sort_idx_bgr.rows) {
+//                std::cout<<"2222222222"<<std::endl;
+//                cv::Mat ppg_sel_bgr;
+//                //int min_box = std::min(param.select_topK, num_valid_boxes);
+//                if (num_valid_boxes < 10) {
+//                    for (int i = 0; i < param.select_topK; i++) {
+//                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
+//                        bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
+//
+//                    }
+//                } else {
+//                    for (int i = 0; i < num_valid_boxes; ++i) {
+//                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
+//
+//                        bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
+//                    }
+//                }
+//                cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
+//            } else {
+//                std::cout<<"11111111"<<std::endl;
+//                cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
+//            }
 
-            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
-            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
-            if (ratio_trace.size() > param.live_len) {
-                ratio_trace.erase(ratio_trace.begin());
-            }
+            //bandpass(ppg_bgr, param.bandpassfilt); // Apply bandpass filter
 
-            // 计算跟踪列表中的比例的平均值作为平滑后的比例
-            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
-
-            /**************************************************************************/
-            if (num_valid_boxes < sort_idx_bgr.rows) {
-                cv::Mat ppg_sel_bgr;
-                //int min_box = std::min(param.select_topK, num_valid_boxes);
-                if (num_valid_boxes < 10) {
-                    for (int i = 0; i < param.select_topK; i++) {
-                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-                        bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
-
-                    }
-                } else {
-                    for (int i = 0; i < num_valid_boxes; ++i) {
-                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
-
-                        bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
-                    }
-                }
-                cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-            } else {
-                cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-            }
             // normalize
             cv::Scalar avg, stddev;
             cv::meanStdDev(ppg_bgr, avg, stddev);
-            ppg_bgr = (ppg_bgr - avg[0]) / (stddev[0]);
+            ppg_bgr = (ppg_bgr - avg[0]) / (1e-3 + stddev[0]);
         } else {
             ppg_bgr = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
         }
@@ -89,7 +101,7 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
         overlap_add(ppg_bgr, PPG_bgr, param.rate_len);
 
         // calculate HR and Q
-        calc_heartrate(PPG_bgr, pi.heartrate, face_id);
+        calc_heartrate(PPG_bgr, pi.heartrate);
         pi.ppg_signal = (std::vector < float > )(PPG_bgr.reshape(1, 1));
     }
 
@@ -135,12 +147,12 @@ cv::Mat pulse::gen_snr(const cv::Mat trace) {
     cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
     cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
 
-    cv::subtract(spec_sum, spec_max, spec_res);
+//    cv::subtract(spec_sum, spec_max, spec_res);
+//
+//    cv::Mat snr;
+//    cv::divide(spec_max, spec_res + 1e-3, snr);
 
-    cv::Mat snr;
-    cv::divide(spec_max, spec_res + 1e-3, snr);
-
-    return snr;
+    return spec_max;
 }
 
 cv::Mat pulse::create_hann(int win_len) {
@@ -282,9 +294,9 @@ cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool night_flag) {
             //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
         }
         // Normalize PPG signal
-        cv::Scalar avg, stddev;
-        cv::meanStdDev(ppg, avg, stddev);
-        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
+//        cv::Scalar avg, stddev;
+//        cv::meanStdDev(ppg, avg, stddev);
+//        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
 
         ppg_trace.push_back(ppg);
     }
@@ -326,46 +338,42 @@ void pulse::overlap_add(const std::vector<float> val, std::vector<float> &buf, i
         }
     }
 }
-double calculateWeightedStd(const std::unordered_map<int, int>& peak_counts) {
-    std::vector<int> expanded_data;
+//double calculateWeightedStd(const std::unordered_map<int, int>& peak_counts) {
+//    std::vector<int> expanded_data;
+//
+//
+//    for (const auto& peak : peak_counts) {
+//        int peak_value = peak.first;
+//        int count = peak.second;
+//
+//        // 将 peak_value 添加 count 次到 expanded_data
+//        for (int i = 0; i < count; ++i) {
+//            expanded_data.push_back(peak_value);
+//        }
+//    }
+//
+//    // 计算标准差
+//    double mean = 0;
+//    for (int value : expanded_data) {
+//        mean += value;
+//    }
+//    mean /= expanded_data.size();
+//
+//    double variance = 0;
+//    for (int value : expanded_data) {
+//        variance += std::pow(value - mean, 2);
+//    }
+//    variance /= expanded_data.size();
+//
+//    return std::sqrt(variance);
+//}
 
-
-    for (const auto& peak : peak_counts) {
-        int peak_value = peak.first;
-        int count = peak.second;
-
-        // 将 peak_value 添加 count 次到 expanded_data
-        for (int i = 0; i < count; ++i) {
-            expanded_data.push_back(peak_value);
-        }
-    }
-
-    // 计算标准差
-    double mean = 0;
-    for (int value : expanded_data) {
-        mean += value;
-    }
-    mean /= expanded_data.size();
-
-    double variance = 0;
-    for (int value : expanded_data) {
-        variance += std::pow(value - mean, 2);
-    }
-    variance /= expanded_data.size();
-
-    return std::sqrt(variance);
-}
-void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate, float face_id) {
+void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate) {
     if (pulse.empty()) {
         heartrate = 0;
         return;
     }
-    if (face_id != previous_face_id) {
-        // 如果不同，清空 heartrate_trace
-        heartrate_trace.release();  // 或者你可以使用 heartrate_trace = cv::Mat(); 来清空
-        std::cout << "Face ID changed, clearing heartrate trace." << std::endl;
-    }
-    previous_face_id = face_id;
+
     // zero mean
     cv::Mat pulse_n;
     cv::subtract(pulse, cv::mean(pulse), pulse_n);
@@ -387,114 +395,70 @@ void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate, float face_id) {
     int avg_in_max_bin = 0;
     int bins_above_10_count = 0;
     std::vector<float> values_in_max_bin;
-    std::vector<int> peaks;
     std::unordered_map<int, int> peak_counts;
-    double stdev = 0;
-        if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate) {
-            int bins = 80;
-            cv::Mat hist;
-            int histSize[] = {bins};
-            float hrRange[] = {float(param.min_heartrate), float(param.max_heartrate)};
-            const float* ranges[] = {hrRange};
-            cv::calcHist(&heartrate_trace, 1, 0, cv::Mat(), hist, 1, histSize, ranges);
+    float stdev = 0;
+    if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate) {
+        int bins = 80;
+        cv::Mat hist;
+        int histSize[] = {bins};
+        float hrRange[] = {float(param.min_heartrate), float(param.max_heartrate)};
+        const float *ranges[] = {hrRange};
+        cv::calcHist(&heartrate_trace, 1, 0, cv::Mat(), hist, 1, histSize, ranges);
 
-            int hist_w = 2200;
-            int hist_h = 500;
-            int bin_w = cvRound((double) hist_w / bins);
-            cv::Mat histImage(hist_h, hist_w, CV_8UC1, cv::Scalar(0));
+        double max_val = 0;
+        cv::minMaxLoc(hist, 0, &max_val);
 
-            double max_val = 0;
-            cv::minMaxLoc(hist, 0, &max_val);
-
-            int maxBinIndex = 0;
-            for (int i = 1; i < bins; i++) {
-                if (hist.at<float>(i) > hist.at<float>(maxBinIndex)) {
-                    maxBinIndex = i;
-                }
-
+        int maxBinIndex = 0;
+        for (int i = 1; i < bins; i++) {
+            if (hist.at<float>(i) > hist.at<float>(maxBinIndex)) {
+                maxBinIndex = i;
             }
+        }
 
-            int maxBinRangeStart = cvRound(hrRange[0] + maxBinIndex * (hrRange[1] - hrRange[0]) / bins);
-            int maxBinRangeEnd = cvRound(hrRange[0] + (maxBinIndex + 1) * (hrRange[1] - hrRange[0]) / bins);
-                     std::vector<float> values_in_max_bin;
+        int maxBinRangeStart = cvRound(hrRange[0] + maxBinIndex * (hrRange[1] - hrRange[0]) / bins);
+        int maxBinRangeEnd = cvRound(hrRange[0] + (maxBinIndex + 1) * (hrRange[1] - hrRange[0]) / bins);
+        std::vector<float> values_in_max_bin;
 
-            for (int i = 0; i < heartrate_trace.cols; ++i) {
-                float value = heartrate_trace.at<float>(0, i);
-                if (value >= maxBinRangeStart && value <= maxBinRangeEnd) {
-                    values_in_max_bin.push_back(value);
-                }
+        for (int i = 0; i < heartrate_trace.cols; ++i) {
+            float value = heartrate_trace.at<float>(0, i);
+            if (value >= maxBinRangeStart && value <= maxBinRangeEnd) {
+                values_in_max_bin.push_back(value);
             }
-
-
-            if (!values_in_max_bin.empty()) {
-                avg_in_max_bin = std::accumulate(values_in_max_bin.begin(), values_in_max_bin.end(), 0.0f) / values_in_max_bin.size();
-
-            }
-
-            update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float)heartrate), heartrate_trace, param.heartrate_buffer_len);
-
-            for (int i = 0; i < bins; i++) {
-
-                int bin_value = cvRound(hrRange[0] + i * (hrRange[1] - hrRange[0]) / bins);
-                int bin_count = cvRound(hist.at<float>(i));
-
-//                if (bin_count > max_count) {
-//                    max_count = bin_count;
-//                    max_bin_index = i;
-//                    peaks.push_back(bin_value);
-//                }
-//
-//                if (peaks.size() > 1) {
-//                    double mean = std::accumulate(peaks.begin(), peaks.end(), 0.0) / peaks.size();
-//                    double sq_sum = std::inner_product(peaks.begin(), peaks.end(), peaks.begin(), 0.0);
-//                    stdev = std::sqrt(sq_sum / peaks.size() - mean * mean);
-//                    //std::cout << "Standard deviation of the peaks' heart rate values: " << stdev << std::endl;
-//                }
-                if (bin_count > 10) {
-                    // 如果该峰值已经存在于 peak_counts 中，增加计数
-                    if (peak_counts.find(bin_value) != peak_counts.end()) {
-                        peak_counts[bin_value] += bin_count;
-                    } else {
-                        // 如果该峰值没有出现在 peak_counts 中，则新增
-                        peak_counts[bin_value] = bin_count;
-                    }
-
-
-                    if (peak_counts[bin_value] > 10) {
-                        if (std::find(peaks.begin(), peaks.end(), bin_value) == peaks.end()) {
-                            peaks.push_back(bin_value);
-                        }
-                    }
-
-                }
-
-                if (bin_count > 10) {
-                    bins_above_10_count++;
-                }
-
-            }
-            // 输出当前的 peaks
-            std::ostringstream oss;
-            for (int i = 0; i < peaks.size(); ++i) {
-                int peak_value = peaks[i];
-                int peak_count = peak_counts[peak_value];  // 获取该峰值的计数
-
-                oss << peak_value << "（" << peak_count << "）";  // 输出峰值和对应的计数
-
-                if (i != peaks.size() - 1) {
-                    oss << ", ";  // 添加逗号和空格，除了最后一个元素
-                }
-            }
-            //std::cout << "Peak values: " << oss.str() << std::endl;
-
-            stdev = calculateWeightedStd(peak_counts);
-            // 输出标准差
-            //std::cout << "Calculated standard deviation of peaks: " << stdev << std::endl;
         }
 
 
-    if (heartrate_trace.empty() ||stdev >8) {
-         heartrate = 0;
+        if (!values_in_max_bin.empty()) {
+            avg_in_max_bin = std::accumulate(values_in_max_bin.begin(), values_in_max_bin.end(), 0.0f) /
+                             values_in_max_bin.size();
+
+        }
+
+        update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace, param.heartrate_buffer_len);
+
+        for (int i = 0; i < bins; i++) {
+
+            int bin_value = cvRound(hrRange[0] + i * (hrRange[1] - hrRange[0]) / bins);
+            int bin_count = cvRound(hist.at<float>(i));
+            if (bin_count > 10) {
+                // 如果该峰值已经存在于 peak_counts 中，增加计数
+                if (peak_counts.find(bin_value) != peak_counts.end()) {
+                    peak_counts[bin_value] += bin_count;
+                } else {
+                    // 如果该峰值没有出现在 peak_counts 中，则新增
+                    peak_counts[bin_value] = bin_count;
+                }
+            }
+
+            if (bin_count > 10) {
+                bins_above_10_count++;
+            }
+        }
+        stdev = calculateWeightedStd(peak_counts);
+    }
+
+
+    if (heartrate_trace.empty() || stdev > 8) {
+        heartrate = 0;
     } else {  // max_hr - min_hr < 10
         heartrate = avg_in_max_bin;
     }
@@ -558,6 +522,13 @@ void pulse::bandpass(cv::Mat &trace, const float band[2]) {
     mxu::dft(in_mxu_band, out_trace, mxu::DFT_SCALE + mxu::DFT_REAL_OUTPUT + mxu::DFT_ROWS + mxu::DFT_INVERSE);
     output_trace = out_trace.getMat();
     trace = output_trace.toCvMat();
+}
+
+
+void pulse::reset() {
+    heartrate_trace = cv::Mat();
+    temp_buf = cv::Mat();
+    PPG_bgr = cv::Mat();
 }
 
 

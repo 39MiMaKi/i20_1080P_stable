@@ -64,7 +64,7 @@ static int thread_NPU() {
     bool bug_flag = false;
     cv::Point2f *mask_scores = new cv::Point2f(0.0f, 0.0f);
 
-    mask_VoteSystem maskVoteSystem;
+//    mask_VoteSystem maskVoteSystem;
 
     /*size*/
     const int patch_wh = 224;
@@ -708,6 +708,7 @@ static int thread_pre_proc() {
 
                         bgr_data.exposure_time = 0;
                         video_buf_bgr.push_back(bgr_data.clone());//lock free!
+                        cv_algorithm.notify_one();  // 通知消费者进线程
                     }
                 } else {
                     face_rect = cv::Rect(0, 0, 0, 0);
@@ -754,7 +755,7 @@ static int thread_algorithm() {
     socket_client video_client(PORT_of_video, "192.168.3.122");
 #endif
     Data_of_bgr bgr_data;
-    LiveDetector detector;
+//    LiveDetector detector;
     VoteSystem voteSystem;
     bgr_data.im_chest.create(algorithm_size, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
@@ -779,7 +780,6 @@ static int thread_algorithm() {
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
-
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
 #endif // LOG   && NPU_data.bug_flag == false
@@ -793,11 +793,11 @@ static int thread_algorithm() {
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
         } else {
             if (NPU_data.bug_flag == false) {
+                std::unique_lock<std::mutex> lock(queue_mutex);
+                cv_algorithm.wait(lock, [] { return !video_buf_bgr.empty(); });  // 仅在队列为空时等待
+
                 // calculate FPS
                 double t_begin = (double) cv::getTickCount();
-                while (video_buf_bgr.empty()) {
-                    usleep(20000); // 20  ms
-                }
 
                 // read data from buffer
                 do {
@@ -848,25 +848,25 @@ static int thread_algorithm() {
                         ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-                        if (face_id != previous_face_id) {
-                            detector.resetVote();  // 重置投票计数
-                            previous_face_id = face_id;  // 更新previous_face_id
-                            det = LIVE_LIVE;
-                        }
-                        //                    if (night_flag) {
-                        //                        det = 1; // 直接置为1
-                        //                    } else {
-                        //                    }
-                        detector.updateVote(bre.motion, pul.smoothed_ratio);
-                        float vote_live = detector.getCurrentVote();
-
-                        if (vote_live == -6.0f) {
-                            det = LIVE_NOT_LIVE;
-//                            std::cout << "not live" << std::endl;
-                        } else if (vote_live == 2.0f) {
-                            det = LIVE_LIVE;
-//                            std::cout << "live" << std::endl;
-                        }
+//                        if (face_id != previous_face_id) {
+//                            detector.resetVote();  // 重置投票计数
+//                            previous_face_id = face_id;  // 更新previous_face_id
+//                            det = LIVE_LIVE;
+//                        }
+//                        //                    if (night_flag) {
+//                        //                        det = 1; // 直接置为1
+//                        //                    } else {
+//                        //                    }
+//                        detector.updateVote(bre.motion, pul.smoothed_ratio);
+//                        float vote_live = detector.getCurrentVote();
+//
+//                        if (vote_live == -6.0f) {
+//                            det = LIVE_NOT_LIVE;
+////                            std::cout << "not live" << std::endl;
+//                        } else if (vote_live == 2.0f) {
+//                            det = LIVE_LIVE;
+////                            std::cout << "live" << std::endl;
+//                        }
 
 //                        ibaby123.vote = det;
                         ibaby123.vote = LIVE_LIVE;

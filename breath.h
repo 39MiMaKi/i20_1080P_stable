@@ -7,6 +7,8 @@
 #include "include/imgproc/mxu_imgproc.hpp"
 #include "utils.h"
 
+constexpr float INV_255 = 1.0f / 255.0f;
+
 struct breath_info {
     std::vector<float> breath_signal;
     std::vector<float> activity_signal;
@@ -71,58 +73,60 @@ public:
 
     breath_info detect(const cv::Mat &rgb);
 
-    cv::Mat plot_heatmap(const cv::Mat frame, cv::Mat softmask, const cv::Rect roi);
+    cv::Mat plot_heatmap(const cv::Mat &frame, cv::Mat &softmask, const cv::Rect &roi);
 
-    cv::Mat plot_signal(const cv::Mat im, const std::vector<float> breath_signal);
+    cv::Mat plot_signal(const cv::Mat &im, const std::vector<float> &breath_signal);
 
     float motion;
 
     void reset();
 private:
-    void gen_bbox(const int frame_width, const int frame_height, std::vector <cv::Rect> &bbox);
+    void gen_bbox(const int &frame_width, const int &frame_height, std::vector <cv::Rect> &bbox);
 
-    void update_frame_buffer(cv::Mat frame, std::deque <cv::Mat> &imbuf);
+    void update_frame_buffer(const cv::Mat &frame, std::deque <cv::Mat> &imbuf);
 
-    std::vector <cv::Mat> gen_y_shifts(const cv::Mat frame_pre, const cv::Mat frame_cur, const cv::Rect roi);
+    std::vector <cv::Mat> gen_y_shifts(const cv::Mat &frame_pre, const cv::Mat &frame_cur, const cv::Rect& roi);
 
     std::vector <cv::Mat> gen_xy_shifts(const std::deque <cv::Mat> &imbuf);
 
-    cv::Mat gen_breath_trace(const cv::Mat dx, const cv::Mat dy);
+    cv::Mat gen_breath_trace(const cv::Mat& dx, const cv::Mat& dy);
 
     //cv::Mat gen_breath_trace(const cv::Mat localshift_ang, const cv::Rect faceroi, const cv::Rect chestroi);
-    float gen_activity_trace(const cv::Mat localdt);
+    float gen_activity_trace(const cv::Mat &localdt);
 
-    void gen_local_traces(const cv::Mat localshift_ang, cv::Mat &localtrace_resp, cv::Mat &localtrace_acti);
+    void gen_local_traces(const cv::Mat& localshift_ang, cv::Mat &localtrace_resp, cv::Mat &localtrace_acti);
 
-    void gen_global_breath(const cv::Mat trace, cv::Mat &breath);
+    void gen_global_breath(const cv::Mat &trace, cv::Mat &breath);
 
-    void detrend(cv::Mat &trace, const cv::Mat A);
+    void detrend(cv::Mat &trace, const cv::Mat& A);
 
-    cv::Mat createA(const int N, const float lambda);
+    cv::Mat createA(const int &N, const float &lambda);
 
-    cv::Mat createC(const int framelen, const float lambda_low, const float lambda_hig);
+    cv::Mat createC(const int &framelen, const float &lambda_low, const float &lambda_hig);
 
-    cv::Mat refine_mask(const cv::Mat mask);
+    cv::Mat refine_mask(const cv::Mat& mask);
 
-    cv::Mat gen_spectrum(const cv::Mat trace);
+    cv::Mat gen_spectrum(const cv::Mat &trace);
 
-    cv::Mat create_hann(int size);
+    cv::Mat create_hann(int &size);
 
-    int calc_breathrate(const cv::Mat breath, const float activity);
+    int calc_breathrate(const cv::Mat &breath, const float &activity);
 
-    void calc_activity(const cv::Mat traces, float &activity);
+    void calc_activity(const cv::Mat& traces, float &activity);
 
-    void update_buf(const cv::Mat val, cv::Mat &buf, int len, bool cumsum_flag, bool overlapadd_flag);
+    void update_buf(const cv::Mat &val, cv::Mat &buf, int &len, bool cumsum_flag, bool overlapadd_flag);
 
     void modify_breathshape(cv::Mat &trace);
 
-    void concatenate(const cv::Mat val, std::vector<float> &signal, const int len);
+    void concatenate(const cv::Mat &val, std::vector<float> &signal, const int &len);
 
-    void concatenate(const float val, std::vector<float> &signal, const int len);
+    void concatenate(const float &val, std::vector<float> &signal, const int &len);
 
     void gen_accumap();
 
-    cv::Rect update_chestroi(const cv::Mat frame, const cv::Rect faceroi);
+    cv::Rect update_chestroi(const cv::Mat &frame, const cv::Rect &faceroi);
+
+
 
     /***************************************************************/
     breath_param param;

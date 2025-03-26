@@ -24,6 +24,7 @@
 #include <omp.h>
 #include <memory>
 #include <vector>
+#include <condition_variable>
 
 /*opencv452*/
 #include <opencv2/opencv.hpp>
@@ -81,6 +82,9 @@ static int sleep_threshold = 5;
 
 static int live_counter = 0;
 static int live_threshold = 10;
+
+std::condition_variable_any cv_algorithm;
+std::mutex queue_mutex;  // 用于 `cv_algorithm` 条件变量的等待
 
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {

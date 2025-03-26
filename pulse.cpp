@@ -1,6 +1,6 @@
 ﻿#include "pulse.h"
 
-pulse::pulse(const cv::Size frame_size, const int fps) {
+pulse::pulse(const cv::Size &frame_size, const int &fps) {
     param.fps = fps;
     param.frame_size = frame_size;
     param.win_len = fps * 3; // 3 sec//4sec
@@ -11,7 +11,7 @@ pulse::pulse(const cv::Size frame_size, const int fps) {
 //    hann = create_hann(param.rate_len);
 }
 
-pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool night_flag) {
+pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool &night_flag) {
     pulse_info pi;
 
     // generate spatial mean
@@ -108,7 +108,7 @@ pulse_info pulse::detect(const cv::Mat rgb, const cv::Rect faceroi, const bool n
     return pi;
 }
 
-void pulse::concatenate(const cv::Mat val, cv::Mat &trace, int len) {
+void pulse::concatenate(const cv::Mat &val, cv::Mat &trace, int &len) {
     if (val.empty()) return; // 检查输入是否为空
 
     if (trace.empty()) {
@@ -126,7 +126,7 @@ void pulse::concatenate(const cv::Mat val, cv::Mat &trace, int len) {
     }
 }
 
-cv::Mat pulse::gen_snr(const cv::Mat trace) {
+cv::Mat pulse::gen_snr(const cv::Mat &trace) {
     cv::Mat fft, fft_mag;
     cv::Mat tmp[2] = {trace, cv::Mat::zeros(trace.size(), trace.type())};
     cv::merge(tmp, 2, fft);
@@ -155,7 +155,7 @@ cv::Mat pulse::gen_snr(const cv::Mat trace) {
     return spec_max;
 }
 
-cv::Mat pulse::create_hann(int win_len) {
+cv::Mat pulse::create_hann(int &win_len) {
     cv::Mat hann = cv::Mat(1, win_len, CV_32FC1);
 
     for (int i = 0; i < win_len; i++) {
@@ -165,7 +165,7 @@ cv::Mat pulse::create_hann(int win_len) {
     return hann;
 }
 
-void pulse::gen_bbox(const int frame_width, const int frame_height, std::vector <cv::Rect> &bbox) {
+void pulse::gen_bbox(const int &frame_width, const int &frame_height, std::vector <cv::Rect> &bbox) {
     std::vector<int> x_range = std::vector < int > {0, frame_width};
     std::vector<int> y_range = std::vector < int > {0, frame_height};
 
@@ -181,7 +181,7 @@ void pulse::gen_bbox(const int frame_width, const int frame_height, std::vector 
     }
 }
 
-cv::Mat pulse::gen_color_triplet(const cv::Mat rgb, const std::vector <cv::Rect> bbox) {
+cv::Mat pulse::gen_color_triplet(const cv::Mat &rgb, const std::vector <cv::Rect> &bbox) {
     if (rgb.empty()) {
         return cv::Mat::zeros(bbox.size(), 1, CV_32FC3);//？这里接收一个空图什么情况会发生？
     } else {
@@ -206,7 +206,7 @@ cv::Mat pulse::gen_color_triplet(const cv::Mat rgb, const std::vector <cv::Rect>
     }
 }
 
-cv::Vec3f pulse::get_bbox_sum(const cv::Mat mat, int x1, int y1, int x2, int y2) {
+cv::Vec3f pulse::get_bbox_sum(const cv::Mat &mat, int &x1, int &y1, int &x2, int &y2) {
     // Ensure the indices are within bounds
     x1 = std::max(x1, 0);
     y1 = std::max(y1, 0);
@@ -223,14 +223,14 @@ cv::Vec3f pulse::get_bbox_sum(const cv::Mat mat, int x1, int y1, int x2, int y2)
 }
 
 
-void normalize_dc(cv::Mat trace) {
+void normalize_dc(cv::Mat &trace) {
     cv::Mat trace_avg, trace_avg_mat;
     cv::reduce(trace, trace_avg, 1, cv::REDUCE_AVG);
     cv::repeat(trace_avg, 1, trace.cols, trace_avg_mat);
     cv::divide(trace, trace_avg_mat, trace);
 }
 
-cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool night_flag) {
+cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
     // Extract and preprocess color channels
     std::vector <cv::Mat> color_channels(3);
 
@@ -304,7 +304,7 @@ cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool night_flag) {
     return ppg_trace;
 }
 
-void pulse::overlap_add(const cv::Mat val, cv::Mat &buf, int len) {
+void pulse::overlap_add(const cv::Mat &val, cv::Mat &buf, int &len) {
     if (val.empty()) return;
 
     if (buf.empty()) {
@@ -321,7 +321,7 @@ void pulse::overlap_add(const cv::Mat val, cv::Mat &buf, int len) {
     }
 }
 
-void pulse::overlap_add(const std::vector<float> val, std::vector<float> &buf, int len) {
+void pulse::overlap_add(const std::vector<float> &val, std::vector<float> &buf, int &len) {
     if (val.empty()) return;
 
     if (buf.empty()) {
@@ -368,7 +368,7 @@ void pulse::overlap_add(const std::vector<float> val, std::vector<float> &buf, i
 //    return std::sqrt(variance);
 //}
 
-void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate) {
+void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate) {
     if (pulse.empty()) {
         heartrate = 0;
         return;
@@ -465,7 +465,7 @@ void pulse::calc_heartrate(const cv::Mat pulse, int &heartrate) {
 
 }
 
-void pulse::update_rate_trace(const cv::Mat val, cv::Mat &trace, int len) {
+void pulse::update_rate_trace(const cv::Mat &val, cv::Mat &trace, int &len) {
     if (val.empty()) return;
 
     if (trace.empty()) {
@@ -479,7 +479,7 @@ void pulse::update_rate_trace(const cv::Mat val, cv::Mat &trace, int len) {
     }
 }
 
-cv::Mat pulse::gen_spectrum(const cv::Mat trace) {
+cv::Mat pulse::gen_spectrum(const cv::Mat &trace) {
     cv::Mat fft;
     cv::Mat tmp[2] = {trace, cv::Mat::zeros(trace.size(), trace.type())};
     cv::merge(tmp, 2, fft);
@@ -499,7 +499,7 @@ cv::Mat pulse::gen_spectrum(const cv::Mat trace) {
     return fft_mag;
 }
 
-void pulse::bandpass(cv::Mat &trace, const float band[2]) {
+void pulse::bandpass(cv::Mat &trace, const float (&band)[2]) {
     cv::Mat fft;
     cv::Mat tmp[2] = {trace, cv::Mat::zeros(trace.size(), trace.type())};
     cv::merge(tmp, 2, fft);

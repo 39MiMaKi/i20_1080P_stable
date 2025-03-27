@@ -188,7 +188,7 @@ static int thread_NPU() {
             std::map<int, int> angleVotes;
 
             {
-                std::lock_guard <std::mutex> lock(npu_raw_mutex);
+//                std::lock_guard <std::mutex> lock(npu_raw_mutex);
                 for (int i = 0; i < fps / 5; i++)//检测5次 并不是连续5帧，因为每次检测耗时较长
                 {
                     /*get a NV12 frame*/
@@ -612,6 +612,17 @@ static int thread_NPU() {
     return 0;
 }
 
+
+void createHanningWindowCustom(cv::Mat& hann_window, int length) {
+    // 创建一个length x 1的列向量，注意这里是创建列向量
+    hann_window.create(length, 1, CV_32F);
+
+    // 使用汉宁窗的公式计算每个元素
+    for (int i = 0; i < length; ++i) {
+        hann_window.at<float>(i, 0) = 0.5 * (1 - std::cos(2 * M_PI * i / (length - 1)));
+    }
+}
+
 static int thread_pre_proc() {
     /*set CPU affinity*/
     cpu_set_t mask;
@@ -644,6 +655,7 @@ static int thread_pre_proc() {
     cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Mat chest_temp(algorithm_size, CV_8UC1);
+    cv::Mat im_temp(algorithm_size, CV_8UC1);
     float votescore = -2;//意义不明的-2
     float vote_mask_score = -2;
     cv::Rect face_rect, chest_rect;
@@ -654,6 +666,20 @@ static int thread_pre_proc() {
     gettimeofday(&last, NULL);
 
     cv::Mat im_raw(raw_size, CV_8UC1);
+
+
+    //inbed
+    cv::Mat hann_h, hann_w;
+    createHanningWindowCustom(hann_h, frame_height);  // hann_h 应为 frame_height x 1
+    createHanningWindowCustom(hann_w, frame_width);   // hann_w 应为 1 x frame_width
+    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
+    cv::Mat weight_center = (hann_h * hann_w.t());
+    cv::pow(weight_boarder, 30, weight_boarder);
+    cv::pow(weight_center, 30, weight_center);
+    weight_boarder.convertTo(weight_boarder, CV_32F);
+    weight_center.convertTo(weight_center, CV_32F);
+
+
     // reading
     for (int frame_idx = 0; run_flag; frame_idx++) {
         /*calculate fps*/
@@ -661,16 +687,134 @@ static int thread_pre_proc() {
         float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
         real_fps_read_raw = 1000000 / t_s;
         last = now;
+//        std::lock_guard <std::mutex> lock(npu_raw_mutex);
+        // read video frame raw
+
+
+        IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
+        // 计时
+        double t1 = cv::getTickCount();
+        im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
+
+
+        auto start_time = std::chrono::high_resolution_clock::now();
+
+        raw2gray(im_raw, raw_size.height, raw_size.width, buffer);
+        cv::Mat gray(im_raw.rows/2, im_raw.cols/2, CV_8UC1, buffer);
+        cv::resize(gray, gray, algorithm_size_full, cv::INTER_AREA);
+        gray.convertTo(gray, CV_32F);
+
+
+
+
+        if (template_img.empty()) {
+            template_img = gray.clone();
+        } else {
+            template_img = (1 - alpha) * template_img + alpha * gray;
+        }
+
+        cv::Mat d = cv::abs(gray - template_img);
+
+
+        cv::Mat d_boarder = d.mul(weight_boarder);
+        cv::Mat d_center = d.mul(weight_center);
+
+        std::vector<float> sort_vals;
+        d_boarder.reshape(0, 1).copyTo(sort_vals);
+//        std::sort(sort_vals.begin(), sort_vals.end(), std::greater<float>());
+//
+//
+//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+
+
+        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+
+
+
+//        std::priority_queue<float, std::vector<float>, std::greater<float>> min_heap;
+//
+//        for (float val : sort_vals) {
+//            min_heap.push(val);
+//
+//            if (min_heap.size() > topK) {
+//                min_heap.pop();
+//            }
+//        }
+//        std::vector<float> topK_vals;
+//        while (!min_heap.empty()) {
+//            topK_vals.push_back(min_heap.top());
+//            min_heap.pop();
+//        }
+//        float qual_boarder = std::accumulate(topK_vals.begin(), topK_vals.end(), 0.0f) / topK_vals.size();
+        float qual_center = cv::mean(d_center)[0];
+        qual = qual_boarder / (1 + qual_center);
+
+
+        // 生成标签
+
+        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+        std::cout<<"l = "<<l<<std::endl;
+
+       // std::cout<<"q = "<<qual<<std::endl;
+        if (in_bed_state == 3) {
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
+                in_bed_state = 1;
+                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
+            }
+        }
+
+        if (previous_l ==1 &&l == 0 && in_bed_state != 3) {
+            alarm_triggered = true;  // 标记报警已触发
+            // 如果检测到异常，触发报警并开始计数
+            face_count =0;
+            no_face_count = 0;
+            alarm_frame_count = 0;   // 重置帧计数器
+            std::cout << "触发报警" << std::endl;
+        }
+        previous_l = l ;
+
+        if (alarm_triggered) {
+            alarm_frame_count++;
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
+                face_count ++;
+            } else {
+                no_face_count ++;
+            }
+            std::cout <<"持续时间："<<alarm_frame_count <<",有人脸的数量: " << face_count << ",无人脸的数量: " << no_face_count<< std::endl;
+
+            // 如果缓冲区已满，统计无人脸和有人脸的数量
+            if (alarm_frame_count >= 75) {
+                if (face_count > 35) {
+                    in_bed_state = 1;
+                    std::cout << "判断为在床" << std::endl;
+                } else {
+                    in_bed_state = 0;
+                    std::cout << "判断为不在床" << std::endl;
+                }
+//                if (no_face_count > face_count) {
+//                    in_bed_state = 0;
+//                    std::cout << "判断为不在床" << std::endl;
+//                } else {
+//                    in_bed_state = 1;
+//                    std::cout << "判断为在床" << std::endl;
+//                }
+                alarm_triggered = false;  // 停止报警
+                std::cout << "判断结束" << std::endl;
+
+            }
+        }
+        auto end_time = std::chrono::high_resolution_clock::now();
+
+        std::chrono::duration<double> duration = end_time - start_time;
+        //std::cout << "代码执行时间: " << duration.count() << "秒" << std::endl;
+
+
+
+
         if (!det_angle_flag.load(std::memory_order_acquire)) {
             {
-                std::lock_guard <std::mutex> lock(npu_raw_mutex);
-                // read video frame raw
-                IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
-                // 计时
-                double t1 = cv::getTickCount();
-                im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 
-                // 获取人脸信息
                 {
                     std::lock_guard <std::mutex> lock(npu_data_mutex);
                     face_roi = NPU_data.face_ROI;
@@ -719,6 +863,7 @@ static int thread_pre_proc() {
             }
         } else {
             video_buf_bgr.clear();
+//            video_buf_bgr.push_back(bgr_data.clone());//lock free!
         }
 
         /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
@@ -727,6 +872,13 @@ static int thread_pre_proc() {
 
     return 0;
 }
+
+
+
+
+
+
+
 
 static int thread_algorithm() {
     /*set CPU affinity*/
@@ -780,17 +932,29 @@ static int thread_algorithm() {
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
 
+
+
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
 #endif // LOG   && NPU_data.bug_flag == false
     while (run_flag.load(std::memory_order_acquire)) {
+
+
         // check
         if (det_angle_flag.load(std::memory_order_acquire)){  // 无人脸
             pul.reset();
             bre.reset();
             usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V7 ibaby123 = {0};
+            ibaby123.face_x=1;
+            ibaby123.face_y=1;
+            ibaby123.face_w=1;
+            ibaby123.face_h= 1;
+            ibaby123.exposure_time =static_cast<unsigned short>(in_bed_state);
+            ibaby123.sequence_number=static_cast<unsigned int>(qual);
+            ibaby123.buffer_size =static_cast<unsigned int> (alarm_frame_count);
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
+
         } else {
             if (NPU_data.bug_flag == false) {
                 // calculate FPS
@@ -933,14 +1097,18 @@ static int thread_algorithm() {
 
 
                     ibaby123.timestamp = timestamp2;
+                    //ibaby123.exposure_time =static_cast<unsigned short>(in_bed_state);
+                    ibaby123.exposure_time =1;
+                    ibaby123.sequence_number=static_cast<unsigned int>(qual);
+                    ibaby123.buffer_size =static_cast<unsigned int> (alarm_frame_count);
 
                     ibaby123.fps = bgr_data.raw_FPS;
-                    ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
-                    ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
-                    ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
+                    //ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
+                    //ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
+                   // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 3;
-                    unsigned char patch = 25;
+                    unsigned char patch = 27;
                     unsigned char build = 1;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);

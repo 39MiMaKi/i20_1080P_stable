@@ -649,21 +649,25 @@ static int thread_pre_proc() {
     cv::Rect face_rect, chest_rect;
 
     //cal fps
-    struct timeval last;
-    struct timeval now;
-    gettimeofday(&last, NULL);
+//    struct timeval last;
+//    struct timeval now;
+//    gettimeofday(&last, NULL);
+    int frame_idx = 0;
 
     cv::Mat im_raw(raw_size, CV_8UC1);
     // reading
-    for (int frame_idx = 0; run_flag; frame_idx++) {
-        /*calculate fps*/
-        gettimeofday(&now, NULL);
-        float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
-        real_fps_read_raw = 1000000 / t_s;
-        last = now;
+    while (run_flag.load(std::memory_order_acquire)) {
         if (!det_angle_flag.load(std::memory_order_acquire)) {
             {
                 std::lock_guard <std::mutex> lock(npu_raw_mutex);
+
+                /*calculate fps*/
+//                gettimeofday(&now, NULL);
+//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
+//                real_fps_read_raw = 1000000 / t_s;
+//                last = now;
+                frame_idx++;
+
                 // read video frame raw
                 IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
                 // 计时
@@ -720,8 +724,8 @@ static int thread_pre_proc() {
             }
         } else {
             video_buf_bgr.clear();
+            usleep(20000); // 20  ms
         }
-
         /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
 //          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
     }

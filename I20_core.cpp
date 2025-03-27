@@ -64,7 +64,7 @@ static int thread_NPU() {
     bool bug_flag = false;
     cv::Point2f *mask_scores = new cv::Point2f(0.0f, 0.0f);
 
-    mask_VoteSystem maskVoteSystem;
+//    mask_VoteSystem maskVoteSystem;
 
     /*size*/
     const int patch_wh = 224;
@@ -661,9 +661,10 @@ static int thread_pre_proc() {
     cv::Rect face_rect, chest_rect;
 
     //cal fps
-    struct timeval last;
-    struct timeval now;
-    gettimeofday(&last, NULL);
+//    struct timeval last;
+//    struct timeval now;
+//    gettimeofday(&last, NULL);
+    int frame_idx = 0;
 
     cv::Mat im_raw(raw_size, CV_8UC1);
 
@@ -681,20 +682,23 @@ static int thread_pre_proc() {
 
 
     // reading
-    for (int frame_idx = 0; run_flag; frame_idx++) {
-        /*calculate fps*/
-        gettimeofday(&now, NULL);
-        float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
-        real_fps_read_raw = 1000000 / t_s;
-        last = now;
-//        std::lock_guard <std::mutex> lock(npu_raw_mutex);
-        // read video frame raw
+    while (run_flag.load(std::memory_order_acquire)) {
+        if (!det_angle_flag.load(std::memory_order_acquire)) {
+            {
+//                std::lock_guard <std::mutex> lock(npu_raw_mutex);
 
+                /*calculate fps*/
+//                gettimeofday(&now, NULL);
+//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
+//                real_fps_read_raw = 1000000 / t_s;
+//                last = now;
+                frame_idx++;
 
-        IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
-        // 计时
-        double t1 = cv::getTickCount();
-        im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
+                // read video frame raw
+                IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
+                // 计时
+                double t1 = cv::getTickCount();
+                im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 
 
         auto start_time = std::chrono::high_resolution_clock::now();
@@ -852,6 +856,7 @@ static int thread_pre_proc() {
 
                         bgr_data.exposure_time = 0;
                         video_buf_bgr.push_back(bgr_data.clone());//lock free!
+                        cv_algorithm.notify_one();  // 通知消费者进线程
                     }
                 } else {
                     face_rect = cv::Rect(0, 0, 0, 0);
@@ -863,22 +868,14 @@ static int thread_pre_proc() {
             }
         } else {
             video_buf_bgr.clear();
-//            video_buf_bgr.push_back(bgr_data.clone());//lock free!
+            usleep(20000); // 20  ms
         }
-
         /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
 //          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
     }
 
     return 0;
 }
-
-
-
-
-
-
-
 
 static int thread_algorithm() {
     /*set CPU affinity*/
@@ -906,7 +903,7 @@ static int thread_algorithm() {
     socket_client video_client(PORT_of_video, "192.168.3.122");
 #endif
     Data_of_bgr bgr_data;
-    LiveDetector detector;
+//    LiveDetector detector;
     VoteSystem voteSystem;
     bgr_data.im_chest.create(algorithm_size, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
@@ -926,20 +923,16 @@ static int thread_algorithm() {
     HRProcessor(fps * 10);
     DataProcessor
     RRProcessor(fps * 5);
-    DataProcessor
-    ACTProcessor(fps * 5);
+//    DataProcessor
+//    ACTProcessor(fps * 5);
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
-
-
 
 
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
 #endif // LOG   && NPU_data.bug_flag == false
     while (run_flag.load(std::memory_order_acquire)) {
-
-
         // check
         if (det_angle_flag.load(std::memory_order_acquire)){  // 无人脸
             pul.reset();
@@ -954,14 +947,13 @@ static int thread_algorithm() {
             ibaby123.sequence_number=static_cast<unsigned int>(qual);
             ibaby123.buffer_size =static_cast<unsigned int> (alarm_frame_count);
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
-
         } else {
             if (NPU_data.bug_flag == false) {
+                std::unique_lock<std::mutex> lock(queue_mutex);
+                cv_algorithm.wait(lock, [] { return !video_buf_bgr.empty(); });  // 仅在队列为空时等待
+
                 // calculate FPS
                 double t_begin = (double) cv::getTickCount();
-                while (video_buf_bgr.empty()) {
-                    usleep(20000); // 20  ms
-                }
 
                 // read data from buffer
                 do {
@@ -976,7 +968,7 @@ static int thread_algorithm() {
                     pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
                     //                pulse_info pi;
 
-                    ACTProcessor.addDataPoint(bi.activity_signal.back());
+//                    ACTProcessor.addDataPoint(bi.activity_signal.back());
                     HRProcessor.addDataPoint(pi.heartrate);
                     RRProcessor.addDataPoint(bi.breath_rates.back());
 
@@ -1012,25 +1004,25 @@ static int thread_algorithm() {
                         ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-                        if (face_id != previous_face_id) {
-                            detector.resetVote();  // 重置投票计数
-                            previous_face_id = face_id;  // 更新previous_face_id
-                            det = LIVE_LIVE;
-                        }
-                        //                    if (night_flag) {
-                        //                        det = 1; // 直接置为1
-                        //                    } else {
-                        //                    }
-                        detector.updateVote(bre.motion, pul.smoothed_ratio);
-                        float vote_live = detector.getCurrentVote();
-
-                        if (vote_live == -6.0f) {
-                            det = LIVE_NOT_LIVE;
-//                            std::cout << "not live" << std::endl;
-                        } else if (vote_live == 2.0f) {
-                            det = LIVE_LIVE;
-//                            std::cout << "live" << std::endl;
-                        }
+//                        if (face_id != previous_face_id) {
+//                            detector.resetVote();  // 重置投票计数
+//                            previous_face_id = face_id;  // 更新previous_face_id
+//                            det = LIVE_LIVE;
+//                        }
+//                        //                    if (night_flag) {
+//                        //                        det = 1; // 直接置为1
+//                        //                    } else {
+//                        //                    }
+//                        detector.updateVote(bre.motion, pul.smoothed_ratio);
+//                        float vote_live = detector.getCurrentVote();
+//
+//                        if (vote_live == -6.0f) {
+//                            det = LIVE_NOT_LIVE;
+////                            std::cout << "not live" << std::endl;
+//                        } else if (vote_live == 2.0f) {
+//                            det = LIVE_LIVE;
+////                            std::cout << "live" << std::endl;
+//                        }
 
 //                        ibaby123.vote = det;
                         ibaby123.vote = LIVE_LIVE;

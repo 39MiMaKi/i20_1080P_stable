@@ -775,8 +775,8 @@ static int thread_algorithm() {
     HRProcessor(fps * 10);
     DataProcessor
     RRProcessor(fps * 5);
-    DataProcessor
-    ACTProcessor(fps * 5);
+//    DataProcessor
+//    ACTProcessor(fps * 5);
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
@@ -812,7 +812,7 @@ static int thread_algorithm() {
                     pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
                     //                pulse_info pi;
 
-                    ACTProcessor.addDataPoint(bi.activity_signal.back());
+//                    ACTProcessor.addDataPoint(bi.activity_signal.back());
                     HRProcessor.addDataPoint(pi.heartrate);
                     RRProcessor.addDataPoint(bi.breath_rates.back());
 

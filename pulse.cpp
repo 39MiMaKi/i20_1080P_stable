@@ -104,7 +104,6 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
         calc_heartrate(PPG_bgr, pi.heartrate);
         pi.ppg_signal = (std::vector < float > )(PPG_bgr.reshape(1, 1));
     }
-
     return pi;
 }
 
@@ -172,9 +171,9 @@ void pulse::gen_bbox(const int &frame_width, const int &frame_height, std::vecto
     for (int i = 0; i < param.bbox_size.size(); i++) {
         for (int x = x_range.at(0);
              x <= x_range.at(1) - param.bbox_size.at(i); x = x + floor(param.bbox_size.at(i) * param.bbox_step.at(i))) {
-            for (int y = y_range.at(0); y <= y_range.at(1) - param.bbox_size.at(i); y = y +
-                                                                                        floor(param.bbox_size.at(i) *
-                                                                                              param.bbox_step.at(i))) {
+            for (int y = y_range.at(0);
+                 y <= y_range.at(1) - param.bbox_size.at(i); y = y +
+                                                                 floor(param.bbox_size.at(i) * param.bbox_step.at(i))) {
                 bbox.push_back(cv::Rect(x, y, param.bbox_size.at(i), param.bbox_size.at(i)));
             }
         }
@@ -230,76 +229,156 @@ void normalize_dc(cv::Mat &trace) {
     cv::divide(trace, trace_avg_mat, trace);
 }
 
-cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
-    // Extract and preprocess color channels
-    std::vector <cv::Mat> color_channels(3);
 
+//cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
+//    // Extract and preprocess color channels
+//    cv::Mat color_channels[3] = {
+//            cv::Mat(rgb_trace.size(), CV_32FC1),
+//            cv::Mat(rgb_trace.size(), CV_32FC1),
+//            cv::Mat(rgb_trace.size(), CV_32FC1)
+//    };
+//
+//    static const double bias = 1e-8; // this parameter can be tuned
+//
+//    cv::split(rgb_trace, color_channels);
+//    for (int i = 0; i < 3; i++) {
+//        normalize_dc(color_channels[i]); // Normalize DC component
+//        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
+//    }
+//
+//    // Initialize matrices for processing
+//    cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
+////    cv::Mat ppg_trace(rgb_trace.size(), CV_32FC1);
+//    cv::Mat ppg_trace;
+//
+//    // Process each row
+//    for (int i = 0; i < rgb_trace.rows; i++) {
+//        color_channels[0].row(i).copyTo(trace.row(0));
+//        color_channels[1].row(i).copyTo(trace.row(1));
+//        color_channels[2].row(i).copyTo(trace.row(2));
+//
+//        cv::Mat ppg;
+//        if (night_flag) {
+//            // MEAN method
+//            cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
+//        } else {
+//            // PBV method
+//            static cv::Mat A, B, C;
+//            mxu::Mat mxu_In_Mat_trace(trace);
+//            mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
+//            mxu::Mat mxu_Out_Mat_A(A);
+//            mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
+//            mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
+//            mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
+//            A = mxu_Out_Mat_A.toCvMat();
+//
+//            //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
+//            B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
+//            cv::scaleAdd(B, bias, A, C);
+//            cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
+//            cv::Mat pbv_col = param.pbv.colRange(0, 3);
+//
+//            mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
+//            mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
+//            mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
+//            mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
+//
+//            mxu::Mat mxu_Out_Mat_C(C);
+//            mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
+//            mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
+//            mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
+//            C = mxu_Out_Mat_C.toCvMat();
+//            //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
+//
+//            mxu::Mat mxu_In_Mat_C(C);
+//            mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
+//            mxu::Mat mxu_Out_Mat_ppg(ppg);
+//            mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
+//            mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
+//            mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
+//            ppg = mxu_Out_Mat_ppg.toCvMat();
+//            //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
+//        }
+//        // Normalize PPG signal
+////        cv::Scalar avg, stddev;
+////        cv::meanStdDev(ppg, avg, stddev);
+////        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
+////        std::cout << "ppg.cols:  " << ppg.cols << " ppg.rows:  " << ppg.rows <<  " ppg.type:  " << ppg.type() << std::endl;
+////        ppg.row(i) = ppg;
+//        ppg_trace.push_back(ppg);
+//    }
+//
+//    return ppg_trace;
+//}
+
+// 矩阵操作，避免for循环
+cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
+// Extract and preprocess color channels
+    cv::Mat color_channels[3];
+    cv::split(rgb_trace, color_channels);
+
+    static const double bias = 1e-8; // this parameter can be tuned
+
+    // Normalize and bandpass all channels at once
     for (int i = 0; i < 3; i++) {
-        cv::extractChannel(rgb_trace, color_channels[i], i);
         normalize_dc(color_channels[i]); // Normalize DC component
         bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
     }
 
-    // Initialize matrices for processing
-    cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
+    // Stack channels vertically (3 x N matrix)
+    cv::Mat trace;
+    cv::vconcat(color_channels[0].reshape(1, 1),
+                color_channels[1].reshape(1, 1), trace);
+    cv::vconcat(trace, color_channels[2].reshape(1, 1), trace);
+
     cv::Mat ppg_trace;
+    if (night_flag) {
+        // MEAN method - compute mean across all channels
+        cv::reduce(trace, ppg_trace, 0, cv::REDUCE_AVG);
+        ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
+    } else {
+        // PBV method
+        static cv::Mat A, B, C;
+        mxu::Mat mxu_In_Mat_trace(trace);
+        mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
+        mxu::Mat mxu_Out_Mat_A(A);
+        mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
+        mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
+        mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
+        A = mxu_Out_Mat_A.toCvMat();
 
-    // Process each row
-    for (int i = 0; i < rgb_trace.rows; i++) {
-        color_channels[0].row(i).copyTo(trace.row(0));
-        color_channels[1].row(i).copyTo(trace.row(1));
-        color_channels[2].row(i).copyTo(trace.row(2));
-        cv::Mat ppg;
+        //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
+        B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
+        cv::scaleAdd(B, bias, A, C);
+        cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
+        cv::Mat pbv_col = param.pbv.colRange(0, 3);
 
-        if (night_flag) {
-            // MEAN method
-            cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
-        } else {
-            // PBV method
-            double bias = 1e-8; // this parameter can be tuned
-            cv::Mat A, B, C;
-            mxu::Mat mxu_In_Mat_trace(trace);
-            mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
-            mxu::Mat mxu_Out_Mat_A(A);
-            mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
-            mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
-            mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
-            A = mxu_Out_Mat_A.toCvMat();
+        mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
+        mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
+        mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
+        mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
 
-            //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
-            B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
-            cv::scaleAdd(B, bias, A, C);
-            cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
-            cv::Mat pbv_col = param.pbv.colRange(0, 3);
+        mxu::Mat mxu_Out_Mat_C(C);
+        mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
+        mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
+        mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
+        C = mxu_Out_Mat_C.toCvMat();
+        //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
 
-            mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
-            mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
-            mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
-            mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
-
-            mxu::Mat mxu_Out_Mat_C(C);
-            mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
-            mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
-            mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
-            C = mxu_Out_Mat_C.toCvMat();
-
-            //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
-            mxu::Mat mxu_In_Mat_C(C);
-            mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
-            mxu::Mat mxu_Out_Mat_ppg(ppg);
-            mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
-            mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
-            mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
-            ppg = mxu_Out_Mat_ppg.toCvMat();
-            //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
-        }
-        // Normalize PPG signal
+        mxu::Mat mxu_In_Mat_C(C);
+        mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
+        mxu::Mat mxu_Out_Mat_ppg(ppg_trace);
+        mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
+        mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
+        mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
+        ppg_trace = mxu_Out_Mat_ppg.toCvMat();
+        //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
+        ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
+    }
+    // Normalize PPG signal
 //        cv::Scalar avg, stddev;
 //        cv::meanStdDev(ppg, avg, stddev);
 //        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
-
-        ppg_trace.push_back(ppg);
-    }
 
     return ppg_trace;
 }
@@ -426,11 +505,9 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate) {
             }
         }
 
-
         if (!values_in_max_bin.empty()) {
             avg_in_max_bin = std::accumulate(values_in_max_bin.begin(), values_in_max_bin.end(), 0.0f) /
                              values_in_max_bin.size();
-
         }
 
         update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace, param.heartrate_buffer_len);
@@ -439,23 +516,14 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate) {
 
             int bin_value = cvRound(hrRange[0] + i * (hrRange[1] - hrRange[0]) / bins);
             int bin_count = cvRound(hist.at<float>(i));
-            if (bin_count > 10) {
-                // 如果该峰值已经存在于 peak_counts 中，增加计数
-                if (peak_counts.find(bin_value) != peak_counts.end()) {
-                    peak_counts[bin_value] += bin_count;
-                } else {
-                    // 如果该峰值没有出现在 peak_counts 中，则新增
-                    peak_counts[bin_value] = bin_count;
-                }
-            }
 
-            if (bin_count > 10) {
+            if (bin_count > 10) {  // 当前簇的计数
+                peak_counts[bin_value] += bin_count;
                 bins_above_10_count++;
             }
         }
         stdev = calculateWeightedStd(peak_counts);
     }
-
 
     if (heartrate_trace.empty() || stdev > 8) {
         heartrate = 0;

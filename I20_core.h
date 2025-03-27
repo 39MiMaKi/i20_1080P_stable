@@ -340,6 +340,7 @@ inline void raw2bgr(cv::Mat src, int roi_rows, int roi_cols, int img_cols, uchar
 //    }
 //    src = mxu_src.toCvMat();
 //}
+
 // 将RAW数据转换为灰度图像
 inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
     for (int y = 0; y < (rows >> 1); y++) {

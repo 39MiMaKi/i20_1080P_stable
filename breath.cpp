@@ -80,9 +80,9 @@ void breath::update_frame_buffer(const cv::Mat &frame, std::deque <cv::Mat> &imb
 std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf) {
     if (imbuf.size() < 2) {
 
-        cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-        cv::Mat localdy = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-        cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+        static cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+        static cv::Mat localdy = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+        static cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
 
         return std::vector < cv::Mat > {localdx, localdy, localdt};
     } else {
@@ -111,9 +111,9 @@ std::vector <cv::Mat> breath::gen_xy_shifts(const std::deque <cv::Mat> &imbuf) {
         cv::integral(dt, idt, CV_32FC1);
 
         //cv::Mat localda = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-        cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-        cv::Mat localdy = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
-        cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+        static cv::Mat localdx = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+        static cv::Mat localdy = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
+        static cv::Mat localdt = cv::Mat::zeros(param.bbox.size(), 1, CV_32FC1);
 
         for (int i = 0; i < param.bbox.size(); i++) {
             int x1 = param.bbox.at(i).x;

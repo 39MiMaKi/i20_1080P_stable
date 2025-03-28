@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -50,7 +50,7 @@ static int thread_NPU() {
     IMPFrameInfo rotation_frameinfo;
     IMPIVSInterface *facecap_interface = NULL;
     facedet_param_output_t *facedet_result = NULL;
-    std::vector <Face_box> face_boxes;
+    std::vector<Face_box> face_boxes;
     Face_box best_face_box;
     best_face_box.track_id = -2;//意义不明的-2
     static int64_t t_now = 0;
@@ -110,13 +110,13 @@ static int thread_NPU() {
     magik::venus::Tensor padding_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
     magik::venus::Tensor affine_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
     magik::venus::Tensor crop_resize_patch({1, patch_wh, patch_wh, 1}, magik::venus::TensorFormat::NV12);
-    std::vector <magik::venus::Bbox_t> boxs;
-    std::vector <venus::Tensor> tensors;
+    std::vector<magik::venus::Bbox_t> boxs;
+    std::vector<venus::Tensor> tensors;
     //uint8_t* gray_addr = gray_img.mudata<uint8_t>();//bug?我不理解这个为什么会引发错误  answer:tensor指向的位置可能会变的
 
     /*load model*/
     HistogramEqualization histogram_equalizer;
-    std::unique_ptr <venus::BaseNet> model;
+    std::unique_ptr<venus::BaseNet> model;
     std::string model_path = "/lib/modules/sleep_0822.bin";
     model = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model->load_model(model_path.c_str());
@@ -125,7 +125,7 @@ static int thread_NPU() {
         return NULL;
     }
 
-    std::unique_ptr <venus::BaseNet> model_mask;
+    std::unique_ptr<venus::BaseNet> model_mask;
     std::string model_mask_path = "/lib/modules/model_mask_0827_pub.bin";
     model_mask = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model_mask->load_model(model_mask_path.c_str());
@@ -152,7 +152,7 @@ static int thread_NPU() {
     sample_ivs_facedet_start(grp_num, chn_for_npu, &facecap_interface, padding_wh);
 
     /*gen rotation matrices*/
-    std::vector <magik::venus::Tensor> full_rotation_matrices;
+    std::vector<magik::venus::Tensor> full_rotation_matrices;
     float centerX = padding_wh / 2.0;
     float centerY = padding_wh / 2.0;
     int angles[] = {0, 45, 90, 135, 180, 225, 270, 315};
@@ -163,7 +163,7 @@ static int thread_NPU() {
         full_rotation_matrices.push_back(matrix);
     }
 
-    std::vector <magik::venus::Tensor> patch_rotation_matrices;
+    std::vector<magik::venus::Tensor> patch_rotation_matrices;
 
     bool detect_sleep = false;
     bool detect_mask = false;
@@ -292,7 +292,7 @@ static int thread_NPU() {
                                                            padding_size);
 
                     {
-                        std::lock_guard <std::mutex> lock(npu_data_mutex);
+                        std::lock_guard<std::mutex> lock(npu_data_mutex);
                         NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
                                                      face_roi.height * 2);//960 -> 1080
                         NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
@@ -559,7 +559,7 @@ static int thread_NPU() {
             previous_largest_face_id = -1;
             if (best_face_box.track_id == 0) {
                 {
-                    std::lock_guard <std::mutex> lock(npu_data_mutex);
+                    std::lock_guard<std::mutex> lock(npu_data_mutex);
                     NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
                     NPU_data.chest_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
                 }
@@ -582,7 +582,7 @@ static int thread_NPU() {
 
         // 当你想写入或读取NPU_data时：
         {
-            std::lock_guard <std::mutex> lock(npu_data_mutex);
+            std::lock_guard<std::mutex> lock(npu_data_mutex);
             NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
                                          face_roi.height * 2);//960 -> 1080
             NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
@@ -613,7 +613,7 @@ static int thread_NPU() {
 }
 
 
-void createHanningWindowCustom(cv::Mat& hann_window, int length) {
+void createHanningWindowCustom(cv::Mat &hann_window, int length) {
     // 创建一个length x 1的列向量，注意这里是创建列向量
     hann_window.create(length, 1, CV_32F);
 
@@ -680,35 +680,20 @@ static int thread_pre_proc() {
     weight_boarder.convertTo(weight_boarder, CV_32F);
     weight_center.convertTo(weight_center, CV_32F);
 
-
     // reading
     while (run_flag.load(std::memory_order_acquire)) {
-        if (!det_angle_flag.load(std::memory_order_acquire)) {
-            {
-//                std::lock_guard <std::mutex> lock(npu_raw_mutex);
 
-                /*calculate fps*/
-//                gettimeofday(&now, NULL);
-//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
-//                real_fps_read_raw = 1000000 / t_s;
-//                last = now;
-                frame_idx++;
-
-                // read video frame raw
-                IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
-                // 计时
-                double t1 = cv::getTickCount();
-                im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
-
-
+        // read video frame raw
+        IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
+        // 计时
+        double t1 = cv::getTickCount();
+        im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
         auto start_time = std::chrono::high_resolution_clock::now();
 
         raw2gray(im_raw, raw_size.height, raw_size.width, buffer);
-        cv::Mat gray(im_raw.rows/2, im_raw.cols/2, CV_8UC1, buffer);
+        cv::Mat gray(im_raw.rows / 2, im_raw.cols / 2, CV_8UC1, buffer);
         cv::resize(gray, gray, algorithm_size_full, cv::INTER_AREA);
         gray.convertTo(gray, CV_32F);
-
-
 
 
         if (template_img.empty()) {
@@ -718,39 +703,14 @@ static int thread_pre_proc() {
         }
 
         cv::Mat d = cv::abs(gray - template_img);
-
-
         cv::Mat d_boarder = d.mul(weight_boarder);
         cv::Mat d_center = d.mul(weight_center);
 
         std::vector<float> sort_vals;
         d_boarder.reshape(0, 1).copyTo(sort_vals);
-//        std::sort(sort_vals.begin(), sort_vals.end(), std::greater<float>());
-//
-//
-//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-
 
         std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
         float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-
-
-
-//        std::priority_queue<float, std::vector<float>, std::greater<float>> min_heap;
-//
-//        for (float val : sort_vals) {
-//            min_heap.push(val);
-//
-//            if (min_heap.size() > topK) {
-//                min_heap.pop();
-//            }
-//        }
-//        std::vector<float> topK_vals;
-//        while (!min_heap.empty()) {
-//            topK_vals.push_back(min_heap.top());
-//            min_heap.pop();
-//        }
-//        float qual_boarder = std::accumulate(topK_vals.begin(), topK_vals.end(), 0.0f) / topK_vals.size();
         float qual_center = cv::mean(d_center)[0];
         qual = qual_boarder / (1 + qual_center);
 
@@ -758,9 +718,9 @@ static int thread_pre_proc() {
         // 生成标签
 
         int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
-        std::cout<<"l = "<<l<<std::endl;
+        std::cout << "l = " << l << std::endl;
 
-       // std::cout<<"q = "<<qual<<std::endl;
+        // std::cout<<"q = "<<qual<<std::endl;
         if (in_bed_state == 3) {
             if (!det_angle_flag.load(std::memory_order_acquire)) {
                 in_bed_state = 1;
@@ -768,24 +728,25 @@ static int thread_pre_proc() {
             }
         }
 
-        if (previous_l ==1 &&l == 0 && in_bed_state != 3) {
+        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
             alarm_triggered = true;  // 标记报警已触发
             // 如果检测到异常，触发报警并开始计数
-            face_count =0;
+            face_count = 0;
             no_face_count = 0;
             alarm_frame_count = 0;   // 重置帧计数器
             std::cout << "触发报警" << std::endl;
         }
-        previous_l = l ;
+        previous_l = l;
 
         if (alarm_triggered) {
             alarm_frame_count++;
             if (!det_angle_flag.load(std::memory_order_acquire)) {
-                face_count ++;
+                face_count++;
             } else {
-                no_face_count ++;
+                no_face_count++;
             }
-            std::cout <<"持续时间："<<alarm_frame_count <<",有人脸的数量: " << face_count << ",无人脸的数量: " << no_face_count<< std::endl;
+            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
+                      << no_face_count << std::endl;
 
             // 如果缓冲区已满，统计无人脸和有人脸的数量
             if (alarm_frame_count >= 75) {
@@ -796,31 +757,28 @@ static int thread_pre_proc() {
                     in_bed_state = 0;
                     std::cout << "判断为不在床" << std::endl;
                 }
-//                if (no_face_count > face_count) {
-//                    in_bed_state = 0;
-//                    std::cout << "判断为不在床" << std::endl;
-//                } else {
-//                    in_bed_state = 1;
-//                    std::cout << "判断为在床" << std::endl;
-//                }
+
                 alarm_triggered = false;  // 停止报警
                 std::cout << "判断结束" << std::endl;
 
             }
         }
         auto end_time = std::chrono::high_resolution_clock::now();
-
         std::chrono::duration<double> duration = end_time - start_time;
         //std::cout << "代码执行时间: " << duration.count() << "秒" << std::endl;
 
-
-
-
         if (!det_angle_flag.load(std::memory_order_acquire)) {
             {
+                //                std::lock_guard <std::mutex> lock(npu_raw_mutex);
 
+                /*calculate fps*/
+//                gettimeofday(&now, NULL);
+//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
+//                real_fps_read_raw = 1000000 / t_s;
+//                last = now;
+                frame_idx++;
                 {
-                    std::lock_guard <std::mutex> lock(npu_data_mutex);
+                    std::lock_guard<std::mutex> lock(npu_data_mutex);
                     face_roi = NPU_data.face_ROI;
                     chest_roi = NPU_data.chest_ROI;
                     votescore = NPU_data.vote_result;
@@ -850,7 +808,8 @@ static int thread_pre_proc() {
                         // 脸框
                         faceRoi_in_raw = face_rect & raw_imageRect;
                         cv::Mat face_raw = im_raw(faceRoi_in_raw);
-                        raw2bgr(face_raw, faceRoi_in_raw.height, faceRoi_in_raw.width,im_raw.cols, buffer);  // 双指针避免拷贝
+                        raw2bgr(face_raw, faceRoi_in_raw.height, faceRoi_in_raw.width, im_raw.cols,
+                                buffer);  // 双指针避免拷贝
                         cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
                         cv::resize(face_bgr, bgr_data.im_face, algorithm_size, cv::INTER_AREA);
 
@@ -873,7 +832,6 @@ static int thread_pre_proc() {
         /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
 //          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
     }
-
     return 0;
 }
 
@@ -920,9 +878,9 @@ static int thread_algorithm() {
     bool bug_flag;
     int frame_idx;
     DataProcessor
-    HRProcessor(fps * 10);
+            HRProcessor(fps * 10);
     DataProcessor
-    RRProcessor(fps * 5);
+            RRProcessor(fps * 5);
 //    DataProcessor
 //    ACTProcessor(fps * 5);
 
@@ -934,18 +892,18 @@ static int thread_algorithm() {
 #endif // LOG   && NPU_data.bug_flag == false
     while (run_flag.load(std::memory_order_acquire)) {
         // check
-        if (det_angle_flag.load(std::memory_order_acquire)){  // 无人脸
+        if (det_angle_flag.load(std::memory_order_acquire)) {  // 无人脸
             pul.reset();
             bre.reset();
             usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V7 ibaby123 = {0};
-            ibaby123.face_x=1;
-            ibaby123.face_y=1;
-            ibaby123.face_w=1;
-            ibaby123.face_h= 1;
-            ibaby123.exposure_time =static_cast<unsigned short>(in_bed_state);
-            ibaby123.sequence_number=static_cast<unsigned int>(qual);
-            ibaby123.buffer_size =static_cast<unsigned int> (alarm_frame_count);
+            ibaby123.face_x = 1;
+            ibaby123.face_y = 1;
+            ibaby123.face_w = 1;
+            ibaby123.face_h = 1;
+            ibaby123.exposure_time = static_cast<unsigned short>(in_bed_state);
+            ibaby123.sequence_number = static_cast<unsigned int>(qual);
+            ibaby123.buffer_size = static_cast<unsigned int> (alarm_frame_count);
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
         } else {
             if (NPU_data.bug_flag == false) {
@@ -994,7 +952,7 @@ static int thread_algorithm() {
                         ibaby123.face_h = static_cast<float>(face_roi.height) * 0.667f;
                         ibaby123.chest_x = static_cast<float>(chest_roi.x) * 0.667f;
                         ibaby123.chest_y = static_cast<float>(chest_roi.y) * 0.667f;
-                        ibaby123.chest_w = static_cast<float>(chest_roi.width)  * 0.667f;
+                        ibaby123.chest_w = static_cast<float>(chest_roi.width) * 0.667f;
                         ibaby123.chest_h = static_cast<float>(chest_roi.height) * 0.667f;
 
 #else
@@ -1030,14 +988,15 @@ static int thread_algorithm() {
                         if (vote_mask_score != -2) {
                             if (vote_mask_score > 0.02) {
                                 ibaby123.is_on_bed = MASK_COVERED;
-                            } else if(vote_mask_score < -0.02){
+                            } else if (vote_mask_score < -0.02) {
                                 ibaby123.is_on_bed = MASK_UNCOVERED;
                             }
                         }
 
                         if (!bi.breath_signal.empty()) {
-                            ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
-                                    RRProcessor.calculateAverage());
+                            ibaby123.bpm_value =
+                                    int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
+                                            RRProcessor.calculateAverage());
                             ibaby123.activity = bi.activity_signal.back();
                             ibaby123.bpm_pp = bi.breath_signal.back();
                             if (sleep_flag_alg) {
@@ -1090,14 +1049,14 @@ static int thread_algorithm() {
 
                     ibaby123.timestamp = timestamp2;
                     //ibaby123.exposure_time =static_cast<unsigned short>(in_bed_state);
-                    ibaby123.exposure_time =1;
-                    ibaby123.sequence_number=static_cast<unsigned int>(qual);
-                    ibaby123.buffer_size =static_cast<unsigned int> (alarm_frame_count);
+                    ibaby123.exposure_time = 1;
+                    ibaby123.sequence_number = static_cast<unsigned int>(qual);
+                    ibaby123.buffer_size = static_cast<unsigned int> (alarm_frame_count);
 
                     ibaby123.fps = bgr_data.raw_FPS;
                     //ibaby123.buffer_size = static_cast<unsigned int>(video_buf_bgr.size());
                     //ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
-                   // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
+                    // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 3;
                     unsigned char patch = 27;
@@ -1121,7 +1080,7 @@ static int thread_algorithm() {
                 memcpy(&(data_to_pc.data_pack), &ibaby123, sizeof(ibaby123));
                 video_client.send_data((char *) (&data_to_pc), sizeof(data_to_pc));
 #else
-                OnP2pWriteBreathe((uint8_t*)&ibaby123, sizeof(ibaby123));
+                OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
 #endif
 
                 // calculate FPS
@@ -1288,7 +1247,7 @@ void OnP2pWriteBreathe(uint8_t *data, int len) {
 //    printf("P2pw %u\n", fpOnP2pWriteBreathe);
 }
 
-void NotifyOverFile(std::vector <std::string> tmp) {
+void NotifyOverFile(std::vector<std::string> tmp) {
     if (!tmp.empty()) {
         for (const auto &name: tmp) {
             fpOnFileNotity(name.c_str());

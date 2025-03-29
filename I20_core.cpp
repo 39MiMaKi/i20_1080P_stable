@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -662,9 +662,9 @@ static int thread_pre_proc() {
     cv::Rect face_rect, chest_rect;
 
     //cal fps
-//    struct timeval last;
-//    struct timeval now;
-//    gettimeofday(&last, NULL);
+    struct timeval last;
+    struct timeval now;
+    gettimeofday(&last, NULL);
     int frame_idx = 0;
 
     cv::Mat im_raw(raw_size, CV_8UC1);
@@ -680,6 +680,9 @@ static int thread_pre_proc() {
     cv::pow(weight_center, 30, weight_center);
     weight_boarder.convertTo(weight_boarder, CV_32F);
     weight_center.convertTo(weight_center, CV_32F);
+    bool alarm_flag = true;
+    cv::Mat
+    gray, raw_temp(algorithm_size_full * 2, CV_8UC1);
 
     // reading
     while (run_flag.load(std::memory_order_acquire)) {
@@ -691,30 +694,31 @@ static int thread_pre_proc() {
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 //        auto start_time = std::chrono::high_resolution_clock::now();
 
-        raw2gray(im_raw, raw_size.height, raw_size.width, buffer);
-        cv::Mat gray(im_raw.rows / 2, im_raw.cols / 2, CV_8UC1, buffer);
-        cv::resize(gray, gray, algorithm_size_full, cv::INTER_AREA);
-        gray.convertTo(gray, CV_32F);
-
-
-        if (template_img.empty()) {
-            template_img = gray.clone();
+        if (alarm_flag) {
+            cv::resize(im_raw, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
         } else {
-            template_img = (1 - alpha) * template_img + alpha * gray;
+            raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
+            gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
+            gray.convertTo(gray, CV_32F);
+            if (template_img.empty()) {
+                template_img = gray.clone();
+            } else {
+                template_img = (1 - alpha) * template_img + alpha * gray;
+            }
+
+            cv::Mat d = cv::abs(gray - template_img);
+            cv::Mat d_boarder = d.mul(weight_boarder);
+            cv::Mat d_center = d.mul(weight_center);
+
+            std::vector<float> sort_vals;
+            d_boarder.reshape(0, 1).copyTo(sort_vals);
+
+            std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+            float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+            float qual_center = cv::mean(d_center)[0];
+            qual = qual_boarder / (1 + qual_center);
         }
-
-        cv::Mat d = cv::abs(gray - template_img);
-        cv::Mat d_boarder = d.mul(weight_boarder);
-        cv::Mat d_center = d.mul(weight_center);
-
-        std::vector<float> sort_vals;
-        d_boarder.reshape(0, 1).copyTo(sort_vals);
-
-        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
-        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-        float qual_center = cv::mean(d_center)[0];
-        qual = qual_boarder / (1 + qual_center);
-
+        alarm_flag = !alarm_flag;
 
         // 生成标签
 
@@ -777,6 +781,8 @@ static int thread_pre_proc() {
 //                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
 //                real_fps_read_raw = 1000000 / t_s;
 //                last = now;
+//                std::cout << "real_fps_read_raw = " << real_fps_read_raw << std::endl;
+
                 frame_idx++;
                 {
                     std::lock_guard <std::mutex> lock(npu_data_mutex);
@@ -823,7 +829,7 @@ static int thread_pre_proc() {
                     chest_rect = cv::Rect(0, 0, 0, 0);
                 }
                 // 计时
-                double t2 = cv::getTickCount();
+//                double t2 = cv::getTickCount();
 //                std::cout << "read time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
             }
         } else {
@@ -903,7 +909,7 @@ static int thread_algorithm() {
             ibaby123.face_y = 1;
             ibaby123.face_w = 1;
             ibaby123.face_h = 1;
-            ibaby123.exposure_time = static_cast<unsigned short>(in_bed_state);
+            ibaby123.is_on_bed = static_cast<unsigned char>(in_bed_state);
             ibaby123.sequence_number = static_cast<unsigned int>(qual);
             ibaby123.buffer_size = static_cast<unsigned int> (alarm_frame_count);
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
@@ -987,13 +993,13 @@ static int thread_algorithm() {
 //                        ibaby123.vote = det;
                         ibaby123.vote = LIVE_LIVE;
 
-                        if (vote_mask_score != -2) {
-                            if (vote_mask_score > 0.02) {
-                                ibaby123.is_on_bed = MASK_COVERED;
-                            } else if (vote_mask_score < -0.02) {
-                                ibaby123.is_on_bed = MASK_UNCOVERED;
-                            }
-                        }
+//                        if (vote_mask_score != -2) {
+//                            if (vote_mask_score > 0.02) {
+//                                ibaby123.is_on_bed = MASK_COVERED;
+//                            } else if (vote_mask_score < -0.02) {
+//                                ibaby123.is_on_bed = MASK_UNCOVERED;
+//                            }
+//                        }
 
                         if (!bi.breath_signal.empty()) {
                             ibaby123.bpm_value =
@@ -1051,7 +1057,8 @@ static int thread_algorithm() {
 
                     ibaby123.timestamp = timestamp2;
                     //ibaby123.exposure_time =static_cast<unsigned short>(in_bed_state);
-                    ibaby123.exposure_time = 1;
+//                    ibaby123.exposure_time = bgr_data.exposure_time;
+                    ibaby123.is_on_bed = static_cast<unsigned char>(in_bed_state);
                     ibaby123.sequence_number = static_cast<unsigned int>(qual);
                     ibaby123.buffer_size = static_cast<unsigned int> (alarm_frame_count);
 
@@ -1061,8 +1068,8 @@ static int thread_algorithm() {
                     // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 3;
-                    unsigned char patch = 28;
-                    unsigned char build = 4;
+                    unsigned char patch = 30;
+                    unsigned char build = 1;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

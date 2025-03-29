@@ -654,7 +654,7 @@ static int thread_pre_proc() {
     cv::Rect chest_roi(0, 0, 0, 0);
     cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
-    cv::Mat chest_temp(algorithm_size, CV_8UC1);
+    cv::Mat chest_temp(algorithm_size*2, CV_8UC1);
     cv::Mat im_temp(algorithm_size, CV_8UC1);
     float votescore = -2;//意义不明的-2
     float vote_mask_score = -2;
@@ -718,7 +718,7 @@ static int thread_pre_proc() {
         // 生成标签
 
         int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
-        std::cout << "l = " << l << std::endl;
+//        std::cout << "l = " << l << std::endl;
 
         // std::cout<<"q = "<<qual<<std::endl;
         if (in_bed_state == 3) {
@@ -745,8 +745,8 @@ static int thread_pre_proc() {
             } else {
                 no_face_count++;
             }
-            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
-                      << no_face_count << std::endl;
+//            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
+//                      << no_face_count << std::endl;
 
             // 如果缓冲区已满，统计无人脸和有人脸的数量
             if (alarm_frame_count >= 75) {
@@ -1059,8 +1059,8 @@ static int thread_algorithm() {
                     // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 3;
-                    unsigned char patch = 27;
-                    unsigned char build = 1;
+                    unsigned char patch = 28;
+                    unsigned char build = 4;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

@@ -494,7 +494,7 @@ int breath::calc_breathrate(const cv::Mat& breath_trace, const float& activity) 
         stdev = calculateWeightedStd(peak_counts);
     }
     /********************  END  直方图峰值检测  ********************/
-    if (globaltrace_resprate.empty() || stdev > 5)
+    if (globaltrace_resprate.empty() || stdev > 4)
         breathrate = 0;
     else
         breathrate = avg_in_max_bin;

@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -50,7 +50,7 @@ static int thread_NPU() {
     IMPFrameInfo rotation_frameinfo;
     IMPIVSInterface *facecap_interface = NULL;
     facedet_param_output_t *facedet_result = NULL;
-    std::vector<Face_box> face_boxes;
+    std::vector <Face_box> face_boxes;
     Face_box best_face_box;
     best_face_box.track_id = -2;//意义不明的-2
     static int64_t t_now = 0;
@@ -110,13 +110,13 @@ static int thread_NPU() {
     magik::venus::Tensor padding_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
     magik::venus::Tensor affine_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
     magik::venus::Tensor crop_resize_patch({1, patch_wh, patch_wh, 1}, magik::venus::TensorFormat::NV12);
-    std::vector<magik::venus::Bbox_t> boxs;
-    std::vector<venus::Tensor> tensors;
+    std::vector <magik::venus::Bbox_t> boxs;
+    std::vector <venus::Tensor> tensors;
     //uint8_t* gray_addr = gray_img.mudata<uint8_t>();//bug?我不理解这个为什么会引发错误  answer:tensor指向的位置可能会变的
 
     /*load model*/
     HistogramEqualization histogram_equalizer;
-    std::unique_ptr<venus::BaseNet> model;
+    std::unique_ptr <venus::BaseNet> model;
     std::string model_path = "/lib/modules/sleep_0822.bin";
     model = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model->load_model(model_path.c_str());
@@ -125,7 +125,7 @@ static int thread_NPU() {
         return NULL;
     }
 
-    std::unique_ptr<venus::BaseNet> model_mask;
+    std::unique_ptr <venus::BaseNet> model_mask;
     std::string model_mask_path = "/lib/modules/model_mask_0827_pub.bin";
     model_mask = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model_mask->load_model(model_mask_path.c_str());
@@ -152,7 +152,7 @@ static int thread_NPU() {
     sample_ivs_facedet_start(grp_num, chn_for_npu, &facecap_interface, padding_wh);
 
     /*gen rotation matrices*/
-    std::vector<magik::venus::Tensor> full_rotation_matrices;
+    std::vector <magik::venus::Tensor> full_rotation_matrices;
     float centerX = padding_wh / 2.0;
     float centerY = padding_wh / 2.0;
     int angles[] = {0, 45, 90, 135, 180, 225, 270, 315};
@@ -163,7 +163,7 @@ static int thread_NPU() {
         full_rotation_matrices.push_back(matrix);
     }
 
-    std::vector<magik::venus::Tensor> patch_rotation_matrices;
+    std::vector <magik::venus::Tensor> patch_rotation_matrices;
 
     bool detect_sleep = false;
     bool detect_mask = false;
@@ -292,7 +292,7 @@ static int thread_NPU() {
                                                            padding_size);
 
                     {
-                        std::lock_guard<std::mutex> lock(npu_data_mutex);
+                        std::lock_guard <std::mutex> lock(npu_data_mutex);
                         NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
                                                      face_roi.height * 2);//960 -> 1080
                         NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
@@ -559,7 +559,7 @@ static int thread_NPU() {
             previous_largest_face_id = -1;
             if (best_face_box.track_id == 0) {
                 {
-                    std::lock_guard<std::mutex> lock(npu_data_mutex);
+                    std::lock_guard <std::mutex> lock(npu_data_mutex);
                     NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
                     NPU_data.chest_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
                 }
@@ -582,7 +582,7 @@ static int thread_NPU() {
 
         // 当你想写入或读取NPU_data时：
         {
-            std::lock_guard<std::mutex> lock(npu_data_mutex);
+            std::lock_guard <std::mutex> lock(npu_data_mutex);
             NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
                                          face_roi.height * 2);//960 -> 1080
             NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
@@ -647,14 +647,15 @@ static int thread_pre_proc() {
 
     // bgr
     Data_of_bgr bgr_data;
-    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
+    bgr_data.im_chest.create(algorithm_size * 2, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
     uchar buffer[960 * 540 * 3]; // 输出图像尺寸
     cv::Rect face_roi(0, 0, 0, 0);
     cv::Rect chest_roi(0, 0, 0, 0);
     cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
-    cv::Mat chest_temp(algorithm_size*2, CV_8UC1);
+    cv::Mat chest_temp(algorithm_size *
+    4, CV_8UC1);
     cv::Mat im_temp(algorithm_size, CV_8UC1);
     float votescore = -2;//意义不明的-2
     float vote_mask_score = -2;
@@ -686,9 +687,9 @@ static int thread_pre_proc() {
         // read video frame raw
         IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
         // 计时
-        double t1 = cv::getTickCount();
+//        double t1 = cv::getTickCount();
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
-        auto start_time = std::chrono::high_resolution_clock::now();
+//        auto start_time = std::chrono::high_resolution_clock::now();
 
         raw2gray(im_raw, raw_size.height, raw_size.width, buffer);
         cv::Mat gray(im_raw.rows / 2, im_raw.cols / 2, CV_8UC1, buffer);
@@ -763,8 +764,8 @@ static int thread_pre_proc() {
 
             }
         }
-        auto end_time = std::chrono::high_resolution_clock::now();
-        std::chrono::duration<double> duration = end_time - start_time;
+//        auto end_time = std::chrono::high_resolution_clock::now();
+//        std::chrono::duration<double> duration = end_time - start_time;
         //std::cout << "代码执行时间: " << duration.count() << "秒" << std::endl;
 
         if (!det_angle_flag.load(std::memory_order_acquire)) {
@@ -778,7 +779,7 @@ static int thread_pre_proc() {
 //                last = now;
                 frame_idx++;
                 {
-                    std::lock_guard<std::mutex> lock(npu_data_mutex);
+                    std::lock_guard <std::mutex> lock(npu_data_mutex);
                     face_roi = NPU_data.face_ROI;
                     chest_roi = NPU_data.chest_ROI;
                     votescore = NPU_data.vote_result;
@@ -802,7 +803,7 @@ static int thread_pre_proc() {
                         // 胸框
                         chestRoi_in_raw = chest_rect & raw_imageRect;
                         cv::Mat chest_raw = im_raw(chestRoi_in_raw);
-                        cv::resize(chest_raw, chest_temp, algorithm_size * 2, cv::INTER_NEAREST);
+                        cv::resize(chest_raw, chest_temp, algorithm_size * 4, cv::INTER_NEAREST);
                         raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, bgr_data.im_chest.data);
 
                         // 脸框
@@ -854,7 +855,8 @@ static int thread_algorithm() {
     uint pack_idx = 0;
 
     // parallelizaiton
-    breath bre(algorithm_size, fps);
+    breath
+    bre(algorithm_size * 2, fps);
     pulse pul(algorithm_size, fps);
 
 #ifndef APP
@@ -863,7 +865,7 @@ static int thread_algorithm() {
     Data_of_bgr bgr_data;
 //    LiveDetector detector;
     VoteSystem voteSystem;
-    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
+    bgr_data.im_chest.create(algorithm_size * 2, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
     cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
@@ -878,9 +880,9 @@ static int thread_algorithm() {
     bool bug_flag;
     int frame_idx;
     DataProcessor
-            HRProcessor(fps * 10);
+    HRProcessor(fps * 10);
     DataProcessor
-            RRProcessor(fps * 5);
+    RRProcessor(fps * 5);
 //    DataProcessor
 //    ACTProcessor(fps * 5);
 
@@ -907,7 +909,7 @@ static int thread_algorithm() {
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
         } else {
             if (NPU_data.bug_flag == false) {
-                std::unique_lock<std::mutex> lock(queue_mutex);
+                std::unique_lock <std::mutex> lock(queue_mutex);
                 cv_algorithm.wait(lock, [] { return !video_buf_bgr.empty(); });  // 仅在队列为空时等待
 
                 // calculate FPS
@@ -1247,7 +1249,7 @@ void OnP2pWriteBreathe(uint8_t *data, int len) {
 //    printf("P2pw %u\n", fpOnP2pWriteBreathe);
 }
 
-void NotifyOverFile(std::vector<std::string> tmp) {
+void NotifyOverFile(std::vector <std::string> tmp) {
     if (!tmp.empty()) {
         for (const auto &name: tmp) {
             fpOnFileNotity(name.c_str());

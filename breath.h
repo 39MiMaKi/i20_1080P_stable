@@ -29,8 +29,10 @@ struct breath_param {
     cv::Size frame_size;
 
 //    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
-    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
-    std::vector<float> bbox_step = std::vector<float>{  1, 0.5,0.5 };
+//    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
+//    std::vector<float> bbox_step = std::vector<float>{  1, 0.5,0.5 };
+    std::vector<int> bbox_size = std::vector<int>{6};
+    std::vector<float> bbox_step = std::vector<float>{1};
 
     float data[3] = {0.5, 0.0, -0.5};
     cv::Mat kernel_dy = cv::Mat(3, 1, CV_32FC1, data);

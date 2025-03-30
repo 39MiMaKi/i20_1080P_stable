@@ -69,7 +69,7 @@ int previous_l = -1;
 
 cv::Size raw_size(1920, 1080);
 cv::Size npu_size = raw_size / 2;
-cv::Size algorithm_size(raw_size.width / 40, raw_size.height / 40);
+cv::Size algorithm_size(raw_size.width / 20, raw_size.height / 20);
 cv::Size algorithm_size_full(raw_size.width / 12, raw_size.height / 12);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);

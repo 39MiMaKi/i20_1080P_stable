@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -64,7 +64,7 @@ static int thread_NPU() {
     bool bug_flag = false;
     cv::Point2f *mask_scores = new cv::Point2f(0.0f, 0.0f);
 
-//    mask_VoteSystem maskVoteSystem;
+    mask_VoteSystem maskVoteSystem;
 
     /*size*/
     const int patch_wh = 224;
@@ -297,10 +297,7 @@ static int thread_NPU() {
                                                      face_roi.height * 2);//960 -> 1080
                         NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
                                                       chest_roi.height * 2);//960 -> 1080
-
                     }
-
-
                 }
 
                 // 进行投票 为什么还要再投票一次
@@ -385,11 +382,11 @@ static int thread_NPU() {
         }
 
         // 每隔 9 帧进行一次遮挡检测
-//        if (frame_idx % 18 == 9) {
-//            detect_mask = true;
-//        } else {
-//            detect_mask = false;
-//        }
+        if (frame_idx % 18 == 9) {
+            detect_mask = true;
+        } else {
+            detect_mask = false;
+        }
 
         // 固定
 //        roi = {400,400,600,600};
@@ -500,59 +497,59 @@ static int thread_NPU() {
             }
 
 
-//            if (detect_mask) {
-//                // 计算120%的ROI用于遮脸检测
-//                int mask_new_width = static_cast<int>(width * 0.8f); // 宽度放大为120%
-//                int mask_new_height = static_cast<int>(height * 0.8f); // 高度放大为120%
+            if (detect_mask) {
+                // 计算120%的ROI用于遮脸检测
+                int mask_new_width = static_cast<int>(width * 0.8f); // 宽度放大为120%
+                int mask_new_height = static_cast<int>(height * 0.8f); // 高度放大为120%
+
+                // 调整ROI的边界，使其放大为原始大小的120%
+                roi.x0 = center_x - (mask_new_width >> 1);
+                roi.y0 = center_y - (mask_new_height >> 1);
+                roi.x1 = center_x + (mask_new_width >> 1);
+                roi.y1 = center_y + (mask_new_height >> 1);
+
+                checkAndCorrectBox(roi, padding_wh, padding_wh);
+                // 裁剪人脸区域用于遮脸检测
+                boxs.clear();
+                boxs.push_back(roi);
+                tensors.clear();
+                tensors.push_back(crop_resize_patch);
+                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);
+
+                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
+                cv::Mat gray_image(patch_wh, patch_wh, CV_8UC1, gray_addr);  // 创建 Mat 对象
+
+                // 将人脸区域的灰度数据传递给模型
+                for (int i = 0; i < patch_mem_size; ++i)
+                    model_mask_input_addr[i * 4] = gray_addr[i];
+                /*run mobile net*/
+                model_mask->run();
+
+                /*get output*/
+                std::unique_ptr<const venus::Tensor> output_mask_ptr = model_mask->get_output(0);
+                magik::venus::memcopy(mask_scores, (void *) output_mask_ptr.get()->mudata<float>(), 2 * sizeof(float));
+                std::cout << "Mode output scores: " << mask_scores[0] << "," << mask_scores[1] << std::endl;
+                softmax(mask_scores);
+                maskVoteSystem.updatemaskVote(*mask_scores);
+                mask_vote_score = maskVoteSystem.getCurrentVote();
+
+//                std::ostringstream face_filename;
+//                face_filename << "/opt/sd/data2/img/face_" << frame_counter << ".jpg";
 //
-//                // 调整ROI的边界，使其放大为原始大小的120%
-//                roi.x0 = center_x - (mask_new_width >> 1);
-//                roi.y0 = center_y - (mask_new_height >> 1);
-//                roi.x1 = center_x + (mask_new_width >> 1);
-//                roi.y1 = center_y + (mask_new_height >> 1);
-//
-//                checkAndCorrectBox(roi, padding_wh, padding_wh);
-//                // 裁剪人脸区域用于遮脸检测
-//                boxs.clear();
-//                boxs.push_back(roi);
-//                tensors.clear();
-//                tensors.push_back(crop_resize_patch);
-//                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);
-//
-//                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
-//                cv::Mat gray_image(patch_wh, patch_wh, CV_8UC1, gray_addr);  // 创建 Mat 对象
-//
-//                // 将人脸区域的灰度数据传递给模型
-//                for (int i = 0; i < patch_mem_size; ++i)
-//                    model_mask_input_addr[i * 4] = gray_addr[i];
-//                /*run mobile net*/
-//                model_mask->run();
-//
-//                /*get output*/
-//                std::unique_ptr<const venus::Tensor> output_mask_ptr = model_mask->get_output(0);
-//                magik::venus::memcopy(mask_scores, (void *) output_mask_ptr.get()->mudata<float>(), 2 * sizeof(float));
-//                std::cout << "Mode output scores: " << mask_scores[0] << "," << mask_scores[1] << std::endl;
-//                softmax(mask_scores);
-//                maskVoteSystem.updatemaskVote(*mask_scores);
-//                mask_vote_score = maskVoteSystem.getCurrentVote();
-//
-////                std::ostringstream face_filename;
-////                face_filename << "/opt/sd/data2/img/face_" << frame_counter << ".jpg";
-////
-////                // 保存人脸区域图像到 SD 卡
-////                if (cv::imwrite(face_filename.str(), gray_image)) {
-////                    std::cout << "Face image saved successfully to " << face_filename.str() << std::endl;
-////                } else {
-////                    std::cerr << "Failed to save face image" << std::endl;
-////                }
-//                // 结束
-////                if (mask_scores->x > 0.8f || mask_scores->y > 0.8f) {
-////                    std::cout << "frame idx:" << frame_idx << " mask_score = " << mask_scores->x << ","
-////                              << mask_scores->y
-////                              << "," << (mask_scores->x > mask_scores->y ? "unmask" : "mask") << std::endl;
-////                }
-//
-//            }
+//                // 保存人脸区域图像到 SD 卡
+//                if (cv::imwrite(face_filename.str(), gray_image)) {
+//                    std::cout << "Face image saved successfully to " << face_filename.str() << std::endl;
+//                } else {
+//                    std::cerr << "Failed to save face image" << std::endl;
+//                }
+                // 结束
+//                if (mask_scores->x > 0.8f || mask_scores->y > 0.8f) {
+//                    std::cout << "frame idx:" << frame_idx << " mask_score = " << mask_scores->x << ","
+//                              << mask_scores->y
+//                              << "," << (mask_scores->x > mask_scores->y ? "unmask" : "mask") << std::endl;
+//                }
+
+            }
 
         } else {
             std::cout << "no detectface" << std::endl;
@@ -647,16 +644,15 @@ static int thread_pre_proc() {
 
     // bgr
     Data_of_bgr bgr_data;
-    bgr_data.im_chest.create(algorithm_size * 2, CV_8UC1);
+    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
     uchar buffer[960 * 540 * 3]; // 输出图像尺寸
     cv::Rect face_roi(0, 0, 0, 0);
     cv::Rect chest_roi(0, 0, 0, 0);
     cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
-    cv::Mat chest_temp(algorithm_size *
-    4, CV_8UC1);
-    cv::Mat im_temp(algorithm_size, CV_8UC1);
+    cv::Mat chest_temp(algorithm_size * 2, CV_8UC1);
+
     float votescore = -2;//意义不明的-2
     float vote_mask_score = -2;
     cv::Rect face_rect, chest_rect;
@@ -768,6 +764,7 @@ static int thread_pre_proc() {
 
             }
         }
+
 //        auto end_time = std::chrono::high_resolution_clock::now();
 //        std::chrono::duration<double> duration = end_time - start_time;
         //std::cout << "代码执行时间: " << duration.count() << "秒" << std::endl;
@@ -809,7 +806,7 @@ static int thread_pre_proc() {
                         // 胸框
                         chestRoi_in_raw = chest_rect & raw_imageRect;
                         cv::Mat chest_raw = im_raw(chestRoi_in_raw);
-                        cv::resize(chest_raw, chest_temp, algorithm_size * 4, cv::INTER_NEAREST);
+                        cv::resize(chest_raw, chest_temp, algorithm_size * 2, cv::INTER_NEAREST);
                         raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, bgr_data.im_chest.data);
 
                         // 脸框
@@ -862,7 +859,7 @@ static int thread_algorithm() {
 
     // parallelizaiton
     breath
-    bre(algorithm_size * 2, fps);
+    bre(algorithm_size, fps);
     pulse pul(algorithm_size, fps);
 
 #ifndef APP
@@ -871,7 +868,7 @@ static int thread_algorithm() {
     Data_of_bgr bgr_data;
 //    LiveDetector detector;
     VoteSystem voteSystem;
-    bgr_data.im_chest.create(algorithm_size * 2, CV_8UC1);
+    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
     cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
@@ -1048,7 +1045,6 @@ static int thread_algorithm() {
                             memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
                         }
                     }
-
 
                     auto now = std::chrono::system_clock::now();
                     auto duration = now.time_since_epoch();

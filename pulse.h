@@ -18,7 +18,11 @@ struct pulse_info {
 
 struct pulse_param {
 //    std::vector<int> bbox_size = std::vector<int>{ 10, 20, 48 };
-    std::vector<int> bbox_size = std::vector < int > {8, 14};
+//    std::vector<int> bbox_size = std::vector < int > {6, 14};
+//    std::vector<float> bbox_step = std::vector < float > {1, 0.5};
+//    std::vector<int> bbox_size = std::vector < int > {8, 14};
+//    std::vector<float> bbox_step = std::vector < float > {1, 0.5};
+    std::vector<int> bbox_size = std::vector < int > {10, 20};
     std::vector<float> bbox_step = std::vector < float > {1, 0.5};
 
 //    std::vector<int> bbox_size = std::vector < int > {6};

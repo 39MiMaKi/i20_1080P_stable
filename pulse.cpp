@@ -376,9 +376,24 @@ cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
         ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
     }
     // Normalize PPG signal
-//        cv::Scalar avg, stddev;
-//        cv::meanStdDev(ppg, avg, stddev);
-//        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
+    cv::Mat mean, stddev;
+
+    // 按行计算均值
+    cv::reduce(ppg_trace, mean, 1, cv::REDUCE_AVG);
+
+    // 按行计算标准差
+    cv::Mat squared, mean_squared;
+    cv::pow(ppg_trace, 2, squared);
+    cv::reduce(squared, mean_squared, 1, cv::REDUCE_AVG);
+    cv::sqrt(mean_squared - mean.mul(mean), stddev);
+
+    // 扩展均值和标准差，使其可以进行逐元素运算
+    cv::Mat mean_expanded, stddev_expanded;
+    cv::repeat(mean, 1, ppg_trace.cols, mean_expanded);
+    cv::repeat(stddev, 1, ppg_trace.cols, stddev_expanded);
+
+    // 归一化
+    ppg_trace = (ppg_trace - mean_expanded) / (1e-3 + stddev_expanded);
 
     return ppg_trace;
 }

@@ -31,7 +31,7 @@ struct breath_param {
 //    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
 //    std::vector<int> bbox_size = std::vector<int>{  8, 12,32 };
 //    std::vector<float> bbox_step = std::vector<float>{  1, 0.5,0.5 };
-    std::vector<int> bbox_size = std::vector<int>{6};
+    std::vector<int> bbox_size = std::vector<int>{8};
     std::vector<float> bbox_step = std::vector<float>{1};
 
     float data[3] = {0.5, 0.0, -0.5};

@@ -7,8 +7,8 @@
 //瑙嗛鍙傛暟
 #define PORT_of_video 6666
 
-#define BGR_WIDTH 48
-#define BGR_HEIGHT 27
+#define BGR_WIDTH 96
+#define BGR_HEIGHT 54
 
 #define PPG_size 150
 #define BRE_size 225
@@ -27,7 +27,7 @@ typedef struct
     float activity;
 
     float avg_act;
-    float vote;
+    float live;
 
     float face_x;
     float face_y;
@@ -41,6 +41,7 @@ typedef struct
 
     unsigned char sleep_score;
     unsigned char is_on_bed;
+    unsigned char occlusion;
     double timestamp;
 
     float fps;
@@ -49,7 +50,7 @@ typedef struct
     unsigned int buffer_size;
     unsigned int version;
     unsigned char reserved[8];
-}IBABY_MsgBreathResp_V7;//send to APP
+}IBABY_MsgBreathResp_V8;//send to APP
 #pragma pack()
 
 struct Data_of_video
@@ -60,7 +61,7 @@ struct Data_of_video
     int state;
     int frame_idx;
 
-    IBABY_MsgBreathResp_V7 data_pack;
+    IBABY_MsgBreathResp_V8 data_pack;
 
     // 鏋勯€犲嚱鏁?
     Data_of_video()

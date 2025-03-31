@@ -668,8 +668,10 @@ static int thread_pre_proc() {
 
     //inbed
     cv::Mat hann_h, hann_w;
-    createHanningWindowCustom(hann_h, frame_height);  // hann_h 应为 frame_height x 1
-    createHanningWindowCustom(hann_w, frame_width);   // hann_w 应为 1 x frame_width
+    createHanningWindowCustom(hann_h, raw_size.height);  // hann_h 应为 frame_height x 1
+    createHanningWindowCustom(hann_w, raw_size.width);   // hann_w 应为 1 x frame_width
+    cv::Mat hanning_window, im_edge;
+    cv::createHanningWindow(hanning_window, raw_size, CV_32F);
     cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
     cv::Mat weight_center = (hann_h * hann_w.t());
     cv::pow(weight_boarder, 30, weight_boarder);
@@ -690,9 +692,9 @@ static int thread_pre_proc() {
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 //        auto start_time = std::chrono::high_resolution_clock::now();
 
-//        if (alarm_flag) {
+////        if (alarm_flag) {
 //            cv::resize(im_raw, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
-//        } else {
+////        } else {
 //            raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
 //            gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
 //            gray.convertTo(gray, CV_32F);
@@ -715,9 +717,49 @@ static int thread_pre_proc() {
 //            qual = qual_boarder / (1 + qual_center);
 //        }
 //        alarm_flag = !alarm_flag;
+
+        // **Step 1: 计算边框大小**
+//        int border_size = std::min(im_raw.rows, im_raw.cols) * 0.05;  // 取 5% 作为边框
 //
-//        // 生成标签
+//        // **Step 2: 提取四周边框**
+//        cv::Mat top_border = im_raw(cv::Rect(0, 0, im_raw.cols, border_size)).clone();  // 顶部
+//        cv::Mat bottom_border = im_raw(cv::Rect(0, im_raw.rows - border_size, im_raw.cols, border_size)).clone();  // 底部
+//        cv::Mat left_border = im_raw(cv::Rect(0, border_size, border_size, im_raw.rows - 2 * border_size)).clone();  // 左侧
+//        cv::Mat right_border = im_raw(cv::Rect(im_raw.cols - border_size, border_size, border_size, im_raw.rows - 2 * border_size)).clone();  // 右侧
 //
+//        // **Step 3: 拼接成完整边框区域**
+//        cv::Mat top_bottom, left_right, im_border;
+//        cv::vconcat(top_border, bottom_border, top_bottom);  // 纵向拼接上下边框
+//        cv::vconcat(left_border, right_border, left_right);  // 纵向拼接左右边框
+//        cv::hconcat(top_bottom, left_right, im_border);  // 横向拼接左右边框，形成最终的边框图
+//
+//        // **Step 4: 仅对边框区域 resize**
+//        cv::resize(im_border, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);
+//
+//        raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
+//        gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
+//        gray.convertTo(gray, CV_32F);
+//
+//        if (template_img.empty()) {
+//            template_img = gray.clone();
+//        } else {
+//            template_img = (1 - alpha) * template_img + alpha * gray;
+//        }
+//
+//        cv::Mat d = cv::abs(gray - template_img);
+//        cv::Mat d_boarder = d.mul(weight_boarder);
+//        cv::Mat d_center = d.mul(weight_center);
+//
+//        std::vector<float> sort_vals;
+//        d_boarder.reshape(0, 1).copyTo(sort_vals);
+//
+//        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+//        float qual_center = cv::mean(d_center)[0];
+//        qual = qual_boarder / (1 + qual_center);
+
+        // 生成标签
+
 //        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
 ////        std::cout << "l = " << l << std::endl;
 //
@@ -774,11 +816,11 @@ static int thread_pre_proc() {
                 //                std::lock_guard <std::mutex> lock(npu_raw_mutex);
 
                 /*calculate fps*/
-//                gettimeofday(&now, NULL);
-//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
-//                real_fps_read_raw = 1000000 / t_s;
-//                last = now;
-//                std::cout << "real_fps_read_raw = " << real_fps_read_raw << std::endl;
+                gettimeofday(&now, NULL);
+                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
+                real_fps_read_raw = 1000000 / t_s;
+                last = now;
+                std::cout << "real_fps_read_raw = " << real_fps_read_raw << std::endl;
 
                 frame_idx++;
                 {
@@ -852,7 +894,7 @@ static int thread_algorithm() {
     printf("\nDET start!");
 
     //plug
-    IBABY_MsgBreathResp_V7 ibaby123;
+    IBABY_MsgBreathResp_V8 ibaby123;
     memset(&ibaby123, 0, sizeof(ibaby123));//没有这个会导致无法传输的bug
 
     uint pack_idx = 0;
@@ -901,7 +943,7 @@ static int thread_algorithm() {
             pul.reset();
             bre.reset();
             usleep(20000); // 20  ms
-            IBABY_MsgBreathResp_V7 ibaby123 = {0};
+            IBABY_MsgBreathResp_V8 ibaby123 = {0};
             ibaby123.face_x = 1;
             ibaby123.face_y = 1;
             ibaby123.face_w = 1;
@@ -988,15 +1030,15 @@ static int thread_algorithm() {
 //                        }
 
 //                        ibaby123.vote = det;
-                        ibaby123.vote = LIVE_LIVE;
+                        ibaby123.live = LIVE_LIVE;
 
-//                        if (vote_mask_score != -2) {
-//                            if (vote_mask_score > 0.02) {
-//                                ibaby123.is_on_bed = MASK_COVERED;
-//                            } else if (vote_mask_score < -0.02) {
-//                                ibaby123.is_on_bed = MASK_UNCOVERED;
-//                            }
-//                        }
+                        if (vote_mask_score != -2) {
+                            if (vote_mask_score > 0.02) {
+                                ibaby123.occlusion = MASK_COVERED;
+                            } else if (vote_mask_score < -0.02) {
+                                ibaby123.occlusion = MASK_UNCOVERED;
+                            }
+                        }
 
                         if (!bi.breath_signal.empty()) {
                             ibaby123.bpm_value =
@@ -1095,7 +1137,7 @@ static int thread_algorithm() {
                 //            std::cout << "time:  " << t_s * 1000 << " ms" << std::endl;
             } else {
                 usleep(20000); // 20  ms
-                IBABY_MsgBreathResp_V7 ibaby123 = {0};
+                IBABY_MsgBreathResp_V8 ibaby123 = {0};
                 OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
             }
         }

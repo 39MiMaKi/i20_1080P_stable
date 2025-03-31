@@ -64,6 +64,7 @@ int in_bed_state = 3;
 static bool alarm_triggered = false;
 static int alarm_frame_count = 0;
 float qual;
+int l;
 int previous_l = -1;
 
 
@@ -378,6 +379,44 @@ inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
         }
     }
 }
+
+inline void raw2gray(cv::Mat src, int rows, int cols, int border, uchar *dst) {
+    for (int y = 0; y < (rows >> 1); y++) {
+        uchar *S = src.data + ((cols * y) << 1);
+        uchar *nextS = S + cols;
+        for (int x = 0; x < (cols >> 1); x++) {
+            if (x < border || x >= (cols >> 1) - border || y < border || y >= (rows >> 1) - border) {
+                int index = x << 1;
+                *(dst++) = nextS[index + 1]; // R
+                *(dst++) = S[index + 1];    // G1
+                *(dst++) = nextS[index];    // G2
+                *(dst++) = S[index];         // B
+            }
+        }
+    }
+}
+
+inline void raw2gray_center(cv::Mat src, int rows, int cols, int center_width, int center_height, uchar *dst) {
+    int start_x = (cols >> 1) - (center_width >> 1);
+    int end_x = (cols >> 1) + (center_width >> 1);
+    int start_y = (rows >> 1) - (center_height >> 1);
+    int end_y = (rows >> 1) + (center_height >> 1);
+
+    for (int y = 0; y < (rows >> 1); y++) {
+        uchar *S = src.data + ((cols * y) << 1);
+        uchar *nextS = S + cols;
+        for (int x = 0; x < (cols >> 1); x++) {
+            if (x >= start_x && x < end_x && y >= start_y && y < end_y) {
+                int index = x << 1;
+                *(dst++) = nextS[index + 1]; // R
+                *(dst++) = S[index + 1];    // G1
+                *(dst++) = nextS[index];    // G2
+                *(dst++) = S[index];         // B
+            }
+        }
+    }
+}
+
 //inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
 //    mxu::Mat mxu_src(src);
 //    for (int y = 0; y < (rows >> 1); y++) {

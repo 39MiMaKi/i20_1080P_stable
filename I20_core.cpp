@@ -690,80 +690,80 @@ static int thread_pre_proc() {
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 //        auto start_time = std::chrono::high_resolution_clock::now();
 
-        if (alarm_flag) {
-            cv::resize(im_raw, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
-        } else {
-            raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
-            gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
-            gray.convertTo(gray, CV_32F);
-            if (template_img.empty()) {
-                template_img = gray.clone();
-            } else {
-                template_img = (1 - alpha) * template_img + alpha * gray;
-            }
-
-            cv::Mat d = cv::abs(gray - template_img);
-            cv::Mat d_boarder = d.mul(weight_boarder);
-            cv::Mat d_center = d.mul(weight_center);
-
-            std::vector<float> sort_vals;
-            d_boarder.reshape(0, 1).copyTo(sort_vals);
-
-            std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
-            float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-            float qual_center = cv::mean(d_center)[0];
-            qual = qual_boarder / (1 + qual_center);
-        }
-        alarm_flag = !alarm_flag;
-
-        // 生成标签
-
-        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
-//        std::cout << "l = " << l << std::endl;
-
-        // std::cout<<"q = "<<qual<<std::endl;
-        if (in_bed_state == 3) {
-            if (!det_angle_flag.load(std::memory_order_acquire)) {
-                in_bed_state = 1;
-                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
-            }
-        }
-
-        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
-            alarm_triggered = true;  // 标记报警已触发
-            // 如果检测到异常，触发报警并开始计数
-            face_count = 0;
-            no_face_count = 0;
-            alarm_frame_count = 0;   // 重置帧计数器
-            std::cout << "触发报警" << std::endl;
-        }
-        previous_l = l;
-
-        if (alarm_triggered) {
-            alarm_frame_count++;
-            if (!det_angle_flag.load(std::memory_order_acquire)) {
-                face_count++;
-            } else {
-                no_face_count++;
-            }
-//            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
-//                      << no_face_count << std::endl;
-
-            // 如果缓冲区已满，统计无人脸和有人脸的数量
-            if (alarm_frame_count >= 75) {
-                if (face_count > 35) {
-                    in_bed_state = 1;
-                    std::cout << "判断为在床" << std::endl;
-                } else {
-                    in_bed_state = 0;
-                    std::cout << "判断为不在床" << std::endl;
-                }
-
-                alarm_triggered = false;  // 停止报警
-                std::cout << "判断结束" << std::endl;
-
-            }
-        }
+//        if (alarm_flag) {
+//            cv::resize(im_raw, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
+//        } else {
+//            raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
+//            gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
+//            gray.convertTo(gray, CV_32F);
+//            if (template_img.empty()) {
+//                template_img = gray.clone();
+//            } else {
+//                template_img = (1 - alpha) * template_img + alpha * gray;
+//            }
+//
+//            cv::Mat d = cv::abs(gray - template_img);
+//            cv::Mat d_boarder = d.mul(weight_boarder);
+//            cv::Mat d_center = d.mul(weight_center);
+//
+//            std::vector<float> sort_vals;
+//            d_boarder.reshape(0, 1).copyTo(sort_vals);
+//
+//            std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+//            float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+//            float qual_center = cv::mean(d_center)[0];
+//            qual = qual_boarder / (1 + qual_center);
+//        }
+//        alarm_flag = !alarm_flag;
+//
+//        // 生成标签
+//
+//        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+////        std::cout << "l = " << l << std::endl;
+//
+//        // std::cout<<"q = "<<qual<<std::endl;
+//        if (in_bed_state == 3) {
+//            if (!det_angle_flag.load(std::memory_order_acquire)) {
+//                in_bed_state = 1;
+//                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
+//            }
+//        }
+//
+//        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
+//            alarm_triggered = true;  // 标记报警已触发
+//            // 如果检测到异常，触发报警并开始计数
+//            face_count = 0;
+//            no_face_count = 0;
+//            alarm_frame_count = 0;   // 重置帧计数器
+//            std::cout << "触发报警" << std::endl;
+//        }
+//        previous_l = l;
+//
+//        if (alarm_triggered) {
+//            alarm_frame_count++;
+//            if (!det_angle_flag.load(std::memory_order_acquire)) {
+//                face_count++;
+//            } else {
+//                no_face_count++;
+//            }
+////            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
+////                      << no_face_count << std::endl;
+//
+//            // 如果缓冲区已满，统计无人脸和有人脸的数量
+//            if (alarm_frame_count >= 75) {
+//                if (face_count > 35) {
+//                    in_bed_state = 1;
+//                    std::cout << "判断为在床" << std::endl;
+//                } else {
+//                    in_bed_state = 0;
+//                    std::cout << "判断为不在床" << std::endl;
+//                }
+//
+//                alarm_triggered = false;  // 停止报警
+//                std::cout << "判断结束" << std::endl;
+//
+//            }
+//        }
 
 //        auto end_time = std::chrono::high_resolution_clock::now();
 //        std::chrono::duration<double> duration = end_time - start_time;

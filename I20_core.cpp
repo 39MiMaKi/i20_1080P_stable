@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -651,7 +651,8 @@ static int thread_pre_proc() {
     cv::Rect chest_roi(0, 0, 0, 0);
     cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
     cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
-    cv::Mat chest_temp(algorithm_size * 2, CV_8UC1);
+    cv::Mat
+    chest_temp(algorithm_size * 2, CV_8UC1);
 
     float votescore = -2;//意义不明的-2
     float vote_mask_score = -2;
@@ -668,10 +669,8 @@ static int thread_pre_proc() {
 
     //inbed
     cv::Mat hann_h, hann_w;
-    createHanningWindowCustom(hann_h, raw_size.height);  // hann_h 应为 frame_height x 1
-    createHanningWindowCustom(hann_w, raw_size.width);   // hann_w 应为 1 x frame_width
-    cv::Mat hanning_window, im_edge;
-    cv::createHanningWindow(hanning_window, raw_size, CV_32F);
+    createHanningWindowCustom(hann_h, frame_height);  // hann_h 应为 frame_height x 1
+    createHanningWindowCustom(hann_w, frame_width);   // hann_w 应为 1 x frame_width
     cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
     cv::Mat weight_center = (hann_h * hann_w.t());
     cv::pow(weight_boarder, 30, weight_boarder);
@@ -679,8 +678,7 @@ static int thread_pre_proc() {
     weight_boarder.convertTo(weight_boarder, CV_32F);
     weight_center.convertTo(weight_center, CV_32F);
     bool alarm_flag = true;
-    cv::Mat
-    gray, raw_temp(algorithm_size_full * 2, CV_8UC1);
+    cv::Mat gray, raw_temp(algorithm_size_full * 2, CV_8UC1);
 
     // reading
     while (run_flag.load(std::memory_order_acquire)) {
@@ -693,119 +691,78 @@ static int thread_pre_proc() {
 //        auto start_time = std::chrono::high_resolution_clock::now();
 
 ////        if (alarm_flag) {
-//            cv::resize(im_raw, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
-////        } else {
-//            raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
-//            gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
-//            gray.convertTo(gray, CV_32F);
-//            if (template_img.empty()) {
-//                template_img = gray.clone();
-//            } else {
-//                template_img = (1 - alpha) * template_img + alpha * gray;
-//            }
-//
-//            cv::Mat d = cv::abs(gray - template_img);
-//            cv::Mat d_boarder = d.mul(weight_boarder);
-//            cv::Mat d_center = d.mul(weight_center);
-//
-//            std::vector<float> sort_vals;
-//            d_boarder.reshape(0, 1).copyTo(sort_vals);
-//
-//            std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
-//            float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-//            float qual_center = cv::mean(d_center)[0];
-//            qual = qual_boarder / (1 + qual_center);
-//        }
+        cv::resize(im_raw, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
+//////        } else {
+        raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
+        gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
+        gray.convertTo(gray, CV_32F);
+        if (template_img.empty()) {
+            template_img = gray.clone();
+        } else {
+            template_img = (1 - alpha) * template_img + alpha * gray;
+        }
+
+        cv::Mat d = cv::abs(gray - template_img);
+        cv::Mat d_boarder = d.mul(weight_boarder);
+        cv::Mat d_center = d.mul(weight_center);
+
+        std::vector<float> sort_vals;
+        d_boarder.reshape(0, 1).copyTo(sort_vals);
+
+        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+        float qual_center = cv::mean(d_center)[0];
+        qual = qual_boarder / (1 + qual_center);
+////        }
 //        alarm_flag = !alarm_flag;
 
-        // **Step 1: 计算边框大小**
-//        int border_size = std::min(im_raw.rows, im_raw.cols) * 0.05;  // 取 5% 作为边框
-//
-//        // **Step 2: 提取四周边框**
-//        cv::Mat top_border = im_raw(cv::Rect(0, 0, im_raw.cols, border_size)).clone();  // 顶部
-//        cv::Mat bottom_border = im_raw(cv::Rect(0, im_raw.rows - border_size, im_raw.cols, border_size)).clone();  // 底部
-//        cv::Mat left_border = im_raw(cv::Rect(0, border_size, border_size, im_raw.rows - 2 * border_size)).clone();  // 左侧
-//        cv::Mat right_border = im_raw(cv::Rect(im_raw.cols - border_size, border_size, border_size, im_raw.rows - 2 * border_size)).clone();  // 右侧
-//
-//        // **Step 3: 拼接成完整边框区域**
-//        cv::Mat top_bottom, left_right, im_border;
-//        cv::vconcat(top_border, bottom_border, top_bottom);  // 纵向拼接上下边框
-//        cv::vconcat(left_border, right_border, left_right);  // 纵向拼接左右边框
-//        cv::hconcat(top_bottom, left_right, im_border);  // 横向拼接左右边框，形成最终的边框图
-//
-//        // **Step 4: 仅对边框区域 resize**
-//        cv::resize(im_border, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);
-//
-//        raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
-//        gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
-//        gray.convertTo(gray, CV_32F);
-//
-//        if (template_img.empty()) {
-//            template_img = gray.clone();
-//        } else {
-//            template_img = (1 - alpha) * template_img + alpha * gray;
-//        }
-//
-//        cv::Mat d = cv::abs(gray - template_img);
-//        cv::Mat d_boarder = d.mul(weight_boarder);
-//        cv::Mat d_center = d.mul(weight_center);
-//
-//        std::vector<float> sort_vals;
-//        d_boarder.reshape(0, 1).copyTo(sort_vals);
-//
-//        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
-//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-//        float qual_center = cv::mean(d_center)[0];
-//        qual = qual_boarder / (1 + qual_center);
-
         // 生成标签
+        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+//        std::cout << "l = " << l << std::endl;
 
-//        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
-////        std::cout << "l = " << l << std::endl;
-//
-//        // std::cout<<"q = "<<qual<<std::endl;
-//        if (in_bed_state == 3) {
-//            if (!det_angle_flag.load(std::memory_order_acquire)) {
-//                in_bed_state = 1;
-//                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
-//            }
-//        }
-//
-//        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
-//            alarm_triggered = true;  // 标记报警已触发
-//            // 如果检测到异常，触发报警并开始计数
-//            face_count = 0;
-//            no_face_count = 0;
-//            alarm_frame_count = 0;   // 重置帧计数器
-//            std::cout << "触发报警" << std::endl;
-//        }
-//        previous_l = l;
-//
-//        if (alarm_triggered) {
-//            alarm_frame_count++;
-//            if (!det_angle_flag.load(std::memory_order_acquire)) {
-//                face_count++;
-//            } else {
-//                no_face_count++;
-//            }
-////            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
-////                      << no_face_count << std::endl;
-//
-//            // 如果缓冲区已满，统计无人脸和有人脸的数量
-//            if (alarm_frame_count >= 75) {
-//                if (face_count > 35) {
-//                    in_bed_state = 1;
-//                    std::cout << "判断为在床" << std::endl;
-//                } else {
-//                    in_bed_state = 0;
-//                    std::cout << "判断为不在床" << std::endl;
-//                }
-//
-//                alarm_triggered = false;  // 停止报警
-//                std::cout << "判断结束" << std::endl;
-//
-//            }
-//        }
+        // std::cout<<"q = "<<qual<<std::endl;
+        if (in_bed_state == 3) {
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
+                in_bed_state = 1;
+                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
+            }
+        }
+
+        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
+            alarm_triggered = true;  // 标记报警已触发
+            // 如果检测到异常，触发报警并开始计数
+            face_count = 0;
+            no_face_count = 0;
+            alarm_frame_count = 0;   // 重置帧计数器
+            std::cout << "触发报警" << std::endl;
+        }
+        previous_l = l;
+
+        if (alarm_triggered) {
+            alarm_frame_count++;
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
+                face_count++;
+            } else {
+                no_face_count++;
+            }
+//            std::cout << "持续时间：" << alarm_frame_count << ",有人脸的数量: " << face_count << ",无人脸的数量: "
+//                      << no_face_count << std::endl;
+
+            // 如果缓冲区已满，统计无人脸和有人脸的数量
+            if (alarm_frame_count >= 75) {
+                if (face_count > 35) {
+                    in_bed_state = 1;
+                    std::cout << "判断为在床" << std::endl;
+                } else {
+                    in_bed_state = 0;
+                    std::cout << "判断为不在床" << std::endl;
+                }
+
+                alarm_triggered = false;  // 停止报警
+                std::cout << "判断结束" << std::endl;
+
+            }
+        }
 
 //        auto end_time = std::chrono::high_resolution_clock::now();
 //        std::chrono::duration<double> duration = end_time - start_time;
@@ -816,11 +773,11 @@ static int thread_pre_proc() {
                 //                std::lock_guard <std::mutex> lock(npu_raw_mutex);
 
                 /*calculate fps*/
-                gettimeofday(&now, NULL);
-                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
-                real_fps_read_raw = 1000000 / t_s;
-                last = now;
-                std::cout << "real_fps_read_raw = " << real_fps_read_raw << std::endl;
+//                gettimeofday(&now, NULL);
+//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
+//                real_fps_read_raw = 1000000 / t_s;
+//                last = now;
+//                std::cout << "real_fps_read_raw = " << real_fps_read_raw << std::endl;
 
                 frame_idx++;
                 {
@@ -901,7 +858,7 @@ static int thread_algorithm() {
 
     // parallelizaiton
     breath
-    bre(algorithm_size, fps);
+            bre(algorithm_size, fps);
     pulse pul(algorithm_size, fps);
 
 #ifndef APP
@@ -1106,7 +1063,7 @@ static int thread_algorithm() {
                     // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
                     unsigned char major = 25;
                     unsigned char minor = 3;
-                    unsigned char patch = 30;
+                    unsigned char patch = 31;
                     unsigned char build = 1;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);

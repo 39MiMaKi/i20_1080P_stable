@@ -1064,7 +1064,7 @@ static int thread_algorithm() {
                     unsigned char major = 25;
                     unsigned char minor = 3;
                     unsigned char patch = 31;
-                    unsigned char build = 1;
+                    unsigned char build = 2;
                     // 打包版本号
                     unsigned int packed_version = pack_version(major, minor, patch, build);
                     ibaby123.version = packed_version;

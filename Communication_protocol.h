@@ -41,7 +41,6 @@ typedef struct
 
     unsigned char sleep_score;
     unsigned char is_on_bed;
-    unsigned char occlusion;
     double timestamp;
 
     float fps;
@@ -49,7 +48,8 @@ typedef struct
     unsigned int sequence_number;
     unsigned int buffer_size;
     unsigned int version;
-    unsigned char reserved[8];
+    unsigned char occlusion;
+    unsigned char reserved[7];
 }IBABY_MsgBreathResp_V8;//send to APP
 #pragma pack()
 

@@ -6,7 +6,7 @@ pulse::pulse(const cv::Size &frame_size, const int &fps) {
     param.win_len = fps * 3; // 3 sec//4sec
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
-    param.heartrate_buffer_len = fps * 20;
+    param.heartrate_buffer_len = fps * 15;
     gen_bbox(frame_size.width, frame_size.height, bbox);
 //    hann = create_hann(param.rate_len);
 }
@@ -34,65 +34,60 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
             cv::sortIdx(snr_bgr, sort_idx_bgr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
 
             bbox_topK_bgr.clear();
-            cv::Mat ppg_sel_bgr;
-            for (int i = 0; i < param.select_topK; i++) {
-                ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-                bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
+            /********************Liveness Detection********************************/
+            std::vector<int> valid_indices; // 用于存储满足条件的索引
+            for (int i = 0; i < snr_bgr.rows; ++i)
+            {
+                // 判断每行的第一个元素是否大于信噪比阈值
+                if (snr_bgr.at<float>(i, 0) > param.snr_threshold)
+                {
+                    valid_indices.push_back(i); // 如果满足条件，保存当前索引
+                }
             }
-            cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
 
-//            /********************Liveness Detection********************************/
-//            std::vector<int> valid_indices; // 用于存储满足条件的索引
-//            for (int i = 0; i < snr_bgr.rows; ++i) {
-//                // 判断每行的第一个元素是否大于信噪比阈值
-//                if (snr_bgr.at<float>(i, 0) > param.snr_threshold) {
-//                    valid_indices.push_back(i); // 如果满足条件，保存当前索引
-//                }
-//            }
-//
-//            int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
-//            // 计算有效框的比例（有效框数 / 总框数）
+            int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
+            // 计算有效框的比例（有效框数 / 总框数）
 //            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
-//
+
 //            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
 //            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
-//            if (ratio_trace.size() > param.live_len) {
+//            if (ratio_trace.size() > param.live_len)
+//            {
 //                ratio_trace.erase(ratio_trace.begin());
 //            }
 //
 //            // 计算跟踪列表中的比例的平均值作为平滑后的比例
 //            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
-//
-//            /**************************************************************************/
-//            if (num_valid_boxes < sort_idx_bgr.rows) {
-//                std::cout<<"2222222222"<<std::endl;
-//                cv::Mat ppg_sel_bgr;
-//                //int min_box = std::min(param.select_topK, num_valid_boxes);
-//                if (num_valid_boxes < 10) {
-//                    for (int i = 0; i < param.select_topK; i++) {
-//                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-//                        bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
-//
-//                    }
-//                } else {
-//                    for (int i = 0; i < num_valid_boxes; ++i) {
-//                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
-//
-//                        bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
-//                    }
-//                }
-//                cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-//            } else {
-//                std::cout<<"11111111"<<std::endl;
-//                cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-//            }
 
-            //bandpass(ppg_bgr, param.bandpassfilt); // Apply bandpass filter
+            /**************************************************************************/
+            if (num_valid_boxes < sort_idx_bgr.rows)
+            {
+                cv::Mat ppg_sel_bgr;
+                //int min_box = std::min(param.select_topK, num_valid_boxes);
+                if (num_valid_boxes < 10) {
+                    for (int i = 0; i < param.select_topK; i++)
+                    {
+                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
+                        bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
+                    }
+                }
+                else {
+                    for (int i = 0; i < num_valid_boxes; ++i) {
+                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
 
+                        bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
+                    }
+                }
+                cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
+            }
+            else
+            {
+                cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
+            }
             // normalize
             cv::Scalar avg, stddev;
             cv::meanStdDev(ppg_bgr, avg, stddev);
-            ppg_bgr = (ppg_bgr - avg[0]) / (1e-3 + stddev[0]);
+            ppg_bgr = (ppg_bgr - avg[0]) / (1e-5f + stddev[0]);
         } else {
             ppg_bgr = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
         }
@@ -146,12 +141,12 @@ cv::Mat pulse::gen_snr(const cv::Mat &trace) {
     cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
     cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
 
-//    cv::subtract(spec_sum, spec_max, spec_res);
-//
-//    cv::Mat snr;
-//    cv::divide(spec_max, spec_res + 1e-3, snr);
+    cv::subtract(spec_sum, spec_max, spec_res);
 
-    return spec_max;
+    cv::Mat snr;
+    cv::divide(spec_max, spec_res + 1e-3, snr);
+
+    return snr;
 }
 
 cv::Mat pulse::create_hann(int &win_len) {
@@ -432,35 +427,6 @@ void pulse::overlap_add(const std::vector<float> &val, std::vector<float> &buf, 
         }
     }
 }
-//double calculateWeightedStd(const std::unordered_map<int, int>& peak_counts) {
-//    std::vector<int> expanded_data;
-//
-//
-//    for (const auto& peak : peak_counts) {
-//        int peak_value = peak.first;
-//        int count = peak.second;
-//
-//        // 将 peak_value 添加 count 次到 expanded_data
-//        for (int i = 0; i < count; ++i) {
-//            expanded_data.push_back(peak_value);
-//        }
-//    }
-//
-//    // 计算标准差
-//    double mean = 0;
-//    for (int value : expanded_data) {
-//        mean += value;
-//    }
-//    mean /= expanded_data.size();
-//
-//    double variance = 0;
-//    for (int value : expanded_data) {
-//        variance += std::pow(value - mean, 2);
-//    }
-//    variance /= expanded_data.size();
-//
-//    return std::sqrt(variance);
-//}
 
 void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate) {
     if (pulse.empty()) {

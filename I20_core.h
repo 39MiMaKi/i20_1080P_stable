@@ -53,9 +53,12 @@
 
 cv::Mat template_img;
 float alpha = 0.2f;
-int frame_width = 160, frame_height = 90;
+int frame_width = 240, frame_height = 135;
 int topK = 300;
-int thr = 8;
+int thrv1 = 8;
+int thrv2 = -2e-5;
+int thrv3 = 2;
+float motion_thr = 0.003;
 std::vector<float> Q;
 std::vector<int> L;
 int face_count =0;
@@ -71,7 +74,7 @@ int previous_l = -1;
 cv::Size raw_size(1920, 1080);
 cv::Size npu_size = raw_size / 2;
 cv::Size algorithm_size(raw_size.width / 20, raw_size.height / 20);
-cv::Size algorithm_size_full(raw_size.width / 12, raw_size.height / 12);
+cv::Size algorithm_size_full(raw_size.width / 8, raw_size.height / 8);
 cv::Rect algorithm_imageRect(0, 0, algorithm_size.width, algorithm_size.height);
 cv::Rect raw_imageRect(0, 0, raw_size.width, raw_size.height);
 

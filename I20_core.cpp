@@ -667,19 +667,7 @@ static int thread_pre_proc() {
     cv::Mat im_raw(raw_size, CV_8UC1);
 
 
-    //inbed
-    cv::Mat hann_h, hann_w;
-    createHanningWindowCustom(hann_h, frame_height);  // hann_h 应为 frame_height x 1
-    createHanningWindowCustom(hann_w, frame_width);   // hann_w 应为 1 x frame_width
-    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
-    //cv::Mat weight_center = (hann_h * hann_w.t());
-    cv::Mat weight_center = 1 - weight_boarder;
-    cv::pow(weight_boarder, 30, weight_boarder);
-    //cv::pow(weight_center, 30, weight_center);
-    weight_boarder.convertTo(weight_boarder, CV_32F);
-    weight_center.convertTo(weight_center, CV_32F);
 
-    cv::Mat template_border, template_center;
 
     // reading
     while (run_flag.load(std::memory_order_acquire)) {
@@ -811,16 +799,35 @@ static int thread_algorithm() {
 //    DataProcessor
 //    ACTProcessor(fps * 5);
 
-    //inbed
+    //inbed v1
+//    cv::Mat hann_h, hann_w;
+//    createHanningWindowCustom(hann_h, frame_height);
+//    createHanningWindowCustom(hann_w, frame_width);
+//    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
+//    cv::Mat weight_center = (hann_h * hann_w.t());
+//    cv::pow(weight_boarder, 30, weight_boarder);
+//    cv::pow(weight_center, 30, weight_center);
+
+    //inbed v2
+//    cv::Mat hann_h, hann_w;
+//    createHanningWindowCustom(hann_h, frame_height);
+//    createHanningWindowCustom(hann_w, frame_width);
+//    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
+//    cv::Mat weight_center = 1 - weight_boarder;
+//    cv::pow(weight_boarder, 30, weight_boarder);
+//    weight_boarder = weight_boarder / cv::sum(weight_boarder)[0];;
+//    weight_center = weight_center / cv::sum(weight_center)[0];
+
+    //inbed v3
     cv::Mat hann_h, hann_w;
-    createHanningWindowCustom(hann_h, frame_height);  // hann_h 应为 frame_height x 1
-    createHanningWindowCustom(hann_w, frame_width);   // hann_w 应为 1 x frame_width
+    createHanningWindowCustom(hann_h, frame_height);
+    createHanningWindowCustom(hann_w, frame_width);
     cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
-    cv::Mat weight_center = (hann_h * hann_w.t());
     cv::pow(weight_boarder, 30, weight_boarder);
-    cv::pow(weight_center, 30, weight_center);
-    weight_boarder.convertTo(weight_boarder, CV_32F);
-    weight_center.convertTo(weight_center, CV_32F);
+    cv::Mat weight_center = 1 - weight_boarder;
+    weight_boarder = weight_boarder / cv::sum(weight_boarder)[0];;
+    weight_center = weight_center / cv::sum(weight_center)[0];
+
     bool alarm_flag = true;
     uchar buffer[960 * 540 * 3]; // 输出图像尺寸
     cv::Mat gray, raw_temp(algorithm_size_full *
@@ -847,6 +854,43 @@ static int thread_algorithm() {
         raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
         gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
         gray.convertTo(gray, CV_32F);
+        //inbed v1
+//        if (template_img.empty()) {
+//            template_img = gray.clone();
+//        } else {
+//            template_img = (1 - alpha) * template_img + alpha * gray;
+//        }
+//
+//        cv::Mat d = cv::abs(gray - template_img);
+//        cv::Mat d_boarder = d.mul(weight_boarder);
+//        cv::Mat d_center = d.mul(weight_center);
+//
+//        std::vector<float> sort_vals;
+//        d_boarder.reshape(0, 1).copyTo(sort_vals);
+//
+//        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+//        float qual_center = cv::mean(d_center)[0];
+//        qual = qual_boarder / (1 + qual_center);
+//        l = (qual > thrv1) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+
+
+        //inbed v2
+//        if (template_img.empty()) {
+//            template_img = gray.clone();
+//        } else {
+//            template_img = (1 - alpha) * template_img + alpha * gray;
+//        }
+//        cv::Mat d = cv::abs(gray - template_img);
+//        cv::Mat d_boarder = d.mul(weight_boarder);
+//        cv::Mat d_center = d.mul(weight_center);
+//        float qual_boarder = cv::mean(d_boarder)[0];
+//        float qual_center = cv::mean(d_center)[0];
+//        qual = qual_boarder - qual_center;
+//        l = (qual < thrv2) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+
+
+        //inbed v3
         if (template_img.empty()) {
             template_img = gray.clone();
         } else {
@@ -857,16 +901,18 @@ static int thread_algorithm() {
         cv::Mat d_boarder = d.mul(weight_boarder);
         cv::Mat d_center = d.mul(weight_center);
 
-        std::vector<float> sort_vals;
-        d_boarder.reshape(0, 1).copyTo(sort_vals);
-
-        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
-        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-        float qual_center = cv::mean(d_center)[0];
+        cv::Mat mask_boarder = (d_boarder > motion_thr);
+        mask_boarder.convertTo(mask_boarder, CV_32F);
+        mask_boarder = mask_boarder.mul(d_boarder);
+        cv::Mat mask_center = (d_center > motion_thr);
+        mask_center.convertTo(mask_center, CV_32F);
+        mask_center = mask_center.mul(d_center);
+        float qual_boarder = cv::sum(mask_boarder)[0];
+        float qual_center = cv::sum(mask_center)[0];
         qual = qual_boarder / (1 + qual_center);
+        l = (qual > thrv3) ? 1 : 0;
 
-        // 生成标签
-        int l = (qual > thr) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+        //std::cout << "q = " << qual << std::endl;
         if (in_bed_state == 3) {
             if (!det_angle_flag.load(std::memory_order_acquire)) {
                 in_bed_state = 1;
@@ -919,6 +965,7 @@ static int thread_algorithm() {
             ibaby123.exposure_time = static_cast<unsigned char>(in_bed_state);
             ibaby123.sequence_number = static_cast<unsigned int>(qual);
             ibaby123.buffer_size = static_cast<unsigned int> (alarm_frame_count);
+
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
         } else {
             face_id = NPU_data.face_id;
@@ -1046,9 +1093,9 @@ static int thread_algorithm() {
 
 
             ibaby123.timestamp = timestamp2;
-            ibaby123.exposure_time =static_cast<unsigned short>(in_bed_state);
+            ibaby123.exposure_time =1;
 //                    ibaby123.exposure_time = bgr_data.exposure_time;
-            ibaby123.is_on_bed = static_cast<unsigned char>(in_bed_state);
+            ibaby123.is_on_bed = 1;
             ibaby123.sequence_number = static_cast<unsigned int>(qual);
             ibaby123.buffer_size = video_buf_bgr.size();
 
@@ -1057,8 +1104,8 @@ static int thread_algorithm() {
             //ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
             // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
             unsigned char major = 25;
-            unsigned char minor = 3;
-            unsigned char patch = 31;
+            unsigned char minor = 4;
+            unsigned char patch = 1;
             unsigned char build = 3;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);

@@ -754,7 +754,7 @@ static int thread_pre_proc() {
 //                std::cout << "read time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
             }
         }
-        video_buf_bgr.push_back(bgr_data.clone());//lock free!
+        video_buf_bgr.push_back(bgr_data);//lock free!
         /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
 //          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
     }

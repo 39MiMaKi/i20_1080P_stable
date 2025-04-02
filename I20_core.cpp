@@ -126,7 +126,7 @@ static int thread_NPU() {
     }
 
     std::unique_ptr <venus::BaseNet> model_mask;
-    std::string model_mask_path = "/lib/modules/model_mask_0827_pub.bin";
+    std::string model_mask_path = "/lib/modules/mask0402.bin";
     model_mask = venus::net_create(magik::venus::TensorFormat::NHWC);
     ret = model_mask->load_model(model_mask_path.c_str());
     if (ret < 0) {
@@ -1032,9 +1032,9 @@ static int thread_algorithm() {
             ibaby123.live = LIVE_LIVE;
 
             if (vote_mask_score != -2) {
-                if (vote_mask_score > 0.02) {
+                if (vote_mask_score > 0.08) {
                     ibaby123.occlusion = MASK_COVERED;
-                } else if (vote_mask_score < -0.02) {
+                } else if (vote_mask_score < -0.08) {
                     ibaby123.occlusion = MASK_UNCOVERED;
                 }
             }
@@ -1105,8 +1105,8 @@ static int thread_algorithm() {
             // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
             unsigned char major = 25;
             unsigned char minor = 4;
-            unsigned char patch = 1;
-            unsigned char build = 4;
+            unsigned char patch = 2;
+            unsigned char build = 2;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;

@@ -251,9 +251,9 @@ public:
         // 只有x或y其中一边超过0.8才纳入更新投票
         if (point.x > 0.8f || point.y > 0.8f) {
             if (point.x > point.y) {
-                currentVote = std::max(currentVote - 0.01f, -0.03f);
+                currentVote = std::max(currentVote - 0.01f, -0.1f);
             } else if (point.x < point.y) {
-                currentVote = std::min(currentVote + 0.01f, 0.03f);
+                currentVote = std::min(currentVote + 0.01f, 0.1f);
             } // 如果x=y，则不做任何事情（即增加0）
         }
     }

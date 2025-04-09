@@ -61,7 +61,7 @@ int thrv3 = 2;
 float motion_thr = 0.003;
 std::vector<float> Q;
 std::vector<int> L;
-int face_count =0;
+int face_count = 0;
 int no_face_count = 0;
 int in_bed_state = 3;
 static bool alarm_triggered = false;
@@ -145,7 +145,8 @@ struct Data_of_bgr {
 
     // 默认构造函数
     Data_of_bgr()
-            : im_face(), im_chest(),im(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),vote_mask_score(0.0f),
+            : im_face(), im_chest(), im(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),
+              vote_mask_score(0.0f),
               exposure_time(0) {}
 
     // 深拷贝方法
@@ -182,18 +183,23 @@ struct Data_of_NPU {
     // 默认构造函数
     Data_of_NPU()
             : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),
-              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true),bug_flag(true), frame_idx(0) // 初始化 frame_idx
+              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true), bug_flag(true),
+              frame_idx(0) // 初始化 frame_idx
     {}
 
     // 参数化构造函数
-    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0, cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false, bool bug = false, int frame_index = 0)
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0,
+                cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false, bool bug = false,
+                int frame_index = 0)
             : face_ROI(face), chest_ROI(chest), vote_result(vote), vote_mask_result(vote_mask),
-              face_id(id), scores(score_values), sleep_flag(active), bug_flag(bug),frame_idx(frame_index) // 初始化 frame_idx
+              face_id(id), scores(score_values), sleep_flag(active), bug_flag(bug),
+              frame_idx(frame_index) // 初始化 frame_idx
     {}
 };
 
 // 创建 NPU_data 对象时
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true, false, 0);
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true, false,
+                     0);
 
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
@@ -220,11 +226,11 @@ private:
     float currentVote = 0.0f;
 
 public:
-    void updateVote(const cv::Point2f &point,const float activity) {
+    void updateVote(const cv::Point2f &point, const float activity) {
         // 根据点的x和y值更新投票
-        if ((point.x > point.y) && activity < 3.0f ) {
+        if ((point.x > point.y) && activity < 3.0f) {
             currentVote = std::max(currentVote - 0.01f, -0.15f);
-        } else if (point.x < point.y && activity > 3.0f ) {
+        } else if (point.x < point.y && activity > 3.0f) {
             currentVote = std::min(currentVote + 0.01f, 0.15f);
         } // 如果x=y，则不做任何事情（即增加0）
     }
@@ -233,14 +239,16 @@ public:
         // 根据点的x和y值更新投票
         if (activity < 5.0f) {
             currentVote = std::max(currentVote - 0.01f, -0.15f);
-        }else{
+        } else {
             currentVote = std::min(currentVote + 0.01f, 0.15f);
         }
     }
+
     float getCurrentVote() const {
         return currentVote;
     }
 };
+
 /*mask_vote*/
 class mask_VoteSystem {
 private:
@@ -257,20 +265,22 @@ public:
             } // 如果x=y，则不做任何事情（即增加0）
         }
     }
+
     float getCurrentVote() const {
         return currentVote;
     }
 };
+
 class LiveDetector {
 private:
     float currentVote = 0.0f;
 
 public:
-    void updateVote(const float motion,const float smoothed_ratio) {
-        if (motion<8 && smoothed_ratio < 0.01) {
+    void updateVote(const float motion, const float smoothed_ratio) {
+        if (motion < 8 && smoothed_ratio < 0.01) {
 //            std::cout << "subtract -----------------------" << std::endl;
             currentVote = std::max(currentVote - 0.02f, -6.0f);
-        } else{
+        } else {
 //            std::cout << "smoothed_ratio     " << smoothed_ratio << std::endl;
             currentVote = std::min(currentVote + 0.01f, 2.0f);
         }
@@ -285,6 +295,7 @@ public:
     }
 
 };
+
 /*APP plugin*/
 uint32_t connid;
 PluginInfo *plugin;
@@ -383,6 +394,37 @@ inline void raw2gray(cv::Mat src, int rows, int cols, uchar *dst) {
     }
 }
 
+inline void raw2gray(cv::Mat src, int rows, int cols, cv::Rect face_rect, uchar *dst) {
+    // 缩小 face_rect，用于与每个灰度像素位置匹配（因为每个灰度像素来自 2x2 block）
+    cv::Rect face_rect_half(
+            face_rect.x >> 1,
+            face_rect.y >> 1,
+            face_rect.width >> 1,
+            face_rect.height >> 1
+    );
+
+    for (int y = 0; y < (rows >> 1); y++) {
+        uchar *S = src.data + ((cols * y) << 1); // 当前行（B G）
+        uchar *nextS = S + cols;                // 下一行（G R）
+
+        for (int x = 0; x < (cols >> 1); x++) {
+            int index = x << 1; // 2x2 block 左上角索引
+
+            // 检查是否在 face_rect 区域内
+            if (face_rect_half.contains(cv::Point(x, y))) {
+                *(dst++) = 0; // face 区域设为 0
+                continue;
+            }
+
+            uchar r = nextS[index + 1]; // R
+            uchar g1 = S[index + 1];    // G1
+            uchar g2 = nextS[index];    // G2
+            uchar b = S[index];         // B
+            uchar gray = cv::saturate_cast<uchar>((r + g1 + g2 + b) >> 2); // RGGB平均
+            *(dst++) = gray;
+        }
+    }
+}
 inline void raw2gray(cv::Mat src, int rows, int cols, int border, uchar *dst) {
     for (int y = 0; y < (rows >> 1); y++) {
         uchar *S = src.data + ((cols * y) << 1);

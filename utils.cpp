@@ -340,3 +340,21 @@ float calculateWeightedStd(const std::unordered_map<int, int> &peak_counts) {
 
     return std::sqrt(variance);
 }
+
+cv::Rect mapFaceRectToResized(const cv::Rect& face_rect, const cv::Rect& chest_rect, const cv::Size& target_size) {
+    // 相对位置
+    int rel_x = face_rect.x - chest_rect.x;
+    int rel_y = face_rect.y - chest_rect.y;
+
+    // 缩放比例
+    float scale_x = static_cast<float>(target_size.width) / chest_rect.width;
+    float scale_y = static_cast<float>(target_size.height) / chest_rect.height;
+
+    // 映射后的位置
+    int resized_x = static_cast<int>(rel_x * scale_x);
+    int resized_y = static_cast<int>(rel_y * scale_y);
+    int resized_w = static_cast<int>(face_rect.width * scale_x);
+    int resized_h = static_cast<int>(face_rect.height * scale_y);
+
+    return cv::Rect(resized_x, resized_y, resized_w, resized_h);
+}

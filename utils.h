@@ -42,4 +42,6 @@ float calculateWeightedStd(const std::unordered_map<int, int> &peak_counts);
 
 unsigned int pack_version(unsigned char major, unsigned char minor, unsigned char patch, unsigned char build);
 
+cv::Rect mapFaceRectToResized(const cv::Rect& face_rect, const cv::Rect& chest_rect, const cv::Size& target_size);
+
 #endif //__UTILS_H

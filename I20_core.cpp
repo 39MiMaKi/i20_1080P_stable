@@ -235,7 +235,7 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-                set_Auto_EXP();//防止过曝欠曝导致检测不到
+//                set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
 
@@ -1103,8 +1103,8 @@ static int thread_algorithm() {
             // ibaby123.exposure_time = static_cast<unsigned short>(bgr_data.exposure_time);
             unsigned char major = 25;
             unsigned char minor = 4;
-            unsigned char patch = 9;
-            unsigned char build = 2;
+            unsigned char patch = 11;
+            unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;

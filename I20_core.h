@@ -49,28 +49,6 @@
 #define APP //run as APP
 //#define LOG //run logger
 
-
-
-cv::Mat template_img;
-float alpha = 0.2f;
-int frame_width = 240, frame_height = 135;
-int topK = 300;
-int thrv1 = 8;
-int thrv2 = -2e-5;
-int thrv3 = 2;
-float motion_thr = 0.003;
-std::vector<float> Q;
-std::vector<int> L;
-int face_count = 0;
-int no_face_count = 0;
-int in_bed_state = 3;
-static bool alarm_triggered = false;
-static int alarm_frame_count = 0;
-float qual;
-int l;
-int previous_l = -1;
-
-
 cv::Size raw_size(1920, 1080);
 cv::Size npu_size = raw_size / 2;
 cv::Size algorithm_size(raw_size.width / 20, raw_size.height / 20);
@@ -134,7 +112,6 @@ struct Data_of_raw {
 struct Data_of_bgr {
     cv::Mat im_face;
     cv::Mat im_chest;
-    cv::Mat im;
     float raw_FPS;
     int frame_idx;
     cv::Rect face;
@@ -145,7 +122,7 @@ struct Data_of_bgr {
 
     // 默认构造函数
     Data_of_bgr()
-            : im_face(), im_chest(), im(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),
+            : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),
               vote_mask_score(0.0f),
               exposure_time(0) {}
 
@@ -154,7 +131,6 @@ struct Data_of_bgr {
         Data_of_bgr copy;
         copy.im_face = this->im_face.clone();  // 深拷贝 cv::Mat
         copy.im_chest = this->im_chest.clone();  // 深拷贝 cv::Mat
-        copy.im = this->im.clone();  // 深拷贝 cv::Mat
         copy.raw_FPS = this->raw_FPS;
         copy.frame_idx = this->frame_idx;
         copy.face = this->face;  // 深拷贝 cv::Rect

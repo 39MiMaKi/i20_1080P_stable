@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -716,8 +716,10 @@ static int thread_pre_proc() {
                         chestRoi_in_raw = chest_rect & raw_imageRect;
                         cv::Mat chest_raw = im_raw(chestRoi_in_raw);
                         cv::resize(chest_raw, chest_temp, algorithm_size * 2, cv::INTER_NEAREST);
-                        cv::Rect face_in_resized_chest = mapFaceRectToResized(faceRoi_in_raw,chestRoi_in_raw, algorithm_size * 2);
-                        raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, face_in_resized_chest, bgr_data.im_chest.data);
+                        cv::Rect face_in_resized_chest = mapFaceRectToResized(faceRoi_in_raw, chestRoi_in_raw,
+                                                                              algorithm_size * 2);
+                        raw2gray(chest_temp, chest_temp.rows, chest_temp.cols, face_in_resized_chest,
+                                 bgr_data.im_chest.data);
 
                         // 脸框
                         cv::Mat face_raw = im_raw(faceRoi_in_raw);
@@ -771,7 +773,7 @@ static int thread_algorithm() {
     socket_client video_client(PORT_of_video, "192.168.3.122");
 #endif
     Data_of_bgr bgr_data;
-//    LiveDetector detector;
+    LiveDetector detector;
     VoteSystem voteSystem;
     bgr_data.im_chest.create(algorithm_size, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
@@ -862,28 +864,26 @@ static int thread_algorithm() {
             ibaby123.face_h = static_cast<float>(face_roi.height);
 #endif // APP
 
-//                        if (face_id != previous_face_id) {
-//                            detector.resetVote();  // 重置投票计数
-//                            previous_face_id = face_id;  // 更新previous_face_id
-//                            det = LIVE_LIVE;
-//                        }
-//                        //                    if (night_flag) {
-//                        //                        det = 1; // 直接置为1
-//                        //                    } else {
-//                        //                    }
-//                        detector.updateVote(bre.motion, pul.smoothed_ratio);
-//                        float vote_live = detector.getCurrentVote();
-//
-//                        if (vote_live == -6.0f) {
-//                            det = LIVE_NOT_LIVE;
-////                            std::cout << "not live" << std::endl;
-//                        } else if (vote_live == 2.0f) {
-//                            det = LIVE_LIVE;
-////                            std::cout << "live" << std::endl;
-//                        }
+            if (face_id != previous_face_id) {
+                detector.resetVote();  // 重置投票计数
+                previous_face_id = face_id;  // 更新previous_face_id
+                det = LIVE_LIVE;
+            }
+            if (night_flag) {
+                det = LIVE_LIVE;
+            } else {
+                detector.updateVote(bre.motion, pul.smoothed_ratio);
+                float vote_live = detector.getCurrentVote();
 
-//                        ibaby123.vote = det;
-            ibaby123.live = LIVE_LIVE;
+                if (vote_live == -6.0f) {
+                    det = LIVE_NOT_LIVE;
+//                            std::cout << "not live" << std::endl;
+                } else if (vote_live == 2.0f) {
+                    det = LIVE_LIVE;
+//                            std::cout << "live" << std::endl;
+                }
+            }
+            ibaby123.live = det;
 
             if (vote_mask_score != -2) {
                 if (vote_mask_score > 0.08) {
@@ -957,7 +957,7 @@ static int thread_algorithm() {
 
             unsigned char major = 25;
             unsigned char minor = 4;
-            unsigned char patch = 15;
+            unsigned char patch = 25;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);

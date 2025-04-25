@@ -18,7 +18,7 @@ LDFLAGS += -muclibc
 LDFLAGS += -lmxu_core
 
 OBJPATH = obj
-TARGET = $(IPCHOME)/libcamApp_NV12.so
+TARGET = $(IPCHOME)/libi20_baby.so
 default: $(TARGET)
 
 SRCDIRS = .

@@ -20,8 +20,8 @@ struct pulse_param {
     /*std::vector<int> bbox_size = std::vector<int>{ 10, 20, 40, 80, 120 };
     std::vector<float> bbox_step = std::vector<float>{ 1, 1, 1, 0.5, 0.5 };*/
 
-    std::vector<int> bbox_size = std::vector < int > {10, 20};
-    std::vector<float> bbox_step = std::vector < float > {1, 0.5};
+    std::vector<int> bbox_size = std::vector < int > {10, 20,48};
+    std::vector<float> bbox_step = std::vector < float > {1, 0.5,0.125};
 
     float data[3] = {0.5, 0.8, 0.3};
     //float data[3] = { 1,1,1 };
@@ -31,13 +31,13 @@ struct pulse_param {
     //float bandpassfilt[2] = { 10, 40 }; //win=10s
     //float bandpassfilt[2] = { 5, 20 }; //win=10s
 
-    float bandpassfilt[2] = {3, 12};
+    float bandpassfilt[2] = {3, 9};
     //float bandpassfilt[2] = { 3, 12 }; //60 - 240
     float overlap_ratio_min = 0.8;
     float size_ratio_max = 2;
     float size_ratio_min = 0.1;
 
-    int select_topK = 10;
+    int select_topK = 20;
     int fps;
     cv::Size frame_size;
     int win_len;

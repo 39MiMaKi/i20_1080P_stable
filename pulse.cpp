@@ -141,12 +141,12 @@ cv::Mat pulse::gen_snr(const cv::Mat &trace) {
     cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
     cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
 
-    cv::subtract(spec_sum, spec_max, spec_res);
+//    cv::subtract(spec_sum, spec_max, spec_res);
+//
+//    cv::Mat snr;
+//    cv::divide(spec_max, spec_res + 1e-3, snr);
 
-    cv::Mat snr;
-    cv::divide(spec_max, spec_res + 1e-3, snr);
-
-    return snr;
+    return spec_max;
 }
 
 cv::Mat pulse::create_hann(int &win_len) {
@@ -225,173 +225,173 @@ void normalize_dc(cv::Mat &trace) {
 }
 
 
-//cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
-//    // Extract and preprocess color channels
-//    cv::Mat color_channels[3] = {
-//            cv::Mat(rgb_trace.size(), CV_32FC1),
-//            cv::Mat(rgb_trace.size(), CV_32FC1),
-//            cv::Mat(rgb_trace.size(), CV_32FC1)
-//    };
-//
-//    static const double bias = 1e-8; // this parameter can be tuned
-//
-//    cv::split(rgb_trace, color_channels);
-//    for (int i = 0; i < 3; i++) {
-//        normalize_dc(color_channels[i]); // Normalize DC component
-//        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
-//    }
-//
-//    // Initialize matrices for processing
-//    cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
-////    cv::Mat ppg_trace(rgb_trace.size(), CV_32FC1);
-//    cv::Mat ppg_trace;
-//
-//    // Process each row
-//    for (int i = 0; i < rgb_trace.rows; i++) {
-//        color_channels[0].row(i).copyTo(trace.row(0));
-//        color_channels[1].row(i).copyTo(trace.row(1));
-//        color_channels[2].row(i).copyTo(trace.row(2));
-//
-//        cv::Mat ppg;
-//        if (night_flag) {
-//            // MEAN method
-//            cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
-//        } else {
-//            // PBV method
-//            static cv::Mat A, B, C;
-//            mxu::Mat mxu_In_Mat_trace(trace);
-//            mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
-//            mxu::Mat mxu_Out_Mat_A(A);
-//            mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
-//            mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
-//            mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
-//            A = mxu_Out_Mat_A.toCvMat();
-//
-//            //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
-//            B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
-//            cv::scaleAdd(B, bias, A, C);
-//            cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
-//            cv::Mat pbv_col = param.pbv.colRange(0, 3);
-//
-//            mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
-//            mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
-//            mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
-//            mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
-//
-//            mxu::Mat mxu_Out_Mat_C(C);
-//            mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
-//            mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
-//            mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
-//            C = mxu_Out_Mat_C.toCvMat();
-//            //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
-//
-//            mxu::Mat mxu_In_Mat_C(C);
-//            mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
-//            mxu::Mat mxu_Out_Mat_ppg(ppg);
-//            mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
-//            mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
-//            mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
-//            ppg = mxu_Out_Mat_ppg.toCvMat();
-//            //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
-//        }
-//        // Normalize PPG signal
-////        cv::Scalar avg, stddev;
-////        cv::meanStdDev(ppg, avg, stddev);
-////        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
-////        std::cout << "ppg.cols:  " << ppg.cols << " ppg.rows:  " << ppg.rows <<  " ppg.type:  " << ppg.type() << std::endl;
-////        ppg.row(i) = ppg;
-//        ppg_trace.push_back(ppg);
-//    }
-//
-//    return ppg_trace;
-//}
-
-// 矩阵操作，避免for循环
 cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
-// Extract and preprocess color channels
-    cv::Mat color_channels[3];
-    cv::split(rgb_trace, color_channels);
+    // Extract and preprocess color channels
+    cv::Mat color_channels[3] = {
+            cv::Mat(rgb_trace.size(), CV_32FC1),
+            cv::Mat(rgb_trace.size(), CV_32FC1),
+            cv::Mat(rgb_trace.size(), CV_32FC1)
+    };
 
     static const double bias = 1e-8; // this parameter can be tuned
 
-    // Normalize and bandpass all channels at once
+    cv::split(rgb_trace, color_channels);
     for (int i = 0; i < 3; i++) {
         normalize_dc(color_channels[i]); // Normalize DC component
         bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
     }
 
-    // Stack channels vertically (3 x N matrix)
-    cv::Mat trace;
-    cv::vconcat(color_channels[0].reshape(1, 1),
-                color_channels[1].reshape(1, 1), trace);
-    cv::vconcat(trace, color_channels[2].reshape(1, 1), trace);
-
+    // Initialize matrices for processing
+    cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
+//    cv::Mat ppg_trace(rgb_trace.size(), CV_32FC1);
     cv::Mat ppg_trace;
-    if (night_flag) {
-        // MEAN method - compute mean across all channels
-        cv::reduce(trace, ppg_trace, 0, cv::REDUCE_AVG);
-        ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
-    } else {
-        // PBV method
-        static cv::Mat A, B, C;
-        mxu::Mat mxu_In_Mat_trace(trace);
-        mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
-        mxu::Mat mxu_Out_Mat_A(A);
-        mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
-        mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
-        mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
-        A = mxu_Out_Mat_A.toCvMat();
 
-        //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
-        B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
-        cv::scaleAdd(B, bias, A, C);
-        cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
-        cv::Mat pbv_col = param.pbv.colRange(0, 3);
+    // Process each row
+    for (int i = 0; i < rgb_trace.rows; i++) {
+        color_channels[0].row(i).copyTo(trace.row(0));
+        color_channels[1].row(i).copyTo(trace.row(1));
+        color_channels[2].row(i).copyTo(trace.row(2));
 
-        mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
-        mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
-        mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
-        mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
+        cv::Mat ppg;
+        if (night_flag) {
+            // MEAN method
+            cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
+        } else {
+            // PBV method
+            static cv::Mat A, B, C;
+            mxu::Mat mxu_In_Mat_trace(trace);
+            mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
+            mxu::Mat mxu_Out_Mat_A(A);
+            mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
+            mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
+            mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
+            A = mxu_Out_Mat_A.toCvMat();
 
-        mxu::Mat mxu_Out_Mat_C(C);
-        mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
-        mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
-        mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
-        C = mxu_Out_Mat_C.toCvMat();
-        //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
+            //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
+            B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
+            cv::scaleAdd(B, bias, A, C);
+            cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
+            cv::Mat pbv_col = param.pbv.colRange(0, 3);
 
-        mxu::Mat mxu_In_Mat_C(C);
-        mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
-        mxu::Mat mxu_Out_Mat_ppg(ppg_trace);
-        mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
-        mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
-        mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
-        ppg_trace = mxu_Out_Mat_ppg.toCvMat();
-        //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
-        ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
+            mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
+            mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
+            mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
+            mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
+
+            mxu::Mat mxu_Out_Mat_C(C);
+            mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
+            mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
+            mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
+            C = mxu_Out_Mat_C.toCvMat();
+            //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
+
+            mxu::Mat mxu_In_Mat_C(C);
+            mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
+            mxu::Mat mxu_Out_Mat_ppg(ppg);
+            mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
+            mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
+            mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
+            ppg = mxu_Out_Mat_ppg.toCvMat();
+            //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
+        }
+        // Normalize PPG signal
+//        cv::Scalar avg, stddev;
+//        cv::meanStdDev(ppg, avg, stddev);
+//        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
+//        std::cout << "ppg.cols:  " << ppg.cols << " ppg.rows:  " << ppg.rows <<  " ppg.type:  " << ppg.type() << std::endl;
+//        ppg.row(i) = ppg;
+        ppg_trace.push_back(ppg);
     }
-    // Normalize PPG signal
-    cv::Mat mean, stddev;
-
-    // 按行计算均值
-    cv::reduce(ppg_trace, mean, 1, cv::REDUCE_AVG);
-
-    // 按行计算标准差
-    cv::Mat squared, mean_squared;
-    cv::pow(ppg_trace, 2, squared);
-    cv::reduce(squared, mean_squared, 1, cv::REDUCE_AVG);
-    cv::sqrt(mean_squared - mean.mul(mean), stddev);
-
-    // 扩展均值和标准差，使其可以进行逐元素运算
-    cv::Mat mean_expanded, stddev_expanded;
-    cv::repeat(mean, 1, ppg_trace.cols, mean_expanded);
-    cv::repeat(stddev, 1, ppg_trace.cols, stddev_expanded);
-
-    // 归一化
-    ppg_trace = (ppg_trace - mean_expanded) / (1e-3 + stddev_expanded);
 
     return ppg_trace;
 }
+
+// 矩阵操作，避免for循环
+//cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
+//// Extract and preprocess color channels
+//    cv::Mat color_channels[3];
+//    cv::split(rgb_trace, color_channels);
+//
+//    static const double bias = 1e-8; // this parameter can be tuned
+//
+//    // Normalize and bandpass all channels at once
+//    for (int i = 0; i < 3; i++) {
+//        normalize_dc(color_channels[i]); // Normalize DC component
+//        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
+//    }
+//
+//    // Stack channels vertically (3 x N matrix)
+//    cv::Mat trace;
+//    cv::vconcat(color_channels[0].reshape(1, 1),
+//                color_channels[1].reshape(1, 1), trace);
+//    cv::vconcat(trace, color_channels[2].reshape(1, 1), trace);
+//
+//    cv::Mat ppg_trace;
+//    if (night_flag) {
+//        // MEAN method - compute mean across all channels
+//        cv::reduce(trace, ppg_trace, 0, cv::REDUCE_AVG);
+//        ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
+//    } else {
+//        // PBV method
+//        static cv::Mat A, B, C;
+//        mxu::Mat mxu_In_Mat_trace(trace);
+//        mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
+//        mxu::Mat mxu_Out_Mat_A(A);
+//        mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
+//        mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
+//        mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
+//        A = mxu_Out_Mat_A.toCvMat();
+//
+//        //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
+//        B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
+//        cv::scaleAdd(B, bias, A, C);
+//        cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
+//        cv::Mat pbv_col = param.pbv.colRange(0, 3);
+//
+//        mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
+//        mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
+//        mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
+//        mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
+//
+//        mxu::Mat mxu_Out_Mat_C(C);
+//        mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
+//        mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
+//        mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
+//        C = mxu_Out_Mat_C.toCvMat();
+//        //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
+//
+//        mxu::Mat mxu_In_Mat_C(C);
+//        mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
+//        mxu::Mat mxu_Out_Mat_ppg(ppg_trace);
+//        mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
+//        mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
+//        mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
+//        ppg_trace = mxu_Out_Mat_ppg.toCvMat();
+//        //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
+//        ppg_trace = ppg_trace.reshape(1, rgb_trace.rows);
+//    }
+//    // Normalize PPG signal
+//    cv::Mat mean, stddev;
+//
+//    // 按行计算均值
+//    cv::reduce(ppg_trace, mean, 1, cv::REDUCE_AVG);
+//
+//    // 按行计算标准差
+//    cv::Mat squared, mean_squared;
+//    cv::pow(ppg_trace, 2, squared);
+//    cv::reduce(squared, mean_squared, 1, cv::REDUCE_AVG);
+//    cv::sqrt(mean_squared - mean.mul(mean), stddev);
+//
+//    // 扩展均值和标准差，使其可以进行逐元素运算
+//    cv::Mat mean_expanded, stddev_expanded;
+//    cv::repeat(mean, 1, ppg_trace.cols, mean_expanded);
+//    cv::repeat(stddev, 1, ppg_trace.cols, stddev_expanded);
+//
+//    // 归一化
+//    ppg_trace = (ppg_trace - mean_expanded) / (1e-3 + stddev_expanded);
+//
+//    return ppg_trace;
+//}
 
 void pulse::overlap_add(const cv::Mat &val, cv::Mat &buf, int &len) {
     if (val.empty()) return;

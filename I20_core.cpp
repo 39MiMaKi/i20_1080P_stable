@@ -957,7 +957,7 @@ static int thread_algorithm() {
 
             unsigned char major = 25;
             unsigned char minor = 4;
-            unsigned char patch = 25;
+            unsigned char patch = 30;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);

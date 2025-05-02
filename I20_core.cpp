@@ -828,7 +828,7 @@ static int thread_algorithm() {
             breath_info bi = bre.detect(bgr_data.im_chest);
             //breath_info bi = breath_info();
 
-            pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, night_flag);
+            pulse_info pi = pul.detect(bgr_data.im_face, algorithm_imageRect, bi.activity_signal.back(), night_flag);
             //                pulse_info pi;
 
 //                    ACTProcessor.addDataPoint(bi.activity_signal.back());
@@ -956,8 +956,8 @@ static int thread_algorithm() {
             ibaby123.fps = bgr_data.raw_FPS;
 
             unsigned char major = 25;
-            unsigned char minor = 4;
-            unsigned char patch = 30;
+            unsigned char minor = 5;
+            unsigned char patch = 1;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);

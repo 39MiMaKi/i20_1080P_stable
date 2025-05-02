@@ -17,7 +17,7 @@ breath::breath(const cv::Size frame_size, const int fps) {
     param.globaltrace_activity_len = fps * 1; // 3-sec buffer
 
     param.activity_thr_low = 0.1; // activity threshold low
-    param.activity_thr_hig = 5; // activity threshold high
+    param.activity_thr_hig = 3; // activity threshold high
     param.qual_thr = 5; // 5;
     param.chestroi_thr = 0.8;
     param.chest_present_thr = fps * 60 * 2; // 2 min

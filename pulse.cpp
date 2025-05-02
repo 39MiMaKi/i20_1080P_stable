@@ -11,7 +11,7 @@ pulse::pulse(const cv::Size &frame_size, const int &fps) {
 //    hann = create_hann(param.rate_len);
 }
 
-pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool &night_flag) {
+pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const float activity, const bool &night_flag) {
     pulse_info pi;
 
     // generate spatial mean
@@ -36,11 +36,9 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
             bbox_topK_bgr.clear();
             /********************Liveness Detection********************************/
             std::vector<int> valid_indices; // 用于存储满足条件的索引
-            for (int i = 0; i < snr_bgr.rows; ++i)
-            {
+            for (int i = 0; i < snr_bgr.rows; ++i) {
                 // 判断每行的第一个元素是否大于信噪比阈值
-                if (snr_bgr.at<float>(i, 0) > param.snr_threshold)
-                {
+                if (snr_bgr.at<float>(i, 0) > param.snr_threshold) {
                     valid_indices.push_back(i); // 如果满足条件，保存当前索引
                 }
             }
@@ -51,8 +49,7 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
 
             ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
             // 如果跟踪列表长度超过设定值，则移除最早的一个比例
-            if (ratio_trace.size() > param.live_len)
-            {
+            if (ratio_trace.size() > param.live_len) {
                 ratio_trace.erase(ratio_trace.begin());
             }
 
@@ -60,18 +57,15 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
             smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
 
             /**************************************************************************/
-            if (num_valid_boxes < sort_idx_bgr.rows)
-            {
+            if (num_valid_boxes < sort_idx_bgr.rows) {
                 cv::Mat ppg_sel_bgr;
                 //int min_box = std::min(param.select_topK, num_valid_boxes);
                 if (num_valid_boxes < 10) {
-                    for (int i = 0; i < param.select_topK; i++)
-                    {
+                    for (int i = 0; i < param.select_topK; i++) {
                         ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
                         bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
                     }
-                }
-                else {
+                } else {
                     for (int i = 0; i < num_valid_boxes; ++i) {
                         ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
 
@@ -79,9 +73,7 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
                     }
                 }
                 cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-            }
-            else
-            {
+            } else {
                 cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
             }
             // normalize
@@ -96,7 +88,7 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const bool
         overlap_add(ppg_bgr, PPG_bgr, param.rate_len);
 
         // calculate HR and Q
-        calc_heartrate(PPG_bgr, pi.heartrate);
+        calc_heartrate(PPG_bgr, pi.heartrate, activity);
         pi.ppg_signal = (std::vector < float > )(PPG_bgr.reshape(1, 1));
     }
     return pi;
@@ -428,7 +420,7 @@ void pulse::overlap_add(const std::vector<float> &val, std::vector<float> &buf, 
     }
 }
 
-void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate) {
+void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float activity) {
     if (pulse.empty()) {
         heartrate = 0;
         return;
@@ -457,7 +449,7 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate) {
     std::vector<float> values_in_max_bin;
     std::unordered_map<int, int> peak_counts;
     float stdev = 0;
-    if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate) {
+    if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate && activity < param.activity_thr) {
         int bins = 80;
         cv::Mat hist;
         int histSize[] = {bins};

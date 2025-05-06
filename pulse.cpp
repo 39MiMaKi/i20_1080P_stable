@@ -449,7 +449,7 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float act
     std::vector<float> values_in_max_bin;
     std::unordered_map<int, int> peak_counts;
     float stdev = 0;
-    if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate && activity < param.activity_thr) {
+    if (heartrate >= param.min_heartrate && heartrate <= param.max_heartrate) {
         int bins = 80;
         cv::Mat hist;
         int histSize[] = {bins};
@@ -483,7 +483,8 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float act
                              values_in_max_bin.size();
         }
 
-        update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace, param.heartrate_buffer_len);
+        if (activity < param.activity_thr)
+            update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace, param.heartrate_buffer_len);
 
         for (int i = 0; i < bins; i++) {
 

@@ -20,8 +20,8 @@ struct pulse_param {
     /*std::vector<int> bbox_size = std::vector<int>{ 10, 20, 40, 80, 120 };
     std::vector<float> bbox_step = std::vector<float>{ 1, 1, 1, 0.5, 0.5 };*/
 
-    std::vector<int> bbox_size = std::vector < int > {10, 20,48};
-    std::vector<float> bbox_step = std::vector < float > {1, 0.5,0.125};
+    std::vector<int> bbox_size = std::vector < int > {10, 20, 48};
+    std::vector<float> bbox_step = std::vector < float > {1, 0.5, 0.125};
 
     float data[3] = {0.5, 0.8, 0.3};
     //float data[3] = { 1,1,1 };
@@ -31,7 +31,8 @@ struct pulse_param {
     //float bandpassfilt[2] = { 10, 40 }; //win=10s
     //float bandpassfilt[2] = { 5, 20 }; //win=10s
 
-    float bandpassfilt[2] = {3, 9};
+    float bandpassfilt[2] = {5, 9};
+    float adaptive_bandpassfilt[2] = {3, 9};
     //float bandpassfilt[2] = { 3, 12 }; //60 - 240
     float overlap_ratio_min = 0.8;
     float size_ratio_max = 2;
@@ -50,10 +51,15 @@ struct pulse_param {
     int min_heartrate = 40;
     int max_heartrate_diff = 5;
     float activity_thr = 3;
+    float std_thresh = 8;
+
+
+    float alpha = 0.5; // control the updating rate
 };
 
 class pulse {
 public:
+    int global_HR = 0;
     //pulse(const cv::Size frame_size, const int fps);
     pulse(const cv::Size &frame_size, const int &fps);
 
@@ -69,6 +75,8 @@ public:
 
 private:
     std::vector<float> ratio_trace;
+
+    void setAdaptiveBandpass(int heartrate);
 
     void gen_bbox(const int &frame_width, const int &fstrame_height, std::vector <cv::Rect> &bbox);
 

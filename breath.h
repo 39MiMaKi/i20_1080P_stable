@@ -54,6 +54,7 @@ struct breath_param {
     float qual_thr; // 5;
     float chestroi_thr;
     float chest_present_thr; // 2 min
+    float rate_activity_thr = 3;
 
     int max_breathrate = 99;
     int min_breathrate = 5;

@@ -935,11 +935,11 @@ static int thread_algorithm() {
             }
 
             if (pi.ppg_signal.size() == 150) {
-                //ibaby123.pul_value = pi.heartrate == 0 ? pi.heartrate : int(HRProcessor.calculateAverage());
-                if (bi.activity_signal.back() == 10)
-                    ibaby123.pul_value = 0;
-                else
-                    ibaby123.pul_value = pi.heartrate;
+                ibaby123.pul_value = pi.heartrate == 0 ? 0 : int(HRProcessor.calculateAverage());
+//                if (bi.activity_signal.back() == 10)
+//                    ibaby123.pul_value = 0;
+//                else
+//                    ibaby123.pul_value = pi.heartrate;
                 memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
             }
 
@@ -957,7 +957,7 @@ static int thread_algorithm() {
 
             unsigned char major = 25;
             unsigned char minor = 5;
-            unsigned char patch = 4;
+            unsigned char patch = 7;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);

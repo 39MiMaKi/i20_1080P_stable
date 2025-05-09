@@ -89,6 +89,16 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
 
         // calculate HR and Q
         calc_heartrate(PPG_bgr, pi.heartrate, activity);
+
+        if (global_HR == 0)
+        {
+            global_HR = pi.heartrate; // HR is given by histogram output
+        }else
+        {
+            global_HR = (int) (param.alpha * global_HR + (1-param.alpha) * pi.heartrate); // HR is given by histogram output
+        }
+        setAdaptiveBandpass(global_HR);
+
         pi.ppg_signal = (std::vector < float > )(PPG_bgr.reshape(1, 1));
     }
     return pi;
@@ -230,7 +240,8 @@ cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
     cv::split(rgb_trace, color_channels);
     for (int i = 0; i < 3; i++) {
         normalize_dc(color_channels[i]); // Normalize DC component
-        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
+//        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
+        bandpass(color_channels[i], param.adaptive_bandpassfilt); // Apply bandpass filter
     }
 
     // Initialize matrices for processing
@@ -499,12 +510,33 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float act
         stdev = calculateWeightedStd(peak_counts);
     }
 
-    if (heartrate_trace.empty() || stdev > 8) {
+    if (heartrate_trace.empty() || stdev > param.std_thresh) {
         heartrate = 0;
     } else {  // max_hr - min_hr < 10
         heartrate = avg_in_max_bin;
     }
 
+}
+
+// 设置自适应滤波范围
+void pulse::setAdaptiveBandpass(int heartrate) {
+    if (heartrate >= 60 && heartrate <= 100) {
+        param.adaptive_bandpassfilt[0] = 3;
+        param.adaptive_bandpassfilt[1] = 6;  // level 1
+//        std::cout<<"level 1 "<<std::endl;
+    } else if (heartrate > 100 && heartrate <= 140) {
+        param.adaptive_bandpassfilt[0] = 4;
+        param.adaptive_bandpassfilt[1] = 8;  // level 2
+//        std::cout<<"level 2 "<<std::endl;l
+    } else if (heartrate > 140 && heartrate <= 180) {
+        param.adaptive_bandpassfilt[0] = 5;
+        param.adaptive_bandpassfilt[1] = 9;  // level 3
+//        std::cout<<"level 3 "<<std::endl;
+    } else {
+        param.adaptive_bandpassfilt[0] = 3;
+        param.adaptive_bandpassfilt[1] = 9;  // default
+//        std::cout<<"default "<<std::endl;
+    }
 }
 
 void pulse::update_rate_trace(const cv::Mat &val, cv::Mat &trace, int &len) {

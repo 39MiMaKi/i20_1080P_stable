@@ -44,17 +44,17 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
             }
 
             int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
-            // 计算有效框的比例（有效框数 / 总框数）
-            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
-
-            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
-            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
-            if (ratio_trace.size() > param.live_len) {
-                ratio_trace.erase(ratio_trace.begin());
-            }
-
-            // 计算跟踪列表中的比例的平均值作为平滑后的比例
-            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
+//            // 计算有效框的比例（有效框数 / 总框数）
+//            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
+//
+//            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
+//            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
+//            if (ratio_trace.size() > param.live_len) {
+//                ratio_trace.erase(ratio_trace.begin());
+//            }
+//
+//            // 计算跟踪列表中的比例的平均值作为平滑后的比例
+//            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
 
             /**************************************************************************/
             if (num_valid_boxes < sort_idx_bgr.rows) {
@@ -570,7 +570,11 @@ cv::Mat pulse::gen_spectrum(const cv::Mat &trace) {
     cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
     cv::magnitude(tmp[0], tmp[1], fft_mag);
 
-    return fft_mag;
+    // 去除adaptive_bandpassfilt外的值
+    cv::Mat fft_band = cv::Mat::zeros(fft.size(), CV_32FC1);
+    fft_mag.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20).copyTo(fft_band.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20));
+
+    return fft_band;
 }
 
 void pulse::bandpass(cv::Mat &trace, const float (&band)[2]) {

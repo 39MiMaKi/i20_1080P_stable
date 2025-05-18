@@ -7,6 +7,7 @@ pulse::pulse(const cv::Size &frame_size, const int &fps) {
     param.rate_len = fps * 10; // 10 sec;
     param.live_len = fps * 5;
     param.heartrate_buffer_len = fps * 15;
+    param.heartrate_thresh_len = fps * 5;
     gen_bbox(frame_size.width, frame_size.height, bbox);
 //    hann = create_hann(param.rate_len);
 }
@@ -44,18 +45,18 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
             }
 
             int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
-//            // 计算有效框的比例（有效框数 / 总框数）
-//            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
-//
-//            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
-//            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
-//            if (ratio_trace.size() > param.live_len) {
-//                ratio_trace.erase(ratio_trace.begin());
-//            }
-//
-//            // 计算跟踪列表中的比例的平均值作为平滑后的比例
-//            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
+            // 计算有效框的比例（有效框数 / 总框数）
+            float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
 
+            ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
+            // 如果跟踪列表长度超过设定值，则移除最早的一个比例
+            if (ratio_trace.size() > param.live_len) {
+                ratio_trace.erase(ratio_trace.begin());
+            }
+
+            // 计算跟踪列表中的比例的平均值作为平滑后的比例
+            smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
+            // 目前发现假人SNR更高，
             /**************************************************************************/
             if (num_valid_boxes < sort_idx_bgr.rows) {
                 cv::Mat ppg_sel_bgr;
@@ -90,12 +91,11 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
         // calculate HR and Q
         calc_heartrate(PPG_bgr, pi.heartrate, activity);
 
-        if (global_HR == 0)
-        {
+        if (global_HR == 0) {
             global_HR = pi.heartrate; // HR is given by histogram output
-        }else
-        {
-            global_HR = (int) (param.alpha * global_HR + (1-param.alpha) * pi.heartrate); // HR is given by histogram output
+        } else {
+            global_HR = (int) (param.alpha * global_HR +
+                               (1 - param.alpha) * pi.heartrate); // HR is given by histogram output
         }
         setAdaptiveBandpass(global_HR);
 
@@ -410,6 +410,8 @@ void pulse::overlap_add(const cv::Mat &val, cv::Mat &buf, int &len) {
             buf.colRange(1, buf.cols).copyTo(buf);
         }
         cv::add(buf.colRange(buf.cols - val.cols, buf.cols), val, buf.colRange(buf.cols - val.cols, buf.cols));
+        // 最后一个值*2
+        cv::multiply(buf.colRange(buf.cols - 1, buf.cols), 2, buf.colRange(buf.cols - 1, buf.cols));
     }
 }
 
@@ -496,6 +498,8 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float act
 
         if (activity < param.activity_thr)
             update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace, param.heartrate_buffer_len);
+        else
+            setAdaptiveBandpass(0);
 
         for (int i = 0; i < bins; i++) {
 
@@ -510,7 +514,7 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float act
         stdev = calculateWeightedStd(peak_counts);
     }
 
-    if (heartrate_trace.empty() || stdev > param.std_thresh) {
+    if (heartrate_trace.cols < param.heartrate_thresh_len || stdev > param.std_thresh) {
         heartrate = 0;
     } else {  // max_hr - min_hr < 10
         heartrate = avg_in_max_bin;
@@ -572,7 +576,8 @@ cv::Mat pulse::gen_spectrum(const cv::Mat &trace) {
 
     // 去除adaptive_bandpassfilt外的值
     cv::Mat fft_band = cv::Mat::zeros(fft.size(), CV_32FC1);
-    fft_mag.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20).copyTo(fft_band.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20));
+    fft_mag.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20).copyTo(
+            fft_band.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20));
 
     return fft_band;
 }
@@ -586,7 +591,7 @@ void pulse::bandpass(cv::Mat &trace, const float (&band)[2]) {
     mxu::_InputArray in_fft(mxu_fft);
     mxu::Mat output_fft;  // 创建输出矩阵
     mxu::_OutputArray out_fft(output_fft);
-    mxu::dft(in_fft, out_fft, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
+    mxu::dft(in_fft, out_fft, mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
     mxu::Mat o_fft = out_fft.getMat();
     fft = o_fft.toCvMat();
 
@@ -604,9 +609,11 @@ void pulse::bandpass(cv::Mat &trace, const float (&band)[2]) {
 
 
 void pulse::reset() {
-    heartrate_trace = cv::Mat();
-    temp_buf = cv::Mat();
-    PPG_bgr = cv::Mat();
+    heartrate_trace.release();
+    temp_buf.release();
+    PPG_bgr.release();
+    param.adaptive_bandpassfilt[0] = 3;
+    param.adaptive_bandpassfilt[1] = 9;
 }
 
 

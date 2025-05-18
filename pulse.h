@@ -45,7 +45,8 @@ struct pulse_param {
     int live_len;
     int rate_len;  // 用于计算心率的信号长度
     int heartrate_buffer_len;
-    float snr_threshold = 0.55;
+    int heartrate_thresh_len;
+    float snr_threshold = 30;
     float ratio_threshold = 0.1; // 新增的比例阈值
     int max_heartrate = 180;
     int min_heartrate = 40;
@@ -72,11 +73,10 @@ public:
     float smoothed_ratio;
 
     void reset();
+    void setAdaptiveBandpass(int heartrate);
 
 private:
     std::vector<float> ratio_trace;
-
-    void setAdaptiveBandpass(int heartrate);
 
     void gen_bbox(const int &frame_width, const int &fstrame_height, std::vector <cv::Rect> &bbox);
 

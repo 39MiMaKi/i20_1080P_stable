@@ -27,16 +27,20 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
         cv::Mat ppg_bgr;
 
         if (bbox.size() > 0) {
+//            cv::Mat mean_trace = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
             cv::Mat trace = extract_ppg(rgb_trace, night_flag);
             cv::Mat ppg_trace_bgr = trace;
 
-            cv::Mat snr_bgr = gen_snr(ppg_trace_bgr);
-            cv::Mat sort_idx_bgr;
-            cv::sortIdx(snr_bgr, sort_idx_bgr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
+            cv::Mat snr_bgr;
+            cv::Mat max_spec = gen_snr(ppg_trace_bgr, snr_bgr);
+            cv::Mat sort_idx_max_spec, sort_idx_snr;
+//            cv::sortIdx(max_spec, sort_idx_max_spec, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
 
-            bbox_topK_bgr.clear();
-            /********************Liveness Detection********************************/
+//            bbox_topK_bgr.clear();
+
             std::vector<int> valid_indices; // 用于存储满足条件的索引
+            /********************Liveness Detection********************************/
+            cv::sortIdx(snr_bgr, sort_idx_snr, cv::SORT_DESCENDING + cv::SORT_EVERY_COLUMN);
             for (int i = 0; i < snr_bgr.rows; ++i) {
                 // 判断每行的第一个元素是否大于信噪比阈值
                 if (snr_bgr.at<float>(i, 0) > param.snr_threshold) {
@@ -47,6 +51,7 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
             int num_valid_boxes = valid_indices.size(); // 获取满足条件的索引个数
             // 计算有效框的比例（有效框数 / 总框数）
             float ratio = static_cast<float>(num_valid_boxes) / bbox.size();
+//            std::cout << "ratio:  " << ratio << std::endl;
 
             ratio_trace.push_back(ratio); // 将当前的有效比例添加到跟踪列表
             // 如果跟踪列表长度超过设定值，则移除最早的一个比例
@@ -56,27 +61,28 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
 
             // 计算跟踪列表中的比例的平均值作为平滑后的比例
             smoothed_ratio = std::accumulate(ratio_trace.begin(), ratio_trace.end(), 0.0f) / ratio_trace.size();
-            // 目前发现假人SNR更高，
+//            std::cout << "smoothed_ratio:  " << smoothed_ratio << std::endl;
             /**************************************************************************/
-            if (num_valid_boxes < sort_idx_bgr.rows) {
-                cv::Mat ppg_sel_bgr;
-                //int min_box = std::min(param.select_topK, num_valid_boxes);
-                if (num_valid_boxes < 10) {
-                    for (int i = 0; i < param.select_topK; i++) {
-                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_bgr.at<int>(i, 0)));
-                        bbox_topK_bgr.push_back(bbox.at(sort_idx_bgr.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
-                    }
-                } else {
-                    for (int i = 0; i < num_valid_boxes; ++i) {
-                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
-
-                        bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
-                    }
-                }
-                cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-            } else {
-                cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
-            }
+//            if (num_valid_boxes < sort_idx_max_spec.rows) {
+//                cv::Mat ppg_sel_bgr;
+//                //int min_box = std::min(param.select_topK, num_valid_boxes);
+//                if (num_valid_boxes < 10) {
+//                    for (int i = 0; i < param.select_topK; i++) {
+//                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(sort_idx_max_spec.at<int>(i, 0)));
+////                        bbox_topK_bgr.push_back(bbox.at(sort_idx_max_spec.at<int>(i, 0))); // 将对应的边界框添加到 box_sel
+//                    }
+//                } else {
+//                    for (int i = 0; i < num_valid_boxes; ++i) {
+//                        ppg_sel_bgr.push_back(ppg_trace_bgr.row(valid_indices[i]));
+//
+////                        bbox_topK_bgr.push_back(bbox.at(valid_indices[i]));
+//                    }
+//                }
+//                cv::reduce(ppg_sel_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
+//            } else {
+//                cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
+//            }
+            cv::reduce(ppg_trace_bgr, ppg_bgr, 0, cv::REDUCE_AVG);
             // normalize
             cv::Scalar avg, stddev;
             cv::meanStdDev(ppg_bgr, avg, stddev);
@@ -97,7 +103,7 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
             global_HR = (int) (param.alpha * global_HR +
                                (1 - param.alpha) * pi.heartrate); // HR is given by histogram output
         }
-        setAdaptiveBandpass(global_HR);
+        setAdaptiveBandpass(global_HR, smoothed_ratio);
 
         pi.ppg_signal = (std::vector < float > )(PPG_bgr.reshape(1, 1));
     }
@@ -151,6 +157,33 @@ cv::Mat pulse::gen_snr(const cv::Mat &trace) {
     return spec_max;
 }
 
+cv::Mat pulse::gen_snr(const cv::Mat &trace, cv::Mat &snr) {
+    cv::Mat fft, fft_mag;
+    cv::Mat tmp[2] = {trace, cv::Mat::zeros(trace.size(), trace.type())};
+    cv::merge(tmp, 2, fft);
+
+    mxu::Mat mxu_fft(fft);
+    mxu::_InputArray in_fft(mxu_fft);
+    mxu::Mat output_fft;  // 创建输出矩阵
+    mxu::_OutputArray out_fft(output_fft);
+    mxu::dft(in_fft, out_fft, mxu::DFT_SCALE + mxu::DFT_COMPLEX_OUTPUT + mxu::DFT_ROWS);
+    mxu::Mat o_fft = out_fft.getMat();
+    fft = o_fft.toCvMat();
+    //cv::dft(fft, fft, cv::DFT_SCALE + cv::DFT_COMPLEX_OUTPUT + cv::DFT_ROWS);
+
+    cv::split(fft.colRange(0, floor(fft.cols / 2) - 1), tmp);
+    cv::magnitude(tmp[0], tmp[1], fft_mag);
+
+    cv::Mat spec_sum, spec_max, spec_res;
+    cv::reduce(fft_mag, spec_sum, 1, cv::REDUCE_SUM);
+    cv::reduce(fft_mag, spec_max, 1, cv::REDUCE_MAX);
+
+    cv::subtract(spec_sum, spec_max, spec_res);
+    cv::divide(spec_max, spec_res + 1e-3, snr);
+
+    return spec_max;
+}
+
 cv::Mat pulse::create_hann(int &win_len) {
     cv::Mat hann = cv::Mat(1, win_len, CV_32FC1);
 
@@ -167,10 +200,12 @@ void pulse::gen_bbox(const int &frame_width, const int &frame_height, std::vecto
 
     for (int i = 0; i < param.bbox_size.size(); i++) {
         for (int x = x_range.at(0);
-             x <= x_range.at(1) - param.bbox_size.at(i); x = x + floor(param.bbox_size.at(i) * param.bbox_step.at(i))) {
+             x <= x_range.at(1) - param.bbox_size.at(i); x = x +
+                                                             floor(param.bbox_size.at(i) * param.bbox_step.at(i))) {
             for (int y = y_range.at(0);
                  y <= y_range.at(1) - param.bbox_size.at(i); y = y +
-                                                                 floor(param.bbox_size.at(i) * param.bbox_step.at(i))) {
+                                                                 floor(param.bbox_size.at(i) *
+                                                                       param.bbox_step.at(i))) {
                 bbox.push_back(cv::Rect(x, y, param.bbox_size.at(i), param.bbox_size.at(i)));
             }
         }
@@ -227,7 +262,7 @@ void normalize_dc(cv::Mat &trace) {
 }
 
 
-cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
+cv::Mat pulse::extract_ppg(const cv::Mat &rgb_trace, const bool &night_flag) {
     // Extract and preprocess color channels
     cv::Mat color_channels[3] = {
             cv::Mat(rgb_trace.size(), CV_32FC1),
@@ -237,29 +272,31 @@ cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
 
     static const double bias = 1e-8; // this parameter can be tuned
 
-    cv::split(rgb_trace, color_channels);
+    cv::Mat rgb_trace_clone = rgb_trace.clone();
+    normalize_dc(rgb_trace_clone); // Normalize DC component
+    cv::split(rgb_trace_clone, color_channels); // Split into color channels
+
     for (int i = 0; i < 3; i++) {
-        normalize_dc(color_channels[i]); // Normalize DC component
 //        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
         bandpass(color_channels[i], param.adaptive_bandpassfilt); // Apply bandpass filter
     }
 
-    // Initialize matrices for processing
-    cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
-//    cv::Mat ppg_trace(rgb_trace.size(), CV_32FC1);
     cv::Mat ppg_trace;
+    if (night_flag) {
+        // MEAN method
+        ppg_trace = (color_channels[0] + color_channels[1] + color_channels[2]) / 3;
+    } else {
+        // Initialize matrices for processing
+        cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
 
-    // Process each row
-    for (int i = 0; i < rgb_trace.rows; i++) {
-        color_channels[0].row(i).copyTo(trace.row(0));
-        color_channels[1].row(i).copyTo(trace.row(1));
-        color_channels[2].row(i).copyTo(trace.row(2));
+        // Process each row
+        for (int i = 0; i < rgb_trace.rows; i++) {
+            color_channels[0].row(i).copyTo(trace.row(0));
+            color_channels[1].row(i).copyTo(trace.row(1));
+            color_channels[2].row(i).copyTo(trace.row(2));
 
-        cv::Mat ppg;
-        if (night_flag) {
-            // MEAN method
-            cv::reduce(trace, ppg, 0, cv::REDUCE_AVG);
-        } else {
+            cv::Mat ppg;
+
             // PBV method
             static cv::Mat A, B, C;
             mxu::Mat mxu_In_Mat_trace(trace);
@@ -296,14 +333,101 @@ cv::Mat pulse::extract_ppg(cv::Mat &rgb_trace, const bool &night_flag) {
             mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
             ppg = mxu_Out_Mat_ppg.toCvMat();
             //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
-        }
-        // Normalize PPG signal
+
+            // Normalize PPG signal
 //        cv::Scalar avg, stddev;
 //        cv::meanStdDev(ppg, avg, stddev);
 //        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
 //        std::cout << "ppg.cols:  " << ppg.cols << " ppg.rows:  " << ppg.rows <<  " ppg.type:  " << ppg.type() << std::endl;
 //        ppg.row(i) = ppg;
-        ppg_trace.push_back(ppg);
+            ppg_trace.push_back(ppg);
+        }
+    }
+
+    return ppg_trace;
+}
+
+cv::Mat pulse::extract_ppg(const cv::Mat &rgb_trace, cv::Mat &mean_trace, const bool &night_flag) {
+    // Extract and preprocess color channels
+    cv::Mat color_channels[3] = {
+            cv::Mat(rgb_trace.size(), CV_32FC1),
+            cv::Mat(rgb_trace.size(), CV_32FC1),
+            cv::Mat(rgb_trace.size(), CV_32FC1)
+    };
+
+    static const double bias = 1e-8; // this parameter can be tuned
+
+    cv::Mat rgb_trace_clone = rgb_trace.clone();
+    normalize_dc(rgb_trace_clone); // Normalize DC component
+    cv::split(rgb_trace_clone, color_channels); // Split into color channels
+    cv::Mat mean_ppg_trace = (color_channels[0] + color_channels[1] + color_channels[2]) / 3;
+
+    for (int i = 0; i < 3; i++) {
+//        bandpass(color_channels[i], param.bandpassfilt); // Apply bandpass filter
+        bandpass(color_channels[i], param.adaptive_bandpassfilt); // Apply bandpass filter
+    }
+
+    cv::Mat ppg_trace;
+    if (night_flag) {
+        // MEAN method
+        ppg_trace = (color_channels[0] + color_channels[1] + color_channels[2]) / 3;
+    } else {
+        // Initialize matrices for processing
+        cv::Mat trace = cv::Mat::zeros(3, rgb_trace.cols, CV_32FC1);
+
+        // Process each row
+        for (int i = 0; i < rgb_trace.rows; i++) {
+            color_channels[0].row(i).copyTo(trace.row(0));
+            color_channels[1].row(i).copyTo(trace.row(1));
+            color_channels[2].row(i).copyTo(trace.row(2));
+
+            cv::Mat ppg;
+
+            // PBV method
+            static cv::Mat A, B, C;
+            mxu::Mat mxu_In_Mat_trace(trace);
+            mxu::_InputArray mxu_In_Arr_trace(mxu_In_Mat_trace);
+            mxu::Mat mxu_Out_Mat_A(A);
+            mxu::_OutputArray mxu_Out_Arr_A(mxu_Out_Mat_A);
+            mxu::gemm(mxu_In_Arr_trace, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_A, mxu::GEMM_2_T);
+            mxu_Out_Mat_A = mxu_Out_Arr_A.getMat();
+            A = mxu_Out_Mat_A.toCvMat();
+
+            //cv::gemm(trace, trace, 1, cv::Mat(), 0, A, cv::GEMM_2_T);
+            B = cv::Mat::eye(cv::Size(3, 3), CV_32FC1);
+            cv::scaleAdd(B, bias, A, C);
+            cv::Mat c_Inv = C.inv(cv::DecompTypes::DECOMP_SVD);
+            cv::Mat pbv_col = param.pbv.colRange(0, 3);
+
+            mxu::Mat mxu_In_Mat_c_Inv(c_Inv);
+            mxu::_InputArray mxu_In_Arr_c_Inv(mxu_In_Mat_c_Inv);
+            mxu::Mat mxu_In_Mat_pbv_col(pbv_col);
+            mxu::_InputArray mxu_In_Arr_pbv_col(mxu_In_Mat_pbv_col);
+
+            mxu::Mat mxu_Out_Mat_C(C);
+            mxu::_OutputArray mxu_Out_Arr_C(mxu_Out_Mat_C);
+            mxu::gemm(mxu_In_Arr_pbv_col, mxu_In_Arr_c_Inv, 1, mxu::Mat(), 0, mxu_Out_Arr_C);
+            mxu_Out_Mat_C = mxu_Out_Arr_C.getMat();
+            C = mxu_Out_Mat_C.toCvMat();
+            //cv::gemm(pbv_col, c_Inv, 1, cv::Mat(), 0, C);
+
+            mxu::Mat mxu_In_Mat_C(C);
+            mxu::_InputArray mxu_In_Arr_C(mxu_In_Mat_C);
+            mxu::Mat mxu_Out_Mat_ppg(ppg);
+            mxu::_OutputArray mxu_Out_Arr_ppg(mxu_Out_Mat_ppg);
+            mxu::gemm(mxu_In_Arr_C, mxu_In_Arr_trace, 1, mxu::Mat(), 0, mxu_Out_Arr_ppg);
+            mxu_Out_Mat_ppg = mxu_Out_Arr_ppg.getMat();
+            ppg = mxu_Out_Mat_ppg.toCvMat();
+            //cv::gemm(C, trace, 1, cv::Mat(), 0, ppg);
+
+            // Normalize PPG signal
+//        cv::Scalar avg, stddev;
+//        cv::meanStdDev(ppg, avg, stddev);
+//        ppg = (ppg - avg[0]) / (1e-3 + stddev[0]);
+//        std::cout << "ppg.cols:  " << ppg.cols << " ppg.rows:  " << ppg.rows <<  " ppg.type:  " << ppg.type() << std::endl;
+//        ppg.row(i) = ppg;
+            ppg_trace.push_back(ppg);
+        }
     }
 
     return ppg_trace;
@@ -497,9 +621,10 @@ void pulse::calc_heartrate(const cv::Mat &pulse, int &heartrate, const float act
         }
 
         if (activity < param.activity_thr)
-            update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace, param.heartrate_buffer_len);
+            update_rate_trace(cv::Mat(1, 1, CV_32FC1, (float) heartrate), heartrate_trace,
+                              param.heartrate_buffer_len);
         else
-            setAdaptiveBandpass(0);
+            setAdaptiveBandpass(0, 0);
 
         for (int i = 0; i < bins; i++) {
 
@@ -543,6 +668,32 @@ void pulse::setAdaptiveBandpass(int heartrate) {
     }
 }
 
+void pulse::setAdaptiveBandpass(int heartrate, int smooth_ratio) {
+    if (smoothed_ratio > 0.12) {
+        if (heartrate >= 60 && heartrate <= 100) {
+            param.adaptive_bandpassfilt[0] = 3;
+            param.adaptive_bandpassfilt[1] = 6;  // level 1
+//        std::cout<<"level 1 "<<std::endl;
+        } else if (heartrate > 100 && heartrate <= 140) {
+            param.adaptive_bandpassfilt[0] = 4;
+            param.adaptive_bandpassfilt[1] = 8;  // level 2
+//        std::cout<<"level 2 "<<std::endl;l
+        } else if (heartrate > 140 && heartrate <= 180) {
+            param.adaptive_bandpassfilt[0] = 5;
+            param.adaptive_bandpassfilt[1] = 9;  // level 3
+//        std::cout<<"level 3 "<<std::endl;
+        }
+        else {
+            param.adaptive_bandpassfilt[0] = 3;
+            param.adaptive_bandpassfilt[1] = 9;  // default
+        }
+    } else {
+        param.adaptive_bandpassfilt[0] = 3;
+        param.adaptive_bandpassfilt[1] = 9;  // default
+//        std::cout<<"default "<<std::endl;
+    }
+}
+
 void pulse::update_rate_trace(const cv::Mat &val, cv::Mat &trace, int &len) {
     if (val.empty()) return;
 
@@ -576,8 +727,8 @@ cv::Mat pulse::gen_spectrum(const cv::Mat &trace) {
 
     // 去除adaptive_bandpassfilt外的值
     cv::Mat fft_band = cv::Mat::zeros(fft.size(), CV_32FC1);
-    fft_mag.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20).copyTo(
-            fft_band.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20));
+    fft_mag.colRange(param.adaptive_bandpassfilt[0] * 20 - 20, param.adaptive_bandpassfilt[1] * 20).copyTo(
+            fft_band.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20));  // 确保出值范围最少40 bpm
 
     return fft_band;
 }

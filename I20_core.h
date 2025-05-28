@@ -253,7 +253,7 @@ private:
 
 public:
     void updateVote(const float motion, const float smoothed_ratio) {
-        if (motion < 8 && smoothed_ratio > 0.75) {
+        if (motion < 8 && smoothed_ratio < 0.05) {
 //            std::cout << "subtract -----------------------" << std::endl;
             currentVote = std::max(currentVote - 0.02f, -6.0f);
         } else {

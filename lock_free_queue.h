@@ -37,12 +37,12 @@ public:
         qnode<ElemType>* expected = nullptr;
         do {
             old_t = _tail.load();
-            while (old_t->_next.load() != nullptr) {
-                _tail.compare_exchange_weak(old_t, old_t->_next.load());
-                old_t = _tail.load();
+            while (old_t->_next.load() != nullptr) {  // 如果当前尾节点的 _next 不为 nullptr，说明有其他线程在添加元素
+                _tail.compare_exchange_weak(old_t, old_t->_next.load());  // 更新尾节点为下一个节点
+                old_t = _tail.load();  // 重新获取尾节点
             }
             expected = nullptr;  // 重新设置期望的值为nullptr
-        } while (!old_t->_next.compare_exchange_weak(expected, p));
+        } while (!old_t->_next.compare_exchange_weak(expected, p));  // 尝试将新节点添加到尾节点的 _next 上
 
         _tail.compare_exchange_strong(old_t, p);
         _count.fetch_add(1, std::memory_order_relaxed);  // 增加计数器

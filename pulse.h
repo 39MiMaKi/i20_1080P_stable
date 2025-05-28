@@ -46,7 +46,7 @@ struct pulse_param {
     int rate_len;  // 用于计算心率的信号长度
     int heartrate_buffer_len;
     int heartrate_thresh_len;
-    float snr_threshold = 30;
+    float snr_threshold = 0.65;
     float ratio_threshold = 0.1; // 新增的比例阈值
     int max_heartrate = 180;
     int min_heartrate = 40;
@@ -61,6 +61,7 @@ struct pulse_param {
 class pulse {
 public:
     int global_HR = 0;
+
     //pulse(const cv::Size frame_size, const int fps);
     pulse(const cv::Size &frame_size, const int &fps);
 
@@ -73,12 +74,15 @@ public:
     float smoothed_ratio;
 
     void reset();
-    void setAdaptiveBandpass(int heartrate);
 
 private:
     std::vector<float> ratio_trace;
 
     void gen_bbox(const int &frame_width, const int &fstrame_height, std::vector <cv::Rect> &bbox);
+
+    void setAdaptiveBandpass(int heartrate);
+
+    void setAdaptiveBandpass(int heartrate, int smooth_ratio);
 
     cv::Mat gen_color_triplet(const cv::Mat &rgb, const std::vector <cv::Rect> &bbox);
 
@@ -88,9 +92,13 @@ private:
 
     void calc_heartrate(const cv::Mat &pulse, int &heartrate, const float activity);
 
-    cv::Mat extract_ppg(cv::Mat &rgb_trace, const bool &night_flag);
+    cv::Mat extract_ppg(const cv::Mat &rgb_trace, const bool &night_flag);
+
+    cv::Mat extract_ppg(const cv::Mat &rgb_trace, cv::Mat &mean_trace, const bool &night_flag);
 
     cv::Mat gen_snr(const cv::Mat &trace);
+
+    cv::Mat gen_snr(const cv::Mat &trace, cv::Mat &snr);
 
     cv::Mat gen_spectrum(const cv::Mat &trace);
 

@@ -861,6 +861,7 @@ static int thread_algorithm() {
                 det = LIVE_LIVE;
             } else {
                 detector.updateVote(bre.motion, pul.smoothed_ratio);
+
                 float vote_live = detector.getCurrentVote();
 
                 if (vote_live == -6.0f) {
@@ -918,7 +919,6 @@ static int thread_algorithm() {
                 } else if (vote_score < -0.05) {
                     ibaby123.sleep_score = SLEEP_ASLEEP;
                 }
-
             } else {
                 ibaby123.bpm_pp = 0.0f;
             }
@@ -946,8 +946,8 @@ static int thread_algorithm() {
 
             unsigned char major = 25;
             unsigned char minor = 5;
-            unsigned char patch = 16;
-            unsigned char build = 3;
+            unsigned char patch = 28;
+            unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;

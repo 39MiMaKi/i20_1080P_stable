@@ -728,7 +728,7 @@ cv::Mat pulse::gen_spectrum(const cv::Mat &trace) {
     // 去除adaptive_bandpassfilt外的值
     cv::Mat fft_band = cv::Mat::zeros(fft.size(), CV_32FC1);
     fft_mag.colRange(param.adaptive_bandpassfilt[0] * 20 - 20, param.adaptive_bandpassfilt[1] * 20).copyTo(
-            fft_band.colRange(param.adaptive_bandpassfilt[0] * 20, param.adaptive_bandpassfilt[1] * 20));  // 确保出值范围最少40 bpm
+            fft_band.colRange(param.adaptive_bandpassfilt[0] * 20 - 20, param.adaptive_bandpassfilt[1] * 20));  // 确保出值范围最少40 bpm
 
     return fft_band;
 }

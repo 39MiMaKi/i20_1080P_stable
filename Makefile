@@ -18,7 +18,7 @@ LDFLAGS += -muclibc
 LDFLAGS += -lmxu_core
 
 OBJPATH = obj
-TARGET = $(IPCHOME)/libi20_baby.so
+TARGET = $(IPCHOME)/libbaby_.so
 default: $(TARGET)
 
 SRCDIRS = .

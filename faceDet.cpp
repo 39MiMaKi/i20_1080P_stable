@@ -84,12 +84,17 @@ float calculateArea(const magik::venus::Bbox_t &box) {
 }
 
 // 更新face_boxes列表
-void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det) {
+void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det, std::pair<int, bool> non_live_flag) {
     std::vector<int> to_remove; // 用于保存需要删除的face_boxes的索引
     static const int threshold_to_remove = 10;  // 连续多少帧未检测到人脸后删除
 
     for (auto &face_box: face_boxes) {
         face_box.no_face_num++;
+        if (face_box.track_id == non_live_flag.first && !non_live_flag.second) {
+            face_box.live_status = LiveStatus::NON_LIVE; // 非活体
+        } else {
+            face_box.live_status = LiveStatus::LIVE; // 活体
+        }
     }
 
     // 遍历所有检测到的人脸
@@ -150,42 +155,66 @@ void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t 
     }
 }
 
-Face_box
-findLargestAndClosestCenterFace(const std::vector <Face_box> &face_boxes, int image_width, int image_height) {//先面积 后距离
+Face_box findLargestAndClosestCenterFace(const std::vector<Face_box>& face_boxes, int image_width, int image_height) {
     if (face_boxes.empty()) {
-        return {}; // 如果列表为空，直接返回默认构造的Face_box
+        return {};
     }
 
-    // 首先按面积降序排序
-    std::vector <Face_box> sorted_boxes(face_boxes);
-    std::sort(sorted_boxes.begin(), sorted_boxes.end(),
-              [](const Face_box &a, const Face_box &b) {
-                  return a.cached_area > b.cached_area;
-              });
-
-    // 选取前三个，或者较少的面积最大的人脸
-    int count = std::min(3, static_cast<int>(sorted_boxes.size()));
-    std::vector <Face_box> top_faces(sorted_boxes.begin(), sorted_boxes.begin() + count);
-
-    // 计算图像中心点
-    float center_x = image_width / 2.0f;
-    float center_y = image_height / 2.0f;
-
-    // 选择最接近中心的人脸
-    Face_box closest_face;
-    float min_distance = std::numeric_limits<float>::max();
-    for (const auto &face: top_faces) {
-        float face_center_x = (face.face_roi.x1 + face.face_roi.x0) / 2.0f;
-        float face_center_y = (face.face_roi.y1 + face.face_roi.y0) / 2.0f;
-        float distance = std::sqrt(std::pow(face_center_x - center_x, 2) + std::pow(face_center_y - center_y, 2));
-
-        if (distance < min_distance) {
-            min_distance = distance;
-            closest_face = face;
+    // 1. 将人脸分为“活体”和“非活体”两个组
+    std::vector<Face_box> live_faces;
+    std::vector<Face_box> non_live_faces;
+    for (const auto& box : face_boxes) {
+        if (box.live_status != LiveStatus::NON_LIVE) {
+            live_faces.push_back(box);
+        } else {
+            non_live_faces.push_back(box);
         }
     }
 
-    return closest_face;
+    // 定义核心选择逻辑，避免代码重复
+    auto select_best_face = [&](const std::vector<Face_box>& candidates) -> Face_box {
+        // 按面积降序排序
+        std::vector<Face_box> sorted_boxes = candidates;
+        std::sort(sorted_boxes.begin(), sorted_boxes.end(),
+                  [](const Face_box& a, const Face_box& b) {
+                      return a.cached_area > b.cached_area;
+                  });
+
+        // 选取前三个（或更少）
+        int count = std::min(3, static_cast<int>(sorted_boxes.size()));
+        std::vector<Face_box> top_faces(sorted_boxes.begin(), sorted_boxes.begin() + count);
+
+        // 计算图像中心
+        const float center_x = image_width / 2.0f;
+        const float center_y = image_height / 2.0f;
+
+        // 在候选者中选择最接近中心的
+        Face_box closest_face = top_faces[0];
+        float min_dist_sq = std::numeric_limits<float>::max();
+
+        for (const auto& face : top_faces) {
+            float face_center_x = (face.face_roi.x1 + face.face_roi.x0) / 2.0f;
+            float face_center_y = (face.face_roi.y1 + face.face_roi.y0) / 2.0f;
+            float dx = face_center_x - center_x;
+            float dy = face_center_y - center_y;
+            float dist_sq = dx * dx + dy * dy;
+
+            if (dist_sq < min_dist_sq) {
+                min_dist_sq = dist_sq;
+                closest_face = face;
+            }
+        }
+        return closest_face;
+    };
+
+    // 2. 根据新逻辑决定使用哪个组
+    if (!live_faces.empty()) {
+        // 如果存在活体人脸，则在活体中进行选择
+        return select_best_face(live_faces);
+    } else {
+        // 如果没有任何活体人脸（但列表不为空），则在非活体中进行选择
+        return select_best_face(non_live_faces);
+    }
 }
 
 

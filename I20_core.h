@@ -63,29 +63,14 @@ const uint vote_size = fps * 10;
 const int grp_num = 0;
 const int chn_for_npu = 2;
 
-
 static float real_fps_read_raw = 0.0f;
 static float real_fps_pre_proc = 0.0f;
 static float real_fps_NPU = 0.0f;
 static float real_fps_algorithm = 0.0f;
 static float real_fps_exposure = 0.0f;
 
-static int skin_detection_result = 1;
-static float ratio_threshold = 0.08f;
-static int SLEEP_UPPER_LIMIT = 15;  // 上限
-static int SLEEP_LOWER_LIMIT = -15; // 下限
-
-static int LIVE_UPPER_LIMIT = 50;  // 上限
-static int LIVE_LOWER_LIMIT = -100; // 下限
-
-static int sleep_counter = 0;
-static int sleep_threshold = 5;
-
-static int live_counter = 0;
-static int live_threshold = 10;
-
-std::condition_variable_any cv_algorithm;
-std::mutex queue_mutex;  // 用于 `cv_algorithm` 条件变量的等待
+std::mutex g_non_live_mutex;
+std::pair<int, LiveStatus> g_non_live_flag = {-1, LiveStatus::LIVE};
 
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
@@ -117,13 +102,11 @@ struct Data_of_bgr {
     cv::Rect face;
     cv::Rect chest;
     float votescore;
-    float vote_mask_score;
     int exposure_time;
 
     // 默认构造函数
     Data_of_bgr()
             : im_face(), im_chest(), raw_FPS(0.0f), frame_idx(0), face(), chest(), votescore(0.0f),
-              vote_mask_score(0.0f),
               exposure_time(0) {}
 
     // 深拷贝方法
@@ -136,7 +119,6 @@ struct Data_of_bgr {
         copy.face = this->face;  // 深拷贝 cv::Rect
         copy.chest = this->chest;  // 深拷贝 cv::Rect
         copy.votescore = this->votescore;
-        copy.vote_mask_score = this->vote_mask_score;
         copy.exposure_time = this->exposure_time;
         return copy;
     }
@@ -149,33 +131,30 @@ struct Data_of_NPU {
     cv::Rect face_ROI;
     cv::Rect chest_ROI;
     float vote_result;
-    float vote_mask_result;
     int face_id;
     cv::Point2f scores;
     bool sleep_flag; // 新增的 bool 类型成员
-    bool bug_flag; // 新增的 bool 类型成员
     int frame_idx;   // 新增的 int 类型成员
 
     // 默认构造函数
     Data_of_NPU()
             : face_ROI(0, 0, 0, 0), chest_ROI(0, 0, 0, 0), vote_result(0.0f),
-              vote_mask_result(0.0f), face_id(0), scores(0.0f, 0.0f), sleep_flag(true), bug_flag(true),
+              face_id(0), scores(0.0f, 0.0f), sleep_flag(true),
               frame_idx(0) // 初始化 frame_idx
     {}
 
     // 参数化构造函数
-    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, float vote_mask, int id = 0,
-                cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false, bool bug = false,
+    Data_of_NPU(const cv::Rect &face, const cv::Rect &chest, float vote, int id = 0,
+                cv::Point2f score_values = cv::Point2f(0.0f, 0.0f), bool active = false,
                 int frame_index = 0)
-            : face_ROI(face), chest_ROI(chest), vote_result(vote), vote_mask_result(vote_mask),
-              face_id(id), scores(score_values), sleep_flag(active), bug_flag(bug),
+            : face_ROI(face), chest_ROI(chest), vote_result(vote),
+              face_id(id), scores(score_values), sleep_flag(active),
               frame_idx(frame_index) // 初始化 frame_idx
     {}
 };
 
 // 创建 NPU_data 对象时
-Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0.0f, 0, cv::Point2f(0.0f, 0.0f), true, false,
-                     0);
+Data_of_NPU NPU_data(cv::Rect(0, 0, 0, 0), cv::Rect(0, 0, 0, 0), 0.0f, 0, cv::Point2f(0.0f, 0.0f), false, 0);
 
 std::mutex npu_data_mutex;
 std::mutex npu_raw_mutex;
@@ -225,28 +204,6 @@ public:
     }
 };
 
-/*mask_vote*/
-class mask_VoteSystem {
-private:
-    float currentVote = 0.0f;
-
-public:
-    void updatemaskVote(const cv::Point2f &point) {
-        // 只有x或y其中一边超过0.8才纳入更新投票
-        if (point.x > 0.8f || point.y > 0.8f) {
-            if (point.x > point.y) {
-                currentVote = std::max(currentVote - 0.01f, -0.1f);
-            } else if (point.x < point.y) {
-                currentVote = std::min(currentVote + 0.01f, 0.1f);
-            } // 如果x=y，则不做任何事情（即增加0）
-        }
-    }
-
-    float getCurrentVote() const {
-        return currentVote;
-    }
-};
-
 class LiveDetector {
 private:
     float currentVote = 0.0f;
@@ -255,7 +212,7 @@ public:
     void updateVote(const float motion, const float smoothed_ratio) {
         if (motion < 8 && smoothed_ratio < 0.05) {
 //            std::cout << "subtract -----------------------" << std::endl;
-            currentVote = std::max(currentVote - 0.02f, -6.0f);
+            currentVote = std::max(currentVote - 0.02f, -5.0f);
         } else {
 //            std::cout << "smoothed_ratio     " << smoothed_ratio << std::endl;
             currentVote = std::min(currentVote + 0.01f, 2.0f);
@@ -401,6 +358,7 @@ inline void raw2gray(cv::Mat src, int rows, int cols, cv::Rect face_rect, uchar 
         }
     }
 }
+
 inline void raw2gray(cv::Mat src, int rows, int cols, int border, uchar *dst) {
     for (int y = 0; y < (rows >> 1); y++) {
         uchar *S = src.data + ((cols * y) << 1);

@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -61,10 +61,6 @@ static int thread_NPU() {
     cv::Point2f *scores = new cv::Point2f(0.0f, 0.0f);
     cv::Point2f NPU_scores;
     bool sleep_flag = true;
-    bool bug_flag = false;
-    cv::Point2f *mask_scores = new cv::Point2f(0.0f, 0.0f);
-
-//    mask_VoteSystem maskVoteSystem;
 
     /*size*/
     const int patch_wh = 224;
@@ -125,26 +121,11 @@ static int thread_NPU() {
         return NULL;
     }
 
-//    std::unique_ptr <venus::BaseNet> model_mask;
-//    std::string model_mask_path = "/lib/modules/mask0402.bin";
-//    model_mask = venus::net_create(magik::venus::TensorFormat::NHWC);
-//    ret = model_mask->load_model(model_mask_path.c_str());
-//    if (ret < 0) {
-//        fprintf(stderr, "load mask model failed.\n");
-//        return NULL;
-//    }
-
     /*get model input*/
     auto model_input_ptr = model->get_input(0);
     uint8_t *model_input_addr = model_input_ptr.get()->mudata<uint8_t>();
     model_input_ptr->reshape({1, patch_wh, patch_wh, 4});//venus NHWC只支持4通道输入
     std::memset((void *) model_input_addr, 0, patch_wh * patch_wh * 4);
-
-
-//    auto model_mask_input_ptr = model_mask->get_input(0);
-//    uint8_t *model_mask_input_addr = model_mask_input_ptr.get()->mudata<uint8_t>();
-//    model_mask_input_ptr->reshape({1, patch_wh, patch_wh, 4});//venus NHWC只支持4通道输入
-//    std::memset((void *) model_mask_input_addr, 0, patch_wh * patch_wh * 4);
 
     /*load model for IVS*/
     sample_ivs_facedet_init(grp_num);
@@ -166,19 +147,18 @@ static int thread_NPU() {
     std::vector <magik::venus::Tensor> patch_rotation_matrices;
 
     bool detect_sleep = false;
-    bool detect_mask = false;
-    bool detect_face = false;
     cv::Rect roi_rect = cv::Rect(0, 0, 0, 0);
     float vote_score = -2;//意义不明的-2
-    float mask_vote_score = -2;
     double t_last = (double) cv::getTickCount();
     int frame_counter = 0; // 用于计数帧号
+    std::pair<int, bool> non_live_flag = {-1, true}; // 用于标记非活体状态
     for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
         /*check rotation angle*/
 //        best_face_box.track_id = previous_largest_face_id;
         if (best_face_box.track_id != previous_largest_face_id) {
             std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
                       << std::endl;
+            non_live_flag = {-1, true};
             rotation_angle = -1;
             face_boxes.clear();
             detect_sleep = true;
@@ -235,7 +215,6 @@ static int thread_NPU() {
                       << std::endl;
 
             if (rotation_angle == -1) {
-//                set_Auto_EXP();//防止过曝欠曝导致检测不到
                 continue;//检测不出来就一直检测
             }
 
@@ -266,7 +245,7 @@ static int thread_NPU() {
                 rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
                 int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
-                updateFaceBoxes(face_boxes, facedet_result);
+                updateFaceBoxes(face_boxes, facedet_result, g_non_live_flag);
                 ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
                 ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
                 if (ret < 0) {
@@ -348,18 +327,13 @@ static int thread_NPU() {
         rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
         rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
-        if (frame_idx % 4 == 1) {
-            detect_face = true;
-
-        } else {
-            detect_face = false;
-        }
-        detect_face = true;
-
         /*detect face*/
         int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
-
-        updateFaceBoxes(face_boxes, facedet_result);
+        {
+            std::lock_guard <std::mutex> lock(g_non_live_mutex);
+            non_live_flag = g_non_live_flag;
+        }
+        updateFaceBoxes(face_boxes, facedet_result, non_live_flag);
         ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
         ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
         if (ret < 0) {
@@ -375,18 +349,10 @@ static int thread_NPU() {
         //std::cout<<"frame_idx "<<frame_idx<<std::endl;
         // 每隔 9 帧进行一次睡眠检测
         if (frame_idx % 18 == 0) {
-
             detect_sleep = true;
         } else {
             detect_sleep = false;
         }
-
-        // 每隔 9 帧进行一次遮挡检测
-//        if (frame_idx % 18 == 9) {
-//            detect_mask = true;
-//        } else {
-//            detect_mask = false;
-//        }
 
         // 固定
 //        roi = {400,400,600,600};
@@ -394,8 +360,8 @@ static int thread_NPU() {
         //
 
         if (calculateArea(roi) != 0) {
-            bug_flag = false;
             // 检测到人脸
+            previous_largest_face_id = best_face_box.track_id; // 更新上一个人脸ID
             roi = face_filter.calculate(roi, t_now);
             cv::Rect temp_rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
             cv::Rect intersection = temp_rect & roi_rect;
@@ -449,33 +415,6 @@ static int thread_NPU() {
 
                 uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
                 cv::Mat gray_image(patch_wh, patch_wh, CV_8UC1, gray_addr);  // 创建 Mat 对象
-                /* cv::Mat nv12_image(patch_wh + patch_wh / 2, patch_wh, CV_8UC1, gray_addr);
-                 cv::Mat bgr_image;
-                 cv::cvtColor(nv12_image, bgr_image, cv::COLOR_YUV2BGR_NV12);*/
-
-                // 处理全图的裁剪和保存
-                /*boxs.clear();
-                 boxs.push_back(roi_full); // 使用全图 ROI
-                 magik::venus::Tensor full_image_crop({1, 540, 960, 1}, magik::venus::TensorFormat::NV12); // 这里指定全图的尺寸
-                 tensors.clear();
-                 tensors.push_back(full_image_crop);
-                 ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);
-
-                 uint8_t *full_gray_addr = full_image_crop.mudata<uint8_t>();
-                 cv::Mat full_nv12_image(540 + 540 / 2, 960, CV_8UC1, full_gray_addr); // 使用全图尺寸
-                 cv::Mat full_bgr_image;
-                 cv::cvtColor(full_nv12_image, full_bgr_image, cv::COLOR_YUV2BGR_NV12);
-
-                 std::ostringstream full_filename;
-                 full_filename << "/opt/sd/data2/img/full_" << frame_counter << ".jpg";
-
-                 // 保存全图到 SD 卡
-                 if (cv::imwrite(full_filename.str(), full_bgr_image)) {
-                     std::cout << "Full image saved successfully to " << full_filename.str() << std::endl;
-                 } else {
-                     std::cerr << "Failed to save full image" << std::endl;
-                 }*/
-
                 frame_counter++; // 增加帧计数器
 
                 // 将人脸区域的灰度数据传递给模型
@@ -495,79 +434,17 @@ static int thread_NPU() {
                 std::cout << "frame idx:" << frame_idx << "sleep_score = " << scores->x << "," << scores->y << ","
                           << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
             }
-
-
-//            if (detect_mask) {
-//                // 计算120%的ROI用于遮脸检测
-//                int mask_new_width = static_cast<int>(width * 0.8f); // 宽度放大为120%
-//                int mask_new_height = static_cast<int>(height * 0.8f); // 高度放大为120%
-//
-//                // 调整ROI的边界，使其放大为原始大小的120%
-//                roi.x0 = center_x - (mask_new_width >> 1);
-//                roi.y0 = center_y - (mask_new_height >> 1);
-//                roi.x1 = center_x + (mask_new_width >> 1);
-//                roi.y1 = center_y + (mask_new_height >> 1);
-//
-//                checkAndCorrectBox(roi, padding_wh, padding_wh);
-//                // 裁剪人脸区域用于遮脸检测
-//                boxs.clear();
-//                boxs.push_back(roi);
-//                tensors.clear();
-//                tensors.push_back(crop_resize_patch);
-//                ret = crop_resize(affine_full_image, tensors, boxs, &crop_resize_param);
-//
-//                uint8_t *gray_addr = crop_resize_patch.mudata<uint8_t>();
-//                cv::Mat gray_image(patch_wh, patch_wh, CV_8UC1, gray_addr);  // 创建 Mat 对象
-//
-//                // 将人脸区域的灰度数据传递给模型
-//                for (int i = 0; i < patch_mem_size; ++i)
-//                    model_mask_input_addr[i * 4] = gray_addr[i];
-//                /*run mobile net*/
-//                model_mask->run();
-//
-//                /*get output*/
-//                std::unique_ptr<const venus::Tensor> output_mask_ptr = model_mask->get_output(0);
-//                magik::venus::memcopy(mask_scores, (void *) output_mask_ptr.get()->mudata<float>(), 2 * sizeof(float));
-//                std::cout << "Mode output scores: " << mask_scores[0] << "," << mask_scores[1] << std::endl;
-//                softmax(mask_scores);
-//                maskVoteSystem.updatemaskVote(*mask_scores);
-//                mask_vote_score = maskVoteSystem.getCurrentVote();
-//
-////                std::ostringstream face_filename;
-////                face_filename << "/opt/sd/data2/img/face_" << frame_counter << ".jpg";
-////
-////                // 保存人脸区域图像到 SD 卡
-////                if (cv::imwrite(face_filename.str(), gray_image)) {
-////                    std::cout << "Face image saved successfully to " << face_filename.str() << std::endl;
-////                } else {
-////                    std::cerr << "Failed to save face image" << std::endl;
-////                }
-//                // 结束
-////                if (mask_scores->x > 0.8f || mask_scores->y > 0.8f) {
-////                    std::cout << "frame idx:" << frame_idx << " mask_score = " << mask_scores->x << ","
-////                              << mask_scores->y
-////                              << "," << (mask_scores->x > mask_scores->y ? "unmask" : "mask") << std::endl;
-////                }
-//
-//            }
-
         } else {
             std::cout << "no detectface" << std::endl;
-            previous_largest_face_id = -1;
-            if (best_face_box.track_id == 0) {
-                {
-                    std::lock_guard <std::mutex> lock(npu_data_mutex);
-                    NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
-                    NPU_data.chest_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
-                }
+            previous_largest_face_id = -1; // 重置为-1表示没有检测到人脸
+
+            {
+                std::lock_guard <std::mutex> lock(npu_data_mutex);
+                NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
+                NPU_data.chest_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
             }
-            bug_flag = true;
             roi_rect = cv::Rect(0, 0, 0, 0);
-
         }
-
-
-//        }
 
 //        std::cout << "real_fps_NPU = " << real_fps_NPU << std::endl;
         int x = static_cast<int>(roi_nopad.x0);//npu的分辨率是960*540
@@ -584,12 +461,10 @@ static int thread_NPU() {
                                          face_roi.height * 2);//960 -> 1080
             NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
                                           chest_roi.height * 2);//960 -> 1080
-            NPU_data.face_id = previous_largest_face_id;
+            NPU_data.face_id = best_face_box.track_id;
             NPU_data.vote_result = vote_score;
-            NPU_data.vote_mask_result = mask_vote_score;
             NPU_data.scores = NPU_scores;
             NPU_data.sleep_flag = sleep_flag;
-            NPU_data.bug_flag = bug_flag;
             NPU_data.frame_idx = frame_idx;
         }
     }
@@ -644,7 +519,6 @@ static int thread_pre_proc() {
     chest_temp(algorithm_size * 2, CV_8UC1);
 
     float votescore = -2;//意义不明的-2
-    float vote_mask_score = -2;
     cv::Rect face_rect, chest_rect;
 
     //cal fps
@@ -662,20 +536,10 @@ static int thread_pre_proc() {
         IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
 
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
-//        auto end_time = std::chrono::high_resolution_clock::now();
-//        std::chrono::duration<double> duration = end_time - start_time;
-        //std::cout << "代码执行时间: " << duration.count() << "秒" << std::endl;
 
         if (!det_angle_flag.load(std::memory_order_acquire)) {
             {
                 //                std::lock_guard <std::mutex> lock(npu_raw_mutex);
-
-                /*calculate fps*/
-//                gettimeofday(&now, NULL);
-//                float t_s = 1000000 * (now.tv_sec - last.tv_sec) + now.tv_usec - last.tv_usec;
-//                real_fps_read_raw = 1000000 / t_s;
-//                last = now;
-//                std::cout << "real_fps_read_raw = " << real_fps_read_raw << std::endl;
 
                 frame_idx++;
                 {
@@ -683,7 +547,6 @@ static int thread_pre_proc() {
                     face_roi = NPU_data.face_ROI;
                     chest_roi = NPU_data.chest_ROI;
                     votescore = NPU_data.vote_result;
-                    vote_mask_score = NPU_data.vote_mask_result;
                     frame_idx = NPU_data.frame_idx;
                 }
 
@@ -696,7 +559,6 @@ static int thread_pre_proc() {
 
                         bgr_data.frame_idx = frame_idx;
                         bgr_data.votescore = votescore;
-                        bgr_data.vote_mask_score = vote_mask_score;
                         bgr_data.face = face_rect;
                         bgr_data.chest = chest_rect;
 
@@ -771,12 +633,10 @@ static int thread_algorithm() {
     cv::Point2f scores;
     cv::Point2f pre_scores = cv::Point2f(1.0f, 0.0f);
     bool sleep_flag_alg;
-    float vote_score;
-    float face_id;
+    float vote_score = 0;
+    float face_id = -1;
     float previous_face_id = -1.0f;  // 初始化为一个无效的ID
-    float vote_mask_score;
-    float det;
-    bool bug_flag;
+    float det = LIVE_LIVE;
     int frame_idx;
     DataProcessor
     HRProcessor(fps * 10);
@@ -790,7 +650,7 @@ static int thread_algorithm() {
 
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
-#endif // LOG   && NPU_data.bug_flag == false
+#endif // LOG
     while (run_flag.load(std::memory_order_acquire)) {
         double t_begin = (double) cv::getTickCount();
         if (video_buf_bgr.empty()) {
@@ -807,6 +667,8 @@ static int thread_algorithm() {
             bre.reset();
             usleep(20000); // 20 ms
             IBABY_MsgBreathResp_V8 ibaby123 = {0};
+            g_non_live_flag = {-1, LIVE};
+            detector.resetVote();  // 重置投票计数
             ibaby123.is_on_bed = 0;
             ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
             ibaby123.buffer_size = video_buf_bgr.size();
@@ -826,12 +688,9 @@ static int thread_algorithm() {
             face_roi = bgr_data.face;
             chest_roi = bgr_data.chest;
 
-            vote_mask_score = bgr_data.vote_mask_score;
             scores = NPU_data.scores;
             sleep_flag_alg = NPU_data.sleep_flag;
             frame_idx = bgr_data.frame_idx;
-
-            float skin_result = skin_detection_result; // 获取肤色检测结果
 
             memset(&ibaby123, 0, sizeof(ibaby123));
 
@@ -859,16 +718,25 @@ static int thread_algorithm() {
             }
             if (night_flag) {
                 det = LIVE_LIVE;
+                {
+                    std::lock_guard <std::mutex> lock(g_non_live_mutex);
+                    g_non_live_flag = {face_id, LIVE};
+                }
             } else {
                 detector.updateVote(bre.motion, pul.smoothed_ratio);
-
                 float vote_live = detector.getCurrentVote();
-
-                if (vote_live == -6.0f) {
+                if (vote_live == -5.0f) {
                     det = LIVE_NOT_LIVE;
-//                            std::cout << "not live" << std::endl;
+                    {
+                        std::lock_guard <std::mutex> lock(g_non_live_mutex);
+                        g_non_live_flag = {face_id, NON_LIVE};
+                    }
                 } else if (vote_live == 2.0f) {
                     det = LIVE_LIVE;
+                    {
+                        std::lock_guard <std::mutex> lock(g_non_live_mutex);
+                        g_non_live_flag = {face_id, LIVE};
+                    }
 //                            std::cout << "live" << std::endl;
                 }
             }
@@ -925,18 +793,12 @@ static int thread_algorithm() {
 
             if (pi.ppg_signal.size() == 150) {
                 ibaby123.pul_value = pi.heartrate == 0 ? 0 : int(HRProcessor.calculateAverage());
-//                if (bi.activity_signal.back() == 10)
-//                    ibaby123.pul_value = 0;
-//                else
-//                    ibaby123.pul_value = pi.heartrate;
                 memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
             }
-
 
             auto now = std::chrono::system_clock::now();
             auto duration = now.time_since_epoch();
             double timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
-
 
             ibaby123.timestamp = timestamp2;
             ibaby123.is_on_bed = 1;
@@ -945,8 +807,8 @@ static int thread_algorithm() {
             ibaby123.fps = bgr_data.raw_FPS;
 
             unsigned char major = 25;
-            unsigned char minor = 5;
-            unsigned char patch = 29;
+            unsigned char minor = 6;
+            unsigned char patch = 10;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);

@@ -83,8 +83,7 @@ float calculateArea(const magik::venus::Bbox_t &box) {
     return (box.x1 - box.x0) * (box.y1 - box.y0);
 }
 
-// 更新face_boxes列表
-void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det, std::pair<int, bool> non_live_flag) {
+void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det, std::vector <Face_box> &face_boxes_buffer,  std::pair<int, bool> non_live_flag) {
     std::vector<int> to_remove; // 用于保存需要删除的face_boxes的索引
     static const int threshold_to_remove = 10;  // 连续多少帧未检测到人脸后删除
 
@@ -96,6 +95,8 @@ void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t 
             face_box.live_status = LiveStatus::LIVE; // 活体
         }
     }
+    // 记录当前帧中出现的所有track_id
+    std::set<int> current_frame_track_ids;
 
     // 遍历所有检测到的人脸
     for (int i = 0; i < result_det->count; i++) {
@@ -110,6 +111,7 @@ void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t 
         }
 
         if (result_det->face[i].confidence > face_conf) {
+            current_frame_track_ids.insert(result_det->face[i].track_id);
             // 计算人脸的ROI
             magik::venus::Bbox_t this_face_ROI = {
                     result_det->face[i].show_box.ul.x,
@@ -135,14 +137,48 @@ void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t 
 
             // 如果未在face_boxes中找到该人脸，则添加新的Face_box
             if (!found) {
-                Face_box new_face;
-                new_face.face_roi = this_face_ROI;
-                new_face.track_id = result_det->face[i].track_id;
-                new_face.no_face_num = 0;
-                new_face.index = i;
-                new_face.cached_area = calculateArea(this_face_ROI); // 缓存人脸面积
-                new_face.conf = result_det->face[i].confidence;
-                face_boxes.push_back(new_face);
+                bool found_in_buffer = false;
+                for (auto &buffer_face : face_boxes_buffer) {
+                    if (buffer_face.track_id == result_det->face[i].track_id) {
+                        buffer_face.face_roi = this_face_ROI;
+                        buffer_face.cached_area = calculateArea(this_face_ROI);
+                        buffer_face.conf = result_det->face[i].confidence;
+                        buffer_face.valid++;
+                        found_in_buffer = true;
+                    }
+                }
+                if (!found_in_buffer) {
+                    Face_box new_face;
+                    new_face.face_roi = this_face_ROI;
+                    new_face.track_id = result_det->face[i].track_id;
+                    new_face.no_face_num = 0;
+                    new_face.valid = 0;
+                    new_face.live_status = LiveStatus::LIVE;
+                    new_face.index = i;
+                    new_face.cached_area = calculateArea(this_face_ROI);
+                    new_face.conf = result_det->face[i].confidence;
+                    face_boxes_buffer.push_back(new_face);
+                }
+
+
+                for (int i = face_boxes_buffer.size() - 1; i >= 0; i--) {
+                    if (current_frame_track_ids.find(face_boxes_buffer[i].track_id) == current_frame_track_ids.end()) {
+                        std::cout << "Removing track_id " << face_boxes_buffer[i].track_id << " from buffer (not detected in current frame)" << std::endl;
+                        face_boxes_buffer.erase(face_boxes_buffer.begin() + i);
+                    }
+                }
+
+                for (int i = face_boxes_buffer.size() - 1; i >= 0; i--) {
+//                    std::cout<<"No."<<i<<","<<"valid == "<<face_boxes_buffer[i].valid<<std::endl;
+                    if (face_boxes_buffer[i].valid > 5) {
+                        face_boxes.push_back(face_boxes_buffer[i]);
+                        std::cout << "Face with track ID " << face_boxes_buffer[i].track_id
+                                  << " moved from buffer to face_boxes (valid > 5)" << std::endl;
+                        face_boxes_buffer.erase(face_boxes_buffer.begin() + i);
+                    }
+                }
+
+
             }
         }
     }

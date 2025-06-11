@@ -176,6 +176,8 @@ std::atomic<bool> det_angle_flag(true); // 确保内存对齐
 Data_of_video data_to_pc;
 
 /*vote*/
+int previous_sleep_score = 0;
+int current_sleep_score = 0;
 class VoteSystem {
 private:
     float currentVote = 0.0f;
@@ -184,9 +186,9 @@ public:
     void updateVote(const cv::Point2f &point, const float activity) {
         // 根据点的x和y值更新投票
         if ((point.x > point.y) && activity < 3.0f) {
-            currentVote = std::max(currentVote - 0.01f, -0.15f);
+            currentVote = std::max(currentVote - 0.01f, -0.08f);
         } else if (point.x < point.y && activity > 3.0f) {
-            currentVote = std::min(currentVote + 0.01f, 0.15f);
+            currentVote = std::min(currentVote + 0.01f, 0.08f);
         } // 如果x=y，则不做任何事情（即增加0）
     }
 
@@ -358,7 +360,6 @@ inline void raw2gray(cv::Mat src, int rows, int cols, cv::Rect face_rect, uchar 
         }
     }
 }
-
 inline void raw2gray(cv::Mat src, int rows, int cols, int border, uchar *dst) {
     for (int y = 0; y < (rows >> 1); y++) {
         uchar *S = src.data + ((cols * y) << 1);

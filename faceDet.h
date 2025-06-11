@@ -12,6 +12,7 @@
 #include <map>
 #include <algorithm>
 #include <string.h>
+#include <set>
 
 /*ingenic ivs*/
 #include <ivs/ivs_common.h>
@@ -42,6 +43,7 @@ typedef struct face_box {
     float conf;           //置信度
     int track_id;         // 跟踪人脸的ID
     int no_face_num;      // 连续未检测到该脸的帧数
+    int valid;      // 连续未检测到该脸的帧数
     int live_status;
     int index;            // 与该面部相关的其他信息的索引
     float cached_area;    // 缓存的人脸面积，避免重复计算
@@ -82,7 +84,9 @@ int sample_ivs_facedet_stop(int chn_num, IMPIVSInterface *interface);
 
 float calculateArea(const magik::venus::Bbox_t &box);
 
-void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det, std::pair<int, bool> non_live_flag);
+//void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det);
+void updateFaceBoxes(std::vector <Face_box> &face_boxes, facedet_param_output_t *result_det , std::vector <Face_box> &face_boxes_buffer, std::pair<int, bool> non_live_flag);
+
 
 Face_box findLargestAndClosestCenterFace(const std::vector <Face_box> &face_boxes, int image_width, int image_height);
 
@@ -99,6 +103,5 @@ float detect_conf(IMPIVSInterface *inf, IMPFrameInfo *frame, float &max_area_out
 int check_rotation_angle(IMPIVSInterface *facedet_interface, magik::venus::Tensor padding_tensor,
                          magik::venus::Tensor affine_tensor, int padding_size, magik::venus::BsExtendParam affine_param,
                          std::vector <magik::venus::Tensor> matrixs);
-
 
 #endif //__FACEDET_H

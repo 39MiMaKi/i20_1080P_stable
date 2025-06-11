@@ -51,6 +51,7 @@ static int thread_NPU() {
     IMPIVSInterface *facecap_interface = NULL;
     facedet_param_output_t *facedet_result = NULL;
     std::vector <Face_box> face_boxes;
+    std::vector <Face_box> face_boxes_buffer;
     Face_box best_face_box;
     best_face_box.track_id = -2;//意义不明的-2
     static int64_t t_now = 0;
@@ -245,7 +246,8 @@ static int thread_NPU() {
                 rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
                 int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
-                updateFaceBoxes(face_boxes, facedet_result, g_non_live_flag);
+                //updateFaceBoxes(face_boxes, facedet_result);
+                updateFaceBoxes(face_boxes, facedet_result, face_boxes_buffer, g_non_live_flag);
                 ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
                 ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
                 if (ret < 0) {
@@ -333,7 +335,8 @@ static int thread_NPU() {
             std::lock_guard <std::mutex> lock(g_non_live_mutex);
             non_live_flag = g_non_live_flag;
         }
-        updateFaceBoxes(face_boxes, facedet_result, non_live_flag);
+        //updateFaceBoxes(face_boxes, facedet_result);
+        updateFaceBoxes(face_boxes, facedet_result ,face_boxes_buffer, non_live_flag);
         ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
         ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
         if (ret < 0) {
@@ -782,11 +785,17 @@ static int thread_algorithm() {
                     }
                 }
                 ibaby123.avg_act = vote_score;
-                if (vote_score > 0.05) {
-                    ibaby123.sleep_score = SLEEP_AWAKE;
-                } else if (vote_score < -0.05) {
-                    ibaby123.sleep_score = SLEEP_ASLEEP;
+
+                if (vote_score > 0.02f) {
+                    current_sleep_score = 2;
+                } else if (vote_score < -0.02f) {
+                    current_sleep_score = 1;
+                } else {
+                    current_sleep_score = previous_sleep_score;
                 }
+                ibaby123.sleep_score = current_sleep_score;
+                previous_sleep_score = current_sleep_score;
+
             } else {
                 ibaby123.bpm_pp = 0.0f;
             }
@@ -809,7 +818,7 @@ static int thread_algorithm() {
             unsigned char major = 25;
             unsigned char minor = 6;
             unsigned char patch = 10;
-            unsigned char build = 1;
+            unsigned char build = 5;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;

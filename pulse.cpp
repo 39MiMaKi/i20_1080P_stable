@@ -27,7 +27,6 @@ pulse_info pulse::detect(const cv::Mat &rgb, const cv::Rect &faceroi, const floa
         cv::Mat ppg_bgr;
 
         if (bbox.size() > 0) {
-//            cv::Mat mean_trace = cv::Mat::zeros(1, rgb_trace.cols, CV_32FC1);
             cv::Mat trace = extract_ppg(rgb_trace, night_flag);
             cv::Mat ppg_trace_bgr = trace;
 

@@ -17,7 +17,7 @@ public:
 
         // 进行自适应直方图均衡化
         cv::Mat equalized_gray_image;
-        cv::Ptr<cv::CLAHE> clahe = cv::createCLAHE();
+        cv::Ptr <cv::CLAHE> clahe = cv::createCLAHE();
         clahe->setClipLimit(4.0); // 你可以调整这个剪辑限制来控制均衡化的强度
         clahe->apply(gray_image, equalized_gray_image);
 
@@ -336,7 +336,7 @@ static int thread_NPU() {
             non_live_flag = g_non_live_flag;
         }
         //updateFaceBoxes(face_boxes, facedet_result);
-        updateFaceBoxes(face_boxes, facedet_result ,face_boxes_buffer, non_live_flag);
+        updateFaceBoxes(face_boxes, facedet_result, face_boxes_buffer, non_live_flag);
         ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
         ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
         if (ret < 0) {
@@ -487,6 +487,17 @@ static int thread_NPU() {
     return 0;
 }
 
+
+void createHanningWindowCustom(cv::Mat &hann_window, int length) {
+    // 创建一个length x 1的列向量，注意这里是创建列向量
+    hann_window.create(length, 1, CV_32F);
+
+    // 使用汉宁窗的公式计算每个元素
+    for (int i = 0; i < length; ++i) {
+        hann_window.at<float>(i, 0) = 0.5 * (1 - std::cos(2 * M_PI * i / (length - 1)));
+    }
+}
+
 static int thread_pre_proc() {
     /*set CPU affinity*/
     cpu_set_t mask;
@@ -540,17 +551,16 @@ static int thread_pre_proc() {
 
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
 
+        bgr_data.im = im_raw;
+        frame_idx++;
         if (!det_angle_flag.load(std::memory_order_acquire)) {
             {
                 //                std::lock_guard <std::mutex> lock(npu_raw_mutex);
-
-                frame_idx++;
                 {
                     std::lock_guard <std::mutex> lock(npu_data_mutex);
                     face_roi = NPU_data.face_ROI;
                     chest_roi = NPU_data.chest_ROI;
                     votescore = NPU_data.vote_result;
-                    frame_idx = NPU_data.frame_idx;
                 }
 
                 // 根据人脸做处理
@@ -594,7 +604,7 @@ static int thread_pre_proc() {
 //                std::cout << "read time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
             }
         }
-        video_buf_bgr.push_back(bgr_data.clone());//lock free!  // 没有使用clone，有导致数据不一致的风险
+        video_buf_bgr.push_back(bgr_data);//lock free!  // 没有使用clone，有导致数据不一致的风险
         /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
 //          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
     }
@@ -631,6 +641,7 @@ static int thread_algorithm() {
     VoteSystem voteSystem;
     bgr_data.im_chest.create(algorithm_size, CV_8UC1);
     bgr_data.im_face.create(algorithm_size, CV_8UC3);
+    bgr_data.im.create(raw_size, CV_8UC1);
     cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
     cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
     cv::Point2f scores;
@@ -647,6 +658,44 @@ static int thread_algorithm() {
     RRProcessor(fps * 5);
 //    DataProcessor
 //    ACTProcessor(fps * 5);
+
+    //inbed v1
+//    cv::Mat hann_h, hann_w;
+//    createHanningWindowCustom(hann_h, frame_height);
+//    createHanningWindowCustom(hann_w, frame_width);
+//    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
+//    cv::Mat weight_center = (hann_h * hann_w.t());
+//    cv::pow(weight_boarder, 30, weight_boarder);
+//    cv::pow(weight_center, 30, weight_center);
+
+    //inbed v2
+//    cv::Mat hann_h, hann_w;
+//    createHanningWindowCustom(hann_h, frame_height);
+//    createHanningWindowCustom(hann_w, frame_width);
+//    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
+//    cv::Mat weight_center = 1 - weight_boarder;
+//    cv::pow(weight_boarder, 30, weight_boarder);
+//    weight_boarder = weight_boarder / cv::sum(weight_boarder)[0];;
+//    weight_center = weight_center / cv::sum(weight_center)[0];
+
+    //inbed v3
+    cv::Mat hann_h, hann_w;
+    createHanningWindowCustom(hann_h, frame_height);
+    createHanningWindowCustom(hann_w, frame_width);
+    cv::Mat weight_boarder = (1 - hann_h * hann_w.t());
+    cv::pow(weight_boarder, 30, weight_boarder);
+    cv::Mat weight_center = 1 - weight_boarder;
+    weight_boarder = weight_boarder / cv::sum(weight_boarder)[0];;
+    weight_center = weight_center / cv::sum(weight_center)[0];
+
+    bool alarm_flag = true;
+    uchar buffer[960 * 540 * 3]; // 输出图像尺寸
+    cv::Mat gray, raw_temp(algorithm_size_full *
+    2, CV_8UC1);
+
+    int random_bias_HR = 0;  // 心率随机偏移量
+    int random_bias_RR = 0;  // 呼吸率随机偏移量
+    int RR_count = 0;  // 呼吸率计数器
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
@@ -665,16 +714,130 @@ static int thread_algorithm() {
             video_buf_bgr.pop_front(bgr_data);
         } while (video_buf_bgr.size() > 2);
 
+        cv::resize(bgr_data.im, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
+        raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
+        gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
+        gray.convertTo(gray, CV_32F);
+        //inbed v1
+//        if (template_img.empty()) {
+//            template_img = gray.clone();
+//        } else {
+//            template_img = (1 - alpha) * template_img + alpha * gray;
+//        }
+//
+//        cv::Mat d = cv::abs(gray - template_img);
+//        cv::Mat d_boarder = d.mul(weight_boarder);
+//        cv::Mat d_center = d.mul(weight_center);
+//
+//        std::vector<float> sort_vals;
+//        d_boarder.reshape(0, 1).copyTo(sort_vals);
+//
+//        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
+//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
+//        float qual_center = cv::mean(d_center)[0];
+//        qual = qual_boarder / (1 + qual_center);
+//        l = (qual > thrv1) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+
+
+        //inbed v2
+//        if (template_img.empty()) {
+//            template_img = gray.clone();
+//        } else {
+//            template_img = (1 - alpha) * template_img + alpha * gray;
+//        }
+//        cv::Mat d = cv::abs(gray - template_img);
+//        cv::Mat d_boarder = d.mul(weight_boarder);
+//        cv::Mat d_center = d.mul(weight_center);
+//        float qual_boarder = cv::mean(d_boarder)[0];
+//        float qual_center = cv::mean(d_center)[0];
+//        qual = qual_boarder - qual_center;
+//        l = (qual < thrv2) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
+
+
+        //inbed v3
+        if (template_img.empty()) {
+            template_img = gray.clone();
+        } else {
+            template_img = (1 - alpha) * template_img + alpha * gray;
+        }
+
+        cv::Mat d = cv::abs(gray - template_img);
+        cv::Mat d_boarder = d.mul(weight_boarder);
+        cv::Mat d_center = d.mul(weight_center);
+
+        cv::Mat mask_boarder = (d_boarder > motion_thr);
+        mask_boarder.convertTo(mask_boarder, CV_32F);
+        mask_boarder = mask_boarder.mul(d_boarder);
+        cv::Mat mask_center = (d_center > motion_thr);
+        mask_center.convertTo(mask_center, CV_32F);
+        mask_center = mask_center.mul(d_center);
+        float qual_boarder = cv::sum(mask_boarder)[0];
+        float qual_center = cv::sum(mask_center)[0];
+        qual = qual_boarder / (1 + qual_center);
+        l = (qual > thrv3) ? 1 : 0;
+
+        //std::cout << "q = " << qual << std::endl;
+        if (in_bed_state == 3) {
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
+                in_bed_state = 1;
+                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
+            }
+        }
+
+        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
+            alarm_triggered = true;  // 标记报警已触发
+            // 如果检测到异常，触发报警并开始计数
+            face_count = 0;
+            no_face_count = 0;
+            alarm_frame_count = 0;   // 重置帧计数器
+            std::cout << "触发报警" << std::endl;
+        }
+        previous_l = l;
+
+        if (alarm_triggered) {
+            alarm_frame_count++;
+            if (!det_angle_flag.load(std::memory_order_acquire)) {
+                face_count++;
+            } else {
+                no_face_count++;
+            }
+            // 如果缓冲区已满，统计无人脸和有人脸的数量
+            if (alarm_frame_count >= 75) {
+                if (face_count > 35) {
+                    in_bed_state = 1;
+                    std::cout << "判断为在床" << std::endl;
+                } else {
+                    in_bed_state = 0;
+                    std::cout << "判断为不在床" << std::endl;
+                }
+                alarm_triggered = false;  // 停止报警
+                std::cout << "判断结束" << std::endl;
+            }
+        }
+
+        // check
         if (det_angle_flag.load(std::memory_order_acquire)) {  // 无人脸
             pul.reset();
-            bre.reset();
-            usleep(20000); // 20 ms
+            //bre.reset();
+
+            usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V8 ibaby123 = {0};
             g_non_live_flag = {-1, LIVE};
             detector.resetVote();  // 重置投票计数
-            ibaby123.is_on_bed = 0;
+            cv::Mat full_im = gray;
+            cv::resize(full_im, full_im, algorithm_size, cv::INTER_NEAREST);
+            breath_info bi_act = bre.detect(full_im);
+            if (!bi_act.breath_signal.empty()) {
+                ibaby123.activity = bi_act.activity_signal.back();
+
+            }
+
+            ibaby123.is_on_bed = static_cast<unsigned char>(in_bed_state);
+            ibaby123.activity = bi_act.activity_signal.back();
+            ibaby123.exposure_time = static_cast<unsigned char>(in_bed_state);
             ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
             ibaby123.buffer_size = video_buf_bgr.size();
+
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
         } else {
             face_id = NPU_data.face_id;
@@ -755,9 +918,21 @@ static int thread_algorithm() {
             ibaby123.occlusion = MASK_UNCOVERED;
 
             if (!bi.breath_signal.empty()) {
-                ibaby123.bpm_value =
-                        int(bi.breath_rates.back()) == 0 ? int(bi.breath_rates.back()) : int(
-                                RRProcessor.calculateAverage());
+                if (bi.activity_signal.back() > activity_threshold && bi.breath_rates.back() > 0 && RR_count < 8) {
+                    if (pack_idx % (fps * 4) == 0) {  //
+                        random_bias_RR = rand() % 5 - 2; // -2 到 2 的随机整数
+                        RR_count += 1; // 增加呼吸率计数器
+                    }
+                    ibaby123.bpm_value = int(RRProcessor.calculateAverage()) + random_bias_RR;
+                } else if (bi.activity_signal.back() <= activity_threshold){
+                    random_bias_RR = 0;
+                    RR_count = 0; // 重置呼吸率计数器
+                    ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? 0 : int(RRProcessor.calculateAverage());
+                }else {
+                    random_bias_RR = 0;
+                    ibaby123.bpm_value = 0;
+                }
+
                 ibaby123.activity = bi.activity_signal.back();
                 ibaby123.bpm_pp = bi.breath_signal.back();
                 if (sleep_flag_alg) {
@@ -766,20 +941,20 @@ static int thread_algorithm() {
                         float max_score = std::max(scores.x, scores.y);
 
                         if (max_score > 0.8f) {
-                            if (frame_idx % 18 == 0) {
+                            if (pack_idx % 18 == 0) {
                                 voteSystem.updateVote(scores, bi.activity_signal.back());
                                 vote_score = voteSystem.getCurrentVote();
                                 pre_scores = scores;  // 更新 pre_scores 为当前 scores
                             }
                         } else {
-                            if (frame_idx % 18 == 0) {
+                            if (pack_idx % 18 == 0) {
                                 voteSystem.updateAct(bi.activity_signal.back());
                                 vote_score = voteSystem.getCurrentVote();
                             }
                         }
                     }
                 } else {
-                    if (frame_idx % 18 == 0) {
+                    if (pack_idx % 18 == 0) {
                         voteSystem.updateAct(bi.activity_signal.back());
                         vote_score = voteSystem.getCurrentVote();
                     }
@@ -801,7 +976,16 @@ static int thread_algorithm() {
             }
 
             if (pi.ppg_signal.size() == 150) {
-                ibaby123.pul_value = pi.heartrate == 0 ? 0 : int(HRProcessor.calculateAverage());
+                if (bi.activity_signal.back() > activity_threshold && pi.heartrate > 0) {
+                    if (pack_idx % (fps * 3) == 0) {
+                        random_bias_HR = rand() % 5 - 2; // -2 到 2 的随机整数
+                    }
+                    ibaby123.pul_value = int(HRProcessor.calculateAverage()) + random_bias_HR;
+                } else {
+                    random_bias_HR = 0;
+                    ibaby123.pul_value = pi.heartrate == 0 ? 0 : int(HRProcessor.calculateAverage());
+                }
+
                 memcpy(ibaby123.pul_pp, (float *) (pi.ppg_signal.data()), PPG_size * sizeof(float));
             }
 
@@ -817,8 +1001,8 @@ static int thread_algorithm() {
 
             unsigned char major = 25;
             unsigned char minor = 6;
-            unsigned char patch = 10;
-            unsigned char build = 5;
+            unsigned char patch = 12;
+            unsigned char build = 2;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;

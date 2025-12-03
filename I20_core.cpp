@@ -882,13 +882,7 @@ static int thread_algorithm() {
                 previous_face_id = face_id;  // 更新previous_face_id
                 det = LIVE_LIVE;
             }
-            if (night_flag) {
-                det = LIVE_LIVE;
-                {
-                    std::lock_guard <std::mutex> lock(g_non_live_mutex);
-                    g_non_live_flag = {face_id, LIVE};
-                }
-            } else {
+
                 detector.updateVote(bre.motion, pul.smoothed_ratio);
                 float vote_live = detector.getCurrentVote();
                 if (vote_live == -5.0f) {
@@ -905,7 +899,7 @@ static int thread_algorithm() {
                     }
 //                            std::cout << "live" << std::endl;
                 }
-            }
+
             ibaby123.live = det;
 
 //            if (vote_mask_score != -2) {
@@ -1000,9 +994,9 @@ static int thread_algorithm() {
             ibaby123.fps = bgr_data.raw_FPS;
 
             unsigned char major = 25;
-            unsigned char minor = 6;
-            unsigned char patch = 12;
-            unsigned char build = 2;
+            unsigned char minor = 12;
+            unsigned char patch = 03;
+            unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;

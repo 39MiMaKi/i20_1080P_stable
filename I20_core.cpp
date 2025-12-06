@@ -272,13 +272,33 @@ static int thread_NPU() {
                     cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size,
                                                            padding_size);
 
-                    {
+
+
+					{
                         std::lock_guard <std::mutex> lock(npu_data_mutex);
-                        NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
-                                                     face_roi.height * 2);//960 -> 1080
-                        NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
-                                                      chest_roi.height * 2);//960 -> 1080
+                        cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
+                                                           face_roi.height * 2);//960 -> 1080
+
+                        const int MIN_FACE_SIZE = 80; // 1080p 下的最小人脸框尺寸
+                        const int MAX_FACE_SIZE = 450; // 1080p 下的最大人脸框尺寸
+                        if (face_roi_1080p.width < MIN_FACE_SIZE || face_roi_1080p.height < MIN_FACE_SIZE ||
+                            face_roi_1080p.width > MAX_FACE_SIZE || face_roi_1080p.height > MAX_FACE_SIZE) {
+
+                            NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);
+							det_angle_flag.store(true, std::memory_order_release);
+                        } else {
+                            NPU_data.face_ROI = face_roi_1080p;
+							det_angle_flag.store(false, std::memory_order_release);
+
+                        }
                     }
+
+                    // {
+                    //     std::lock_guard <std::mutex> lock(npu_data_mutex);
+                    //     NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
+                    //                                  face_roi.height * 2);//960 -> 1080
+                    // }
+
                 }
 
                 // 进行投票 为什么还要再投票一次
@@ -457,19 +477,49 @@ static int thread_NPU() {
         cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
         cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size, padding_size);
 
-        // 当你想写入或读取NPU_data时：
+   		// {
+        //     std::lock_guard <std::mutex> lock(npu_data_mutex);
+        //     cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
+        //                                        face_roi.height * 2);//960 -> 1080
+
+        //     const int MIN_FACE_SIZE = 80; // 1080p 下的最小人脸框尺寸
+        //     const int MAX_FACE_SIZE = 450; // 1080p 下的最大人脸框尺寸
+        //     if (face_roi_1080p.width < MIN_FACE_SIZE || face_roi_1080p.height < MIN_FACE_SIZE ||
+        //         face_roi_1080p.width > MAX_FACE_SIZE || face_roi_1080p.height > MAX_FACE_SIZE) {
+        //         NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);
+        //     } else {
+        //         NPU_data.face_ROI = face_roi_1080p;
+        //     }
+        //     NPU_data.face_id = best_face_box.track_id;
+        //     NPU_data.vote_result = vote_score;
+        //     NPU_data.scores = NPU_scores;
+        //     NPU_data.sleep_flag = sleep_flag;
+        //     NPU_data.frame_idx = frame_idx;
+        // }
         {
             std::lock_guard <std::mutex> lock(npu_data_mutex);
-            NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
-                                         face_roi.height * 2);//960 -> 1080
-            NPU_data.chest_ROI = cv::Rect(chest_roi.x * 2, chest_roi.y * 2, chest_roi.width * 2,
-                                          chest_roi.height * 2);//960 -> 1080
+            cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
+                                               face_roi.height * 2);//960 -> 1080
+
+            const int MIN_FACE_SIZE = 80; // 1080p 下的最小人脸框尺寸
+            const int MAX_FACE_SIZE = 450; // 1080p 下的最大人脸框尺寸
+            if (face_roi_1080p.width < MIN_FACE_SIZE || face_roi_1080p.height < MIN_FACE_SIZE ||
+                face_roi_1080p.width > MAX_FACE_SIZE || face_roi_1080p.height > MAX_FACE_SIZE) {
+                NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);
+				det_angle_flag.store(true, std::memory_order_release);
+            } else {
+                NPU_data.face_ROI = face_roi_1080p;
+				det_angle_flag.store(false, std::memory_order_release);
+            }
             NPU_data.face_id = best_face_box.track_id;
             NPU_data.vote_result = vote_score;
             NPU_data.scores = NPU_scores;
             NPU_data.sleep_flag = sleep_flag;
             NPU_data.frame_idx = frame_idx;
         }
+
+
+
     }
 
     sample_ivs_facedet_stop(chn_for_npu, facecap_interface);
@@ -559,6 +609,7 @@ static int thread_pre_proc() {
                 {
                     std::lock_guard <std::mutex> lock(npu_data_mutex);
                     face_roi = NPU_data.face_ROI;
+                   // std::cout<<"NPU_data.face_ROI = "<<face_roi.x<<","<<face_roi.y<<","<<face_roi.width<<","<<face_roi.height<<std::endl;
                     chest_roi = NPU_data.chest_ROI;
                     votescore = NPU_data.vote_result;
                 }
@@ -566,7 +617,9 @@ static int thread_pre_proc() {
                 // 根据人脸做处理
                 if (!face_roi.empty()) {
                     face_rect = adjust_rect(face_rect, face_roi, raw_size);
-                    chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
+    			    chest_rect = calculateChestBox(face_rect);
+                    //chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
+
                     if (!face_rect.empty() && !chest_rect.empty()) {
                         bgr_data.raw_FPS = real_fps_algorithm;
 
@@ -596,8 +649,11 @@ static int thread_pre_proc() {
 //                        video_buf_bgr.push_back(bgr_data.clone());//lock free!
                     }
                 } else {
+                   // std::cout<<"no face!!!!!!!!!!!!!!"<<std::endl;
                     face_rect = cv::Rect(0, 0, 0, 0);
                     chest_rect = cv::Rect(0, 0, 0, 0);
+ 					bgr_data.face = face_rect;
+                    bgr_data.chest = chest_rect;
                 }
                 // 计时
 //                double t2 = cv::getTickCount();
@@ -995,7 +1051,7 @@ static int thread_algorithm() {
 
             unsigned char major = 25;
             unsigned char minor = 12;
-            unsigned char patch = 03;
+            unsigned char patch = 06;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
@@ -1144,22 +1200,111 @@ typedef enum {
 
     IBABY_IOTYPE_REQ_BREATHE_night = 0xFFFF1,
     IBABY_IOTYPE_REQ_BREATHE_day = 0xFFFF0,
+
+    IBABY_SET_ALGO_OVERRIDE_CFG = 0xffff5,
+    IBABY_GET_ALGO_OVERRIDE_CFG = 0xffff4
 } IBABY_ENUM_MSGTYPE;
 
-int OnBreatheCmd(int cmd) {
+int OnBreatheCmd(int cmd, uint8_t *data, int len)
+{
+    // 打印所有收到的命令，用于调试
+    std::cout << "[OnBreatheCmd] Received cmd=0x" << std::hex << cmd << std::dec
+              << " len=" << len << std::endl;
+
     if (cmd == IBABY_IOTYPE_REQ_BREATHE_OPEN_V2) {
     }
-/*上面是开APP，下面是关APP*/
+    /*上面是开APP，下面是关APP*/
     else if (cmd == IBABY_IOTYPE_REQ_BREATHE_CLOSE) {
         //run_flag = false;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
         night_flag = false;
-//        openHCG(false);
+        //        openHCG(false);
         std::cout << "DayLight" << std::endl;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
         night_flag = true;
-//        openHCG(true);
+        //        openHCG(true);
         std::cout << "Night mode" << std::endl;
+    }
+    else if (cmd == IBABY_SET_ALGO_OVERRIDE_CFG) {
+        std::cout << "========================================" << std::endl;
+        std::cout << "IBABY_SET_ALGO_OVERRIDE_CFG received!" << std::endl;
+        std::cout << "Data length: " << len << " bytes" << std::endl;
+
+        // 打印原始数据（十六进制）
+        std::cout << "Raw data (hex): ";
+        for (int i = 0; i < len; i++) {
+            printf("%02x ", data[i]);
+            if ((i + 1) % 16 == 0) std::cout << std::endl << "                ";
+        }
+        std::cout << std::endl;
+
+        // 检查数据长度是否足够
+        if (len < sizeof(IBABY_AlgoOverrideCfgData)) {
+            std::cout << "ERROR: Data length too short! Expected at least "
+                      << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
+            std::cout << "========================================" << std::endl;
+            return 0;
+        }
+
+        // 解析数据结构
+        IBABY_AlgoOverrideCfgData* cfg = (IBABY_AlgoOverrideCfgData*)data;
+
+        std::cout << "\n--- Parsed Configuration ---" << std::endl;
+        std::cout << "Version: " << cfg->version << std::endl;
+        std::cout << "Update Mask: 0x" << std::hex << cfg->updateMask << std::dec << std::endl;
+
+        // 解析 updateMask 的各个位
+        std::cout << "  - ROI_ENABLED:   " << ((cfg->updateMask & IBABY_ALGO_MASK_ROI_ENABLED) ? "YES" : "NO") << std::endl;
+        std::cout << "  - ROI_FRAME:     " << ((cfg->updateMask & IBABY_ALGO_MASK_ROI_FRAME) ? "YES" : "NO") << std::endl;
+        std::cout << "  - FACE_ENABLED:  " << ((cfg->updateMask & IBABY_ALGO_MASK_FACE_ENABLED) ? "YES" : "NO") << std::endl;
+        std::cout << "  - FACE_FRAME:    " << ((cfg->updateMask & IBABY_ALGO_MASK_FACE_FRAME) ? "YES" : "NO") << std::endl;
+        std::cout << "  - FACE_ANGLE:    " << ((cfg->updateMask & IBABY_ALGO_MASK_FACE_ANGLE) ? "YES" : "NO") << std::endl;
+        std::cout << "  - BODY_ENABLED:  " << ((cfg->updateMask & IBABY_ALGO_MASK_BODY_ENABLED) ? "YES" : "NO") << std::endl;
+        std::cout << "  - BODY_FRAME:    " << ((cfg->updateMask & IBABY_ALGO_MASK_BODY_FRAME) ? "YES" : "NO") << std::endl;
+
+        std::cout << "\nVideo Resolution: " << cfg->videoResolution << std::endl;
+
+        std::cout << "\nROI Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)cfg->roiEnabled << std::endl;
+        std::cout << "  Frame: x=" << cfg->roiFrame.x << ", y=" << cfg->roiFrame.y
+                  << ", w=" << cfg->roiFrame.width << ", h=" << cfg->roiFrame.height << std::endl;
+
+        std::cout << "\nFace Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)cfg->faceEnabled << std::endl;
+        std::cout << "  Frame: x=" << cfg->faceFrame.x << ", y=" << cfg->faceFrame.y
+                  << ", w=" << cfg->faceFrame.width << ", h=" << cfg->faceFrame.height << std::endl;
+        std::cout << "  Angle: " << cfg->faceAngle << "°" << std::endl;
+
+        std::cout << "\nBody Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)cfg->bodyEnabled << std::endl;
+        std::cout << "  Frame: x=" << cfg->bodyFrame.x << ", y=" << cfg->bodyFrame.y
+                  << ", w=" << cfg->bodyFrame.width << ", h=" << cfg->bodyFrame.height << std::endl;
+
+        // 根据 faceAngle 计算胸框位置
+        // faceAngle = 180  -> g_chest_position = 1 (Below)
+        // faceAngle = 0    -> g_chest_position = 3 (Above)
+        // faceAngle = -90  -> g_chest_position = 4 (Left)
+        // faceAngle = 90   -> g_chest_position = 2 (Right)
+        std::cout << "\nChest Box Position (calculated from faceAngle=" << cfg->faceAngle << "°): ";
+        if (cfg->faceAngle == 180 || cfg->faceAngle == -180) {
+            g_chest_position = 1;  // Below
+            std::cout << "1 (Below)";
+        } else if (cfg->faceAngle == 0) {
+            g_chest_position = 3;  // Above
+            std::cout << "3 (Above)";
+        } else if (cfg->faceAngle == -90) {
+            g_chest_position = 4;  // Left
+            std::cout << "4 (Left)";
+        } else if (cfg->faceAngle == 90) {
+            g_chest_position = 2;  // Right
+            std::cout << "2 (Right)";
+        } else {
+            g_chest_position = 0;  // Center (default for other angles)
+            std::cout << "0 (Center)";
+        }
+        std::cout << std::endl;
+
+        std::cout << "========================================" << std::endl;
     }
     return 0;
 }

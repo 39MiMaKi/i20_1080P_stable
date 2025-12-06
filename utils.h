@@ -23,7 +23,7 @@ cv::Rect rotateFaceBox(const cv::Rect &faceBox, int angle, const cv::Size &image
 
 cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &imageSize, const cv::Size &paddingSize);
 cv::Rect calculateChestBox_2(const cv::Rect &faceBox);
-
+cv::Rect calculateChestBox(const cv::Rect &face_rect);
 void softmax(cv::Point2f *point);
 
 int openHCG(bool open);

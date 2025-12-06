@@ -12,7 +12,8 @@ extern "C"{
     typedef void (*FpOnPluginUnInit)();
     typedef void (*FpOnP2pReadBreathe)(int conid,uint8_t* data, int len);
     typedef int  (*FpOnP2pWriteBreathe)(int conid,uint8_t* data, int len);
-    typedef int  (*FpOnBreatheCmd)(int cmd);
+
+    typedef int (*FpOnBreatheCmd)(int cmd, uint8_t *data, int len);
     typedef int  (*FpOnFileNotity)(const char* data);
     struct PluginInfo
     {

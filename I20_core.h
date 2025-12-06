@@ -40,6 +40,7 @@
 //#include "socket_server.h"
 #include "socket_client.h"
 #include "Communication_protocol.h"
+#include "AlgoOverrideCfgData.h"
 #include "data_logger.h"
 #include "file_manager.h"
 #include "utils.h"
@@ -50,7 +51,7 @@
 //#define LOG //run logger
 
 
-
+IBABY_AlgoOverrideCfgData AlgoOverrideCfg;
 cv::Mat template_img;
 float alpha = 0.2f;
 int frame_width = 240, frame_height = 135;
@@ -93,6 +94,11 @@ static float real_fps_algorithm = 0.0f;
 static float real_fps_exposure = 0.0f;
 
 const float activity_threshold = 3.0f; // 活动阈值
+
+// 胸框配置参数（默认值：4倍大小，居中）
+static float g_chest_width_scale = 4.0f;   // 胸框宽度倍数
+static float g_chest_height_scale = 4.0f;  // 胸框高度倍数
+static int g_chest_position = 0;           // 胸框位置 (0:居中, 1:下方, 2:右方, 3:上方, 4:左方)
 
 std::mutex g_non_live_mutex;
 std::pair<int, LiveStatus> g_non_live_flag = {-1, LiveStatus::LIVE};

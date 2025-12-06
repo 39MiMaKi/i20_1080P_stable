@@ -77,6 +77,22 @@ cv::Rect calculateChestBox(const cv::Rect &faceBox, int angle, const cv::Size &i
     return rotatedChestBox;
 }
 
+cv::Rect calculateChestBox(const cv::Rect &face_rect) {
+    // 直接使用面部矩形框的位置和大小来生成胸部矩形框，并将其扩大四倍
+    cv::Rect chest_rect = face_rect;
+    chest_rect.width *= 4;
+    chest_rect.height *= 4;
+
+    // 确保胸部矩形框的中心点与面部矩形框的中心点一致
+    cv::Point faceCenter = (face_rect.br() + face_rect.tl()) * 0.5;
+    int chest_x = faceCenter.x - chest_rect.width / 2;
+    int chest_y = faceCenter.y - chest_rect.height / 2;
+
+    chest_rect = cv::Rect(chest_x, chest_y, chest_rect.width, chest_rect.height);
+    // 注意这里要保证输出是偶数尺寸和位置
+    return chest_rect;
+}
+
 // 计算胸部框函数
 cv::Rect calculateChestBox_2(const cv::Rect &faceBox) {
     // 计算人脸框的中心点

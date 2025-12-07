@@ -585,6 +585,10 @@ static int thread_pre_proc() {
     float votescore = -2;//意义不明的-2
     cv::Rect face_rect, chest_rect;
 
+    // ROI设置变量（在循环外部初始化一次）
+    bool roi_enabled = false;
+    cv::Rect roi_frame(0, 0, 0, 0);
+
     //cal fps
     struct timeval last;
     struct timeval now;
@@ -614,10 +618,32 @@ static int thread_pre_proc() {
                     votescore = NPU_data.vote_result;
                 }
 
+                // 实时读取ROI设置并转换坐标（每次循环都执行，确保配置更新时能实时反映）
+                {
+                    std::lock_guard<std::mutex> lock(g_roi_settings_mutex);
+                    roi_enabled = g_roi_enabled;
+                    if (roi_enabled) {
+                        roi_frame = convertNormalizedRoiToPixel(g_roi_frame_normalized, raw_size);
+                    } else {
+                        roi_frame = cv::Rect(0, 0, 0, 0);
+                    }
+                }
+              
+               
+
                 // 根据人脸做处理
                 if (!face_roi.empty()) {
                     face_rect = adjust_rect(face_rect, face_roi, raw_size);
-    			    chest_rect = calculateChestBox(face_rect);
+                    
+                    // 根据ROI设置决定胸框计算方式
+                    if (roi_enabled && !roi_frame.empty()) {
+                        // ROI启用时，使用roi_frame作为胸框
+                        chest_rect = roi_frame;
+
+                    } else {
+                        // ROI未启用时，使用原来的计算方式
+                        chest_rect = calculateChestBox(face_rect);
+                    }
                     //chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
 
                     if (!face_rect.empty() && !chest_rect.empty()) {
@@ -774,102 +800,8 @@ static int thread_algorithm() {
         raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
         gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
         gray.convertTo(gray, CV_32F);
-        //inbed v1
-//        if (template_img.empty()) {
-//            template_img = gray.clone();
-//        } else {
-//            template_img = (1 - alpha) * template_img + alpha * gray;
-//        }
-//
-//        cv::Mat d = cv::abs(gray - template_img);
-//        cv::Mat d_boarder = d.mul(weight_boarder);
-//        cv::Mat d_center = d.mul(weight_center);
-//
-//        std::vector<float> sort_vals;
-//        d_boarder.reshape(0, 1).copyTo(sort_vals);
-//
-//        std::nth_element(sort_vals.begin(), sort_vals.begin() + topK, sort_vals.end(), std::greater<float>());
-//        float qual_boarder = cv::mean(cv::Mat(sort_vals).rowRange(0, topK))[0];
-//        float qual_center = cv::mean(d_center)[0];
-//        qual = qual_boarder / (1 + qual_center);
-//        l = (qual > thrv1) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
 
 
-        //inbed v2
-//        if (template_img.empty()) {
-//            template_img = gray.clone();
-//        } else {
-//            template_img = (1 - alpha) * template_img + alpha * gray;
-//        }
-//        cv::Mat d = cv::abs(gray - template_img);
-//        cv::Mat d_boarder = d.mul(weight_boarder);
-//        cv::Mat d_center = d.mul(weight_center);
-//        float qual_boarder = cv::mean(d_boarder)[0];
-//        float qual_center = cv::mean(d_center)[0];
-//        qual = qual_boarder - qual_center;
-//        l = (qual < thrv2) ? 1 : 0;  // 如果质量超过阈值，标记为1（异常）
-
-
-        //inbed v3
-        if (template_img.empty()) {
-            template_img = gray.clone();
-        } else {
-            template_img = (1 - alpha) * template_img + alpha * gray;
-        }
-
-        cv::Mat d = cv::abs(gray - template_img);
-        cv::Mat d_boarder = d.mul(weight_boarder);
-        cv::Mat d_center = d.mul(weight_center);
-
-        cv::Mat mask_boarder = (d_boarder > motion_thr);
-        mask_boarder.convertTo(mask_boarder, CV_32F);
-        mask_boarder = mask_boarder.mul(d_boarder);
-        cv::Mat mask_center = (d_center > motion_thr);
-        mask_center.convertTo(mask_center, CV_32F);
-        mask_center = mask_center.mul(d_center);
-        float qual_boarder = cv::sum(mask_boarder)[0];
-        float qual_center = cv::sum(mask_center)[0];
-        qual = qual_boarder / (1 + qual_center);
-        l = (qual > thrv3) ? 1 : 0;
-
-        //std::cout << "q = " << qual << std::endl;
-        if (in_bed_state == 3) {
-            if (!det_angle_flag.load(std::memory_order_acquire)) {
-                in_bed_state = 1;
-                std::cout << "初始状态：检测到人脸，初始化为在床" << std::endl;
-            }
-        }
-
-        if (previous_l == 1 && l == 0 && in_bed_state != 3) {
-            alarm_triggered = true;  // 标记报警已触发
-            // 如果检测到异常，触发报警并开始计数
-            face_count = 0;
-            no_face_count = 0;
-            alarm_frame_count = 0;   // 重置帧计数器
-            std::cout << "触发报警" << std::endl;
-        }
-        previous_l = l;
-
-        if (alarm_triggered) {
-            alarm_frame_count++;
-            if (!det_angle_flag.load(std::memory_order_acquire)) {
-                face_count++;
-            } else {
-                no_face_count++;
-            }
-            // 如果缓冲区已满，统计无人脸和有人脸的数量
-            if (alarm_frame_count >= 75) {
-                if (face_count > 35) {
-                    in_bed_state = 1;
-                    std::cout << "判断为在床" << std::endl;
-                } else {
-                    in_bed_state = 0;
-                    std::cout << "判断为不在床" << std::endl;
-                }
-                alarm_triggered = false;  // 停止报警
-                std::cout << "判断结束" << std::endl;
-            }
-        }
 
         // check
         if (det_angle_flag.load(std::memory_order_acquire)) {  // 无人脸
@@ -879,7 +811,7 @@ static int thread_algorithm() {
             usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V8 ibaby123 = {0};
             g_non_live_flag = {-1, LIVE};
-            detector.resetVote();  // 重置投票计数
+
             cv::Mat full_im = gray;
             cv::resize(full_im, full_im, algorithm_size, cv::INTER_NEAREST);
             breath_info bi_act = bre.detect(full_im);
@@ -888,9 +820,9 @@ static int thread_algorithm() {
 
             }
 
-            ibaby123.is_on_bed = static_cast<unsigned char>(in_bed_state);
+            ibaby123.is_on_bed = 0;
             ibaby123.activity = bi_act.activity_signal.back();
-            ibaby123.exposure_time = static_cast<unsigned char>(in_bed_state);
+            ibaby123.exposure_time = 0;
             ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
             ibaby123.buffer_size = video_buf_bgr.size();
 
@@ -1047,11 +979,10 @@ static int thread_algorithm() {
             ibaby123.is_on_bed = 1;
             ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
             ibaby123.buffer_size = video_buf_bgr.size();
-            ibaby123.fps = bgr_data.raw_FPS;
-
+			ibaby123.fps = bgr_data.raw_FPS;
             unsigned char major = 25;
             unsigned char minor = 12;
-            unsigned char patch = 06;
+            unsigned char patch = 8;
             unsigned char build = 1;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
@@ -1269,6 +1200,42 @@ int OnBreatheCmd(int cmd, uint8_t *data, int len)
         std::cout << "  Frame: x=" << cfg->roiFrame.x << ", y=" << cfg->roiFrame.y
                   << ", w=" << cfg->roiFrame.width << ", h=" << cfg->roiFrame.height << std::endl;
 
+        // 保存所有配置到全局变量（线程安全，只保存归一化坐标）
+        {
+            std::lock_guard<std::mutex> lock(g_roi_settings_mutex);
+            
+            // 保存ROI设置
+            if (cfg->updateMask & IBABY_ALGO_MASK_ROI_ENABLED) {
+                g_roi_enabled = (cfg->roiEnabled != 0);
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_ROI_FRAME) {
+                g_roi_frame_normalized = cfg->roiFrame;  // 直接保存归一化坐标
+            }
+            
+            // 保存Face设置
+            if (cfg->updateMask & IBABY_ALGO_MASK_FACE_ENABLED) {
+                g_face_enabled = (cfg->faceEnabled != 0);
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_FACE_FRAME) {
+                g_face_frame_normalized = cfg->faceFrame;
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_FACE_ANGLE) {
+                g_face_angle = cfg->faceAngle;
+            }
+            
+            // 保存Body设置
+            if (cfg->updateMask & IBABY_ALGO_MASK_BODY_ENABLED) {
+                g_body_enabled = (cfg->bodyEnabled != 0);
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_BODY_FRAME) {
+                g_body_frame_normalized = cfg->bodyFrame;
+            }
+            
+            // 保存视频分辨率
+            g_video_resolution = cfg->videoResolution;
+        }
+        std::cout << "  All settings saved to global variables" << std::endl;
+
         std::cout << "\nFace Settings:" << std::endl;
         std::cout << "  Enabled: " << (int)cfg->faceEnabled << std::endl;
         std::cout << "  Frame: x=" << cfg->faceFrame.x << ", y=" << cfg->faceFrame.y
@@ -1304,6 +1271,89 @@ int OnBreatheCmd(int cmd, uint8_t *data, int len)
         }
         std::cout << std::endl;
 
+        std::cout << "========================================" << std::endl;
+    }
+    else if (cmd == IBABY_GET_ALGO_OVERRIDE_CFG) {
+        std::cout << "========================================" << std::endl;
+        std::cout << "IBABY_GET_ALGO_OVERRIDE_CFG received!" << std::endl;
+        
+        // 构造返回的配置数据结构
+        IBABY_AlgoOverrideCfgData response_cfg = {0};
+        
+        // 设置版本号
+        response_cfg.version = 1;
+        
+        // 从全局变量读取当前配置（线程安全）
+        {
+            std::lock_guard<std::mutex> lock(g_roi_settings_mutex);
+            
+            // 读取ROI设置
+            response_cfg.roiEnabled = g_roi_enabled ? 1 : 0;
+            response_cfg.roiFrame = g_roi_frame_normalized;
+            
+            // 读取Face设置
+            response_cfg.faceEnabled = g_face_enabled ? 1 : 0;
+            response_cfg.faceFrame = g_face_frame_normalized;
+            response_cfg.faceAngle = g_face_angle;
+            
+            // 读取Body设置
+            response_cfg.bodyEnabled = g_body_enabled ? 1 : 0;
+            response_cfg.bodyFrame = g_body_frame_normalized;
+            
+            // 读取视频分辨率
+            response_cfg.videoResolution = g_video_resolution;
+        }
+        
+        // 设置 updateMask，标记哪些字段已设置
+        response_cfg.updateMask = 0;
+        if (response_cfg.roiEnabled) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_ROI_ENABLED;
+        }
+        if (response_cfg.roiFrame.width > 0 && response_cfg.roiFrame.height > 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_ROI_FRAME;
+        }
+        if (response_cfg.faceEnabled) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_FACE_ENABLED;
+        }
+        if (response_cfg.faceFrame.width > 0 && response_cfg.faceFrame.height > 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_FACE_FRAME;
+        }
+        if (response_cfg.faceAngle != 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_FACE_ANGLE;
+        }
+        if (response_cfg.bodyEnabled) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_BODY_ENABLED;
+        }
+        if (response_cfg.bodyFrame.width > 0 && response_cfg.bodyFrame.height > 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_BODY_FRAME;
+        }
+        
+        // 打印返回的配置信息
+        std::cout << "\n--- Response Configuration ---" << std::endl;
+        std::cout << "Version: " << response_cfg.version << std::endl;
+        std::cout << "Update Mask: 0x" << std::hex << response_cfg.updateMask << std::dec << std::endl;
+        std::cout << "Video Resolution: " << response_cfg.videoResolution << std::endl;
+        
+        std::cout << "\nROI Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)response_cfg.roiEnabled << std::endl;
+        std::cout << "  Frame: x=" << response_cfg.roiFrame.x << ", y=" << response_cfg.roiFrame.y
+                  << ", w=" << response_cfg.roiFrame.width << ", h=" << response_cfg.roiFrame.height << std::endl;
+        
+        std::cout << "\nFace Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)response_cfg.faceEnabled << std::endl;
+        std::cout << "  Frame: x=" << response_cfg.faceFrame.x << ", y=" << response_cfg.faceFrame.y
+                  << ", w=" << response_cfg.faceFrame.width << ", h=" << response_cfg.faceFrame.height << std::endl;
+        std::cout << "  Angle: " << response_cfg.faceAngle << "°" << std::endl;
+        
+        std::cout << "\nBody Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)response_cfg.bodyEnabled << std::endl;
+        std::cout << "  Frame: x=" << response_cfg.bodyFrame.x << ", y=" << response_cfg.bodyFrame.y
+                  << ", w=" << response_cfg.bodyFrame.width << ", h=" << response_cfg.bodyFrame.height << std::endl;
+        
+        // 发送配置数据回去
+        OnP2pWriteBreathe((uint8_t*)&response_cfg, sizeof(IBABY_AlgoOverrideCfgData));
+        
+        std::cout << "Configuration sent back, size: " << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
         std::cout << "========================================" << std::endl;
     }
     return 0;

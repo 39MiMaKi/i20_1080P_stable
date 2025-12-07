@@ -103,6 +103,23 @@ static int g_chest_position = 0;           // 胸框位置 (0:居中, 1:下方, 
 std::mutex g_non_live_mutex;
 std::pair<int, LiveStatus> g_non_live_flag = {-1, LiveStatus::LIVE};
 
+// 算法配置全局变量（线程安全）
+std::mutex g_roi_settings_mutex;
+bool g_roi_enabled = false;
+IBABY_Rect g_roi_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};  // 归一化坐标
+
+// Face设置全局变量
+bool g_face_enabled = false;
+IBABY_Rect g_face_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};  // 归一化坐标
+short g_face_angle = 0;
+
+// Body设置全局变量
+bool g_body_enabled = false;
+IBABY_Rect g_body_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};  // 归一化坐标
+
+// 视频分辨率
+unsigned short g_video_resolution = 3;  // 默认1080p
+
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {
     cv::Mat im_raw;
@@ -245,7 +262,7 @@ private:
 
 public:
     void updateVote(const float motion, const float smoothed_ratio) {
-        if (motion < 8 && smoothed_ratio < 0.05) {
+        if (motion < 1 && smoothed_ratio < 0.05) {
 //            std::cout << "subtract -----------------------" << std::endl;
             currentVote = std::max(currentVote - 0.02f, -5.0f);
         } else {

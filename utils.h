@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <cstdint>
 #include "imp/imp_isp.h"
+#include "AlgoOverrideCfgData.h"
 
 cv::Point2f rotatePoint(const cv::Point2f &point, int angle, const cv::Size &imageSize);
 
@@ -43,5 +44,8 @@ float calculateWeightedStd(const std::unordered_map<int, int> &peak_counts);
 unsigned int pack_version(unsigned char major, unsigned char minor, unsigned char patch, unsigned char build);
 
 cv::Rect mapFaceRectToResized(const cv::Rect& face_rect, const cv::Rect& chest_rect, const cv::Size& target_size);
+
+// 将归一化ROI坐标转换为像素坐标
+cv::Rect convertNormalizedRoiToPixel(const IBABY_Rect& normalized_roi, const cv::Size& image_size);
 
 #endif //__UTILS_H

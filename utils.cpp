@@ -3,6 +3,7 @@
 //
 
 #include "utils.h"
+#include "AlgoOverrideCfgData.h"
 
 extern std::atomic<bool> night_flag; // 确保内存对齐
 cv::Point2f rotatePoint(const cv::Point2f &point, int angle, const cv::Size &imageSize) {
@@ -373,4 +374,17 @@ cv::Rect mapFaceRectToResized(const cv::Rect& face_rect, const cv::Rect& chest_r
     int resized_h = static_cast<int>(face_rect.height * scale_y);
 
     return cv::Rect(resized_x, resized_y, resized_w, resized_h);
+}
+
+// 将归一化ROI坐标转换为像素坐标
+cv::Rect convertNormalizedRoiToPixel(const IBABY_Rect& normalized_roi, const cv::Size& image_size) {
+    if (normalized_roi.width > 0 && normalized_roi.height > 0) {
+        int x = static_cast<int>(normalized_roi.x * image_size.width);
+        int y = static_cast<int>(normalized_roi.y * image_size.height);
+        int width = static_cast<int>(normalized_roi.width * image_size.width);
+        int height = static_cast<int>(normalized_roi.height * image_size.height);
+        return cv::Rect(x, y, width, height);
+    } else {
+        return cv::Rect(0, 0, 0, 0);
+    }
 }

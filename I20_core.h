@@ -103,22 +103,21 @@ static int g_chest_position = 0;           // 胸框位置 (0:居中, 1:下方, 
 std::mutex g_non_live_mutex;
 std::pair<int, LiveStatus> g_non_live_flag = {-1, LiveStatus::LIVE};
 
-// 算法配置全局变量（线程安全）
+// ROI设置全局变量（线程安全）
 std::mutex g_roi_settings_mutex;
 bool g_roi_enabled = false;
 IBABY_Rect g_roi_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};  // 归一化坐标
 
-// Face设置全局变量
+// Face/Body 设置全局变量（线程安全，存归一化坐标）
 bool g_face_enabled = false;
-IBABY_Rect g_face_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};  // 归一化坐标
+IBABY_Rect g_face_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};
 short g_face_angle = 0;
 
-// Body设置全局变量
 bool g_body_enabled = false;
-IBABY_Rect g_body_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};  // 归一化坐标
+IBABY_Rect g_body_frame_normalized = {0.0f, 0.0f, 0.0f, 0.0f};
 
-// 视频分辨率
-unsigned short g_video_resolution = 3;  // 默认1080p
+// 视频分辨率（默认 2: 1080p）
+unsigned short g_video_resolution = 3;
 
 /*This structure is used to transfer data between read_raw and pre_proc threads*/
 struct Data_of_raw {

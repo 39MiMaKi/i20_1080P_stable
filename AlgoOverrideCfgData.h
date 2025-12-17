@@ -78,7 +78,7 @@ struct IBABY_AlgoOverrideCfgData {
 	IBABY_Rect bodyFrame;
 
 	// Reserved for future use.
-	unsigned char reserved[14];
+	unsigned char reserved[16];
 };
 typedef struct IBABY_AlgoOverrideCfgData IBABY_AlgoOverrideCfgData;
 

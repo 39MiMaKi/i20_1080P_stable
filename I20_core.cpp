@@ -591,7 +591,6 @@ static int thread_pre_proc() {
 
     //cal fps
     struct timeval last;
-    struct timeval now;
     gettimeofday(&last, NULL);
     int frame_idx = 0;
 
@@ -693,6 +692,7 @@ static int thread_pre_proc() {
     return 0;
 }
 
+
 static int thread_algorithm() {
     /*set CPU affinity*/
     cpu_set_t mask;
@@ -770,7 +770,6 @@ static int thread_algorithm() {
     weight_boarder = weight_boarder / cv::sum(weight_boarder)[0];;
     weight_center = weight_center / cv::sum(weight_center)[0];
 
-    bool alarm_flag = true;
     uchar buffer[960 * 540 * 3]; // 输出图像尺寸
     cv::Mat gray, raw_temp(algorithm_size_full *
     2, CV_8UC1);
@@ -982,8 +981,8 @@ static int thread_algorithm() {
 			ibaby123.fps = bgr_data.raw_FPS;
             unsigned char major = 25;
             unsigned char minor = 12;
-            unsigned char patch = 8;
-            unsigned char build = 1;
+            unsigned char patch = 9;
+            unsigned char build = 2;
             // 打包版本号
             unsigned int packed_version = pack_version(major, minor, patch, build);
             ibaby123.version = packed_version;
@@ -1133,7 +1132,10 @@ typedef enum {
     IBABY_IOTYPE_REQ_BREATHE_day = 0xFFFF0,
 
     IBABY_SET_ALGO_OVERRIDE_CFG = 0xffff5,
-    IBABY_GET_ALGO_OVERRIDE_CFG = 0xffff4
+    IBABY_GET_ALGO_OVERRIDE_CFG = 0xffff4,
+
+    // 调试命令：触发一轮 SET→GET
+    IBABY_DEBUG_ALGO_CFG_SELFTEST = 0xffffe
 } IBABY_ENUM_MSGTYPE;
 
 int OnBreatheCmd(int cmd, uint8_t *data, int len)
@@ -1170,7 +1172,7 @@ int OnBreatheCmd(int cmd, uint8_t *data, int len)
         std::cout << std::endl;
 
         // 检查数据长度是否足够
-        if (len < sizeof(IBABY_AlgoOverrideCfgData)) {
+        if (len < 0 || static_cast<size_t>(len) < sizeof(IBABY_AlgoOverrideCfgData)) {
             std::cout << "ERROR: Data length too short! Expected at least "
                       << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
             std::cout << "========================================" << std::endl;
@@ -1350,6 +1352,13 @@ int OnBreatheCmd(int cmd, uint8_t *data, int len)
         std::cout << "  Frame: x=" << response_cfg.bodyFrame.x << ", y=" << response_cfg.bodyFrame.y
                   << ", w=" << response_cfg.bodyFrame.width << ", h=" << response_cfg.bodyFrame.height << std::endl;
         
+        // 如果上层通过 FpOnBreatheCmd 提供了可写缓冲且长度足够，直接 memcpy 回去
+        if (data && len >= (int)sizeof(IBABY_AlgoOverrideCfgData)) {
+            memcpy(data, &response_cfg, sizeof(IBABY_AlgoOverrideCfgData));
+            std::cout << "[GET] memcpy response_cfg into caller buffer, size: "
+                      << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
+        }
+
         // 发送配置数据回去
         OnP2pWriteBreathe((uint8_t*)&response_cfg, sizeof(IBABY_AlgoOverrideCfgData));
         

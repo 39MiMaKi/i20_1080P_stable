@@ -10,12 +10,13 @@ IPCHOME = $(PWD)
 CFLAGS += -I$(IPCHOME)/include -I$(IPCHOME) -I$(IPCHOME)/opencv4.5.2/include/opencv4
 #CFLAGS += -I$(IPCHOME)/eigen-3.4.0
 
-LDFLAGS += -L$(IPCHOME)/lib/uclibc -L$(IPCHOME)/lib/MXU -L$(IPCHOME)/opencv4.5.2/lib -L$(IPCHOME)/opencv4.5.2/lib/opencv4/3rdparty
+LDFLAGS += -L$(IPCHOME)/lib/uclibc -L$(IPCHOME)/lib/MXU -L$(IPCHOME)/opencv4.5.2/lib -L$(IPCHOME)/opencv4.5.2/lib/opencv4/3rdparty  -L$(IPCHOME)/lib/mindray
 LDFLAGS += -g -lpthread -lm -lrt -ldl -limp -lalog -lfaceDet_inf -lvenus -lmxu_core
-LDFLAGS += -lopencv_imgcodecs -lopencv_imgproc -lopencv_objdetect -lopencv_core -lopencv_highgui -lopencv_ml
+LDFLAGS += -lopencv_imgcodecs -lopencv_imgproc -lopencv_core -lopencv_highgui
 LDFLAGS += -lzlib# -llibprotobuf
 #LDFLAGS += -llibpng -llibtiff -lzlib -llibjpeg-turbo -llibopenjp2 -llibwebp -llibprotobuf
 #LDFLAGS += -DSOCKLEN_T=socklen_t -DNO_SSTREAM=1 -D_LARGEFILE_SOURCE=1 -D_FILE_OFFSET_BITS=64 -DBSD=1 -DLOCALE_NOT_USED -DSO_REUSEPORT
+LDFLAGS += -lMPMProtocol
 
 CFLAGS += -g -static -std=c++11 -muclibc
 CXXFLAGS = $(CFLAGS)

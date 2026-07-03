@@ -2,6 +2,17 @@
 
 #include "I20_core.h"
 
+// Mindary callback
+FpMindrayUartSend fpMindrayUartSend = 0;
+FpMindrayUartRecvRegister fpMindrayUartRecvRegister = 0;
+
+#ifdef MINDRAY
+
+static MindrayData g_mindray_data;
+static std::mutex g_mindray_mutex;
+
+#endif
+
 class HistogramEqualization {
 public:
     // 重载 operator() 使得类可以像函数一样被调用
@@ -154,172 +165,68 @@ static int thread_NPU() {
     int frame_counter = 0; // 用于计数帧号
     std::pair<int, bool> non_live_flag = {-1, true}; // 用于标记非活体状态
     for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
-        /*check rotation angle*/
-//        best_face_box.track_id = previous_largest_face_id;
-        if (best_face_box.track_id != previous_largest_face_id) {
-            std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
-                      << std::endl;
-            non_live_flag = {-1, true};
-            rotation_angle = -1;
-            face_boxes.clear();
-            detect_sleep = true;
-            roi_rect = cv::Rect(0, 0, 0, 0);
-            det_angle_flag.store(true, std::memory_order_release);
-            /*ID has changed, detect direction*/
-            std::map<int, int> angleVotes;
+//         /*check rotation angle*/
+// //        best_face_box.track_id = previous_largest_face_id;
+//         if (best_face_box.track_id != previous_largest_face_id) {
+// //            std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
+// //                      << std::endl;
+//             LOG("current ID = %d previous ID = %d", best_face_box.track_id, previous_largest_face_id);
+//             non_live_flag = {-1, true};
+//             rotation_angle = -1;
+//             face_boxes.clear();
+//             detect_sleep = true;
+//             roi_rect = cv::Rect(0, 0, 0, 0);
+//             det_angle_flag.store(true, std::memory_order_release);
+//             /*ID has changed, detect direction*/
+//             std::map<int, int> angleVotes;
 
-            {
-//                std::lock_guard <std::mutex> lock(npu_raw_mutex);
-                for (int i = 0; i < fps / 5; i++)//检测5次 并不是连续5帧，因为每次检测耗时较长
-                {
-                    /*get a NV12 frame*/
-                    ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-                    if (ret < 0) {
-                        printf("IMP_FrameSource_GetFrame failed\n");
-                        return NULL;
-                    }
-                    magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
-                                          NV12_mem_size);
+//             {
+// //                std::lock_guard <std::mutex> lock(npu_raw_mutex);
+//                 for (int i = 0; i < fps / 5; i++)//检测5次 并不是连续5帧，因为每次检测耗时较长
+//                 {
+//                     /*get a NV12 frame*/
+//                     ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+//                     if (ret < 0) {
+//                         printf("IMP_FrameSource_GetFrame failed\n");
+//                         return NULL;
+//                     }
+//                     magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
+//                                           NV12_mem_size);
 
-                    /*padding & affine*/
-                    ret = warp_resize(full_image, padding_full_image, &padding_param);
-                    ret = warp_affine(padding_full_image, affine_full_image,
-                                      full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
+//                     /*padding & affine*/
+//                     ret = warp_resize(full_image, padding_full_image, &padding_param);
+//                     ret = warp_affine(padding_full_image, affine_full_image,
+//                                       full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
 
-                    int detectedAngle = check_rotation_angle(facecap_interface, padding_full_image, affine_full_image,
-                                                             padding_wh, full_rotation_param, full_rotation_matrices);
+//                     int detectedAngle = check_rotation_angle(facecap_interface, padding_full_image, affine_full_image,
+//                                                              padding_wh, full_rotation_param, full_rotation_matrices);
 
-                    ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-                    if (ret < 0) {
-                        printf("IMP_FrameSource_ReleaseFrame failed\n");
-                        return NULL;
-                    }
+//                     ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+//                     if (ret < 0) {
+//                         printf("IMP_FrameSource_ReleaseFrame failed\n");
+//                         return NULL;
+//                     }
 
-                    // 如果检测到有效的角度，则对该角度进行投票
-                    if (detectedAngle != -1) {
-                        angleVotes[detectedAngle]++;
-                    }
-                }
-            }
+//                     // 如果检测到有效的角度，则对该角度进行投票
+//                     if (detectedAngle != -1) {
+//                         angleVotes[detectedAngle]++;
+//                     }
+//                 }
+//             }
 
-            // 找出获得最多票的角度
-            int maxVotesAngle = 0;
-            for (const auto &vote: angleVotes) {
-                if (vote.second > maxVotesAngle) {
-                    rotation_angle = vote.first;
-                    maxVotesAngle = vote.second;
-                }
-            }
+//             // 找出获得最多票的角度
+//             int maxVotesAngle = 0;
+//             for (const auto &vote: angleVotes) {
+//                 if (vote.second > maxVotesAngle) {
+//                     rotation_angle = vote.first;
+//                     maxVotesAngle = vote.second;
+//                 }
+//             }
 
-            // 打印最终选定的角度
-            std::cout << "Best detected angle: " << rotation_angle << " with " << maxVotesAngle << " votes."
-                      << std::endl;
-
-            if (rotation_angle == -1) {
-                continue;//检测不出来就一直检测
-            }
-
-            det_angle_flag.store(false, std::memory_order_release);
-
-            /*start cooling*/
-            std::map<int, int> faceIdVotes;
-            for (int i = 0; i < fps; ++i) {
-                /*get a NV12 frame*/
-                ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
-                if (ret < 0) {
-                    printf("IMP_FrameSource_GetFrame failed\n");
-                    return NULL;
-                }
-
-                t_now = frame->timeStamp;
-                magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
-                                      NV12_mem_size);
-
-                /*padding & affine*/
-                ret = warp_resize(full_image, padding_full_image, &padding_param);
-                ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
-                                  &full_rotation_param);
-
-                rotation_frameinfo.width = padding_wh;
-                rotation_frameinfo.height = padding_wh;
-                rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
-                rotation_frameinfo.pixfmt = PIX_FMT_NV12;
-
-                int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
-                //updateFaceBoxes(face_boxes, facedet_result);
-                updateFaceBoxes(face_boxes, facedet_result, face_boxes_buffer, g_non_live_flag);
-                ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
-                ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
-                if (ret < 0) {
-                    printf("IMP_FrameSource_ReleaseFrame failed\n");
-                    return NULL;
-                }
-
-                if (!face_boxes.empty())
-                    best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);
-
-                //不等冷却 直接传出去
-                roi = best_face_box.face_roi;
-                if (calculateArea(roi) != 0) {
-                    roi = face_filter.calculate(roi, t_now);
-
-                    int x = static_cast<int>(roi.x0);//npu的分辨率是960*540
-                    int y = static_cast<int>(roi.y0);
-                    int width = static_cast<int>(roi.x1 - roi.x0);
-                    int height = static_cast<int>(roi.y1 - roi.y0);//这里是按照大图算的坐标，得换算回去
-                    cv::Rect face_roi = rotateFaceBox(cv::Rect(x, y, width, height), rotation_angle, npu_size,
-                                                      padding_size);
-                    cv::Rect chest_roi = calculateChestBox(cv::Rect(x, y, width, height), rotation_angle, npu_size,
-                                                           padding_size);
-
-
-
-					{
-                        std::lock_guard <std::mutex> lock(npu_data_mutex);
-                        cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
-                                                           face_roi.height * 2);//960 -> 1080
-
-                        const int MIN_FACE_SIZE = 80; // 1080p 下的最小人脸框尺寸
-                        const int MAX_FACE_SIZE = 450; // 1080p 下的最大人脸框尺寸
-                        if (face_roi_1080p.width < MIN_FACE_SIZE || face_roi_1080p.height < MIN_FACE_SIZE ||
-                            face_roi_1080p.width > MAX_FACE_SIZE || face_roi_1080p.height > MAX_FACE_SIZE) {
-
-                            NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);
-							det_angle_flag.store(true, std::memory_order_release);
-                        } else {
-                            NPU_data.face_ROI = face_roi_1080p;
-							det_angle_flag.store(false, std::memory_order_release);
-
-                        }
-                    }
-
-                    // {
-                    //     std::lock_guard <std::mutex> lock(npu_data_mutex);
-                    //     NPU_data.face_ROI = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
-                    //                                  face_roi.height * 2);//960 -> 1080
-                    // }
-
-                }
-
-                // 进行投票 为什么还要再投票一次
-                if (best_face_box.track_id != -1) { // 确保track_id有效
-                    faceIdVotes[best_face_box.track_id]++;
-                }
-            }
-
-            // 确定获得最多票数的ID
-            int mostVotedId = -1;
-            int maxVotesId = 0;
-            for (const auto &vote: faceIdVotes) {
-                if (vote.second > maxVotesId) {
-                    mostVotedId = vote.first;
-                    maxVotesId = vote.second;
-                }
-            }
-            previous_largest_face_id = mostVotedId; // Update the previous ID
-            std::cout << "Selected ID: " << mostVotedId << " with " << maxVotesId << " votes." << std::endl;
-            continue;
-        }
+//             // 打印最终选定的角度
+// //            std::cout << "Best detected angle: " << rotation_angle << " with " << maxVotesAngle << " votes."
+// //                      << std::endl;
+//         }
 
         /*下面是正常流程*/
         /*get a NV12 frame*/
@@ -341,7 +248,7 @@ static int thread_NPU() {
 
         /*padding & affine*/
         ret = warp_resize(full_image, padding_full_image, &padding_param);
-        ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
+        ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(0),
                           &full_rotation_param);
 
         rotation_frameinfo.width = padding_wh;
@@ -350,7 +257,7 @@ static int thread_NPU() {
         rotation_frameinfo.pixfmt = PIX_FMT_NV12;
 
         /*detect face*/
-        int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
+        ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
         {
             std::lock_guard <std::mutex> lock(g_non_live_mutex);
             non_live_flag = g_non_live_flag;
@@ -381,8 +288,9 @@ static int thread_NPU() {
 //        roi = {400,400,600,600};
 //        det_angle_flag.store(false, std::memory_order_release);
         //
-
+        // LOG("roi Area = %d", calculateArea(roi));
         if (calculateArea(roi) != 0) {
+            det_angle_flag.store(false, std::memory_order_release);
             // 检测到人脸
             previous_largest_face_id = best_face_box.track_id; // 更新上一个人脸ID
             roi = face_filter.calculate(roi, t_now);
@@ -454,11 +362,12 @@ static int thread_NPU() {
                 softmax(scores);
                 NPU_scores = *scores;
                 // 结束
-                std::cout << "frame idx:" << frame_idx << "sleep_score = " << scores->x << "," << scores->y << ","
-                          << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
+//                std::cout << "frame idx:" << frame_idx << "sleep_score = " << scores->x << "," << scores->y << ","
+//                          << (scores->x > scores->y ? "sleep" : "awake") << std::endl;
             }
         } else {
-            std::cout << "no detectface" << std::endl;
+            det_angle_flag.store(true, std::memory_order_release);
+//            std::cout << "no detectface" << std::endl;
             previous_largest_face_id = -1; // 重置为-1表示没有检测到人脸
 
             {
@@ -501,16 +410,7 @@ static int thread_NPU() {
             cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
                                                face_roi.height * 2);//960 -> 1080
 
-            const int MIN_FACE_SIZE = 80; // 1080p 下的最小人脸框尺寸
-            const int MAX_FACE_SIZE = 450; // 1080p 下的最大人脸框尺寸
-            if (face_roi_1080p.width < MIN_FACE_SIZE || face_roi_1080p.height < MIN_FACE_SIZE ||
-                face_roi_1080p.width > MAX_FACE_SIZE || face_roi_1080p.height > MAX_FACE_SIZE) {
-                NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);
-				det_angle_flag.store(true, std::memory_order_release);
-            } else {
-                NPU_data.face_ROI = face_roi_1080p;
-				det_angle_flag.store(false, std::memory_order_release);
-            }
+            NPU_data.face_ROI = face_roi_1080p;
             NPU_data.face_id = best_face_box.track_id;
             NPU_data.vote_result = vote_score;
             NPU_data.scores = NPU_scores;
@@ -603,6 +503,12 @@ static int thread_pre_proc() {
         IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
 
         im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
+
+
+        // Test
+        // int ans = fpMindrayUartRecvRegister(RecvCb);
+        // unsigned char test_data[5] = {'t', 'e', 's', 't', '\0'};
+        // MPMPSendData(NULL, test_data, 5);
 
         bgr_data.im = im_raw;
         frame_idx++;
@@ -780,11 +686,17 @@ static int thread_algorithm() {
 
     algorithm_init_done_flag.store(true, std::memory_order_release);
 
+    int alg_loop_count = 0;
 
 #ifdef LOG
     DataLogger logger("/mnt/sd/log/");
 #endif // LOG
     while (run_flag.load(std::memory_order_acquire)) {
+        alg_loop_count++;
+        if (alg_loop_count % 100 == 0) {
+            LOG("[ALG] thread_algorithm: alive, loop=%d, buffer_size=%d", alg_loop_count, (int)video_buf_bgr.size());
+        }
+
         double t_begin = (double) cv::getTickCount();
         if (video_buf_bgr.empty()) {
             usleep(20000); // 20  ms
@@ -805,7 +717,7 @@ static int thread_algorithm() {
         // check
         if (det_angle_flag.load(std::memory_order_acquire)) {  // 无人脸
             pul.reset();
-            //bre.reset();
+            bre.reset();
 
             usleep(20000); // 20  ms
             IBABY_MsgBreathResp_V8 ibaby123 = {0};
@@ -824,9 +736,20 @@ static int thread_algorithm() {
             ibaby123.exposure_time = 0;
             ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
             ibaby123.buffer_size = video_buf_bgr.size();
-
+            // LOG("pack index = %d, no face detected", pack_idx);
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
+
+#ifdef MINDRAY
+            {
+                std::lock_guard<std::mutex> lock(g_mindray_mutex);
+                g_mindray_data.breath_len = 0;
+                g_mindray_data.ppg_len = 0;
+                g_mindray_data.heart_rate = 0x1FF;
+                g_mindray_data.resp_rate = -100;
+            }
+#endif
         } else {
+            // LOG("pack index = %d, face detected", pack_idx);
             face_id = NPU_data.face_id;
             breath_info bi = bre.detect(bgr_data.im_chest);
             //breath_info bi = breath_info();
@@ -922,6 +845,7 @@ static int thread_algorithm() {
 
                 ibaby123.activity = bi.activity_signal.back();
                 ibaby123.bpm_pp = bi.breath_signal.back();
+
                 if (sleep_flag_alg) {
                     if (scores != pre_scores) {
                         // 找到 scores 中较大的那个数
@@ -1007,6 +931,34 @@ static int thread_algorithm() {
 #else
             OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
 #endif
+
+#ifdef MINDRAY
+    MindrayData local_data;
+
+    // 填数据
+    if (!bi.breath_signal.empty()) {
+        int copy_len = std::min((int)bi.breath_signal.size(), BRE_size);
+        memcpy(local_data.breath_wave, bi.breath_signal.data(), copy_len * sizeof(float));
+        local_data.breath_len = copy_len;
+        local_data.resp_rate = ibaby123.bpm_value;
+    } else {
+        local_data.breath_len = 0;
+    }
+
+    if (!pi.ppg_signal.empty()) {
+        int copy_len = std::min((int)pi.ppg_signal.size(), PPG_size);
+        memcpy(local_data.ppg_wave, pi.ppg_signal.data(), copy_len * sizeof(float));
+        local_data.ppg_len = copy_len;
+        local_data.heart_rate = ibaby123.pul_value;
+    } else {
+        local_data.ppg_len = 0;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_mindray_mutex);
+        g_mindray_data = local_data;
+    }
+#endif
         }
         double t_end = (double) cv::getTickCount();
         double t_s = (t_end - t_begin) / cv::getTickFrequency();
@@ -1020,6 +972,245 @@ static int thread_algorithm() {
     return 0;
 
 }
+
+#ifdef MINDRAY
+static std::atomic<bool> g_mindray_init_done(false);
+
+static void mindray_init_func() {
+    LOG("[MINDRay] mindray_init_func: calling InitMPMProtocol(10)");
+    InitMPMProtocol(10);
+    g_mindray_init_done.store(true);
+    LOG("[MINDRay] mindray_init_func: InitMPMProtocol returned");
+}
+
+static void thread_mindray() {
+    prctl(PR_SET_NAME, "thread_mindray");
+    LOG("[MINDRay] thread_mindray: STARTED");
+
+#ifndef MINDRAY_SKIP_INIT
+    LOG("[MINDRay] thread_mindray: starting InitMPMProtocol in background");
+    std::thread init_thread(mindray_init_func);
+    init_thread.detach();
+
+    int wait_count = 0;
+    while (!g_mindray_init_done.load(std::memory_order_acquire) && wait_count < 500) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        wait_count++;
+    }
+
+    if (!g_mindray_init_done.load(std::memory_order_acquire)) {
+            LOG("[MINDRay] thread_mindray: InitMPMProtocol TIMEOUT after 5000ms, forcing init_done=true");
+            g_mindray_init_done.store(true);
+            LOG("[MINDRay] thread_mindray: Init failed, will skip MPMPOnTick(), only logging data");
+        } else {
+        LOG("[MINDRay] thread_mindray: InitMPMProtocol completed successfully");
+    }
+#else
+    LOG("[MINDRay] thread_mindray: SKIPPING InitMPMProtocol (MINDRAY_SKIP_INIT defined)");
+    g_mindray_init_done.store(true);
+#endif
+
+    ECG_RESP_DATA ecgRespData;
+    SpO2Waveform spo2Waveform;
+    memset(&ecgRespData, 0, sizeof(ecgRespData));
+    memset(&spo2Waveform, 0, sizeof(spo2Waveform));
+
+    int tick_count = 0;
+    int breath_idx = 0;
+    int ppg_idx = 0;
+
+    float breath_wave[BRE_size];
+    float ppg_wave[PPG_size];
+
+    int breath_len = 0;
+    int ppg_len = 0;
+
+    FILE *mindray_data_fp = NULL;
+    int last_hr = 0;
+    int last_rr = 0;
+
+    while (run_flag.load(std::memory_order_acquire)) {
+
+        auto t_start = std::chrono::high_resolution_clock::now();
+
+        if (g_mindray_init_done.load(std::memory_order_acquire)) {
+            MPMPOnTick();
+            tick_count++;
+
+            if (tick_count % 100 == 0) {
+                LOG("[MINDRay] thread_mindray: tick=%d, breath_len=%d, ppg_len=%d, hr=%d, rr=%d",
+                    tick_count, breath_len, ppg_len, last_hr, last_rr);
+            }
+        } else {
+            if (tick_count % 100 == 0) {
+                LOG("[MINDRay] thread_mindray: waiting for init...");
+            }
+        }
+
+        // =========================
+        // ✔ 只读 g_mindray_data
+        // =========================
+        MindrayData data;
+
+        {
+            std::lock_guard<std::mutex> lock(g_mindray_mutex);
+            data = g_mindray_data;
+        }
+
+        static int stable_count = 0;
+        if (data.breath_len > 0 && data.ppg_len > 0) {
+            stable_count++;
+        } else {
+            stable_count = 0;
+        }
+
+        if (tick_count % 50 == 0) {
+            LOG("[MINDRay] DATA: breath_len=%d, ppg_len=%d, hr=%d, rr=%d, stable=%d",
+                data.breath_len, data.ppg_len, data.heart_rate, data.resp_rate, stable_count);
+        }
+
+        breath_len = data.breath_len;
+        ppg_len = data.ppg_len;
+        last_hr = data.heart_rate;
+        last_rr = data.resp_rate;
+
+        if (breath_len > 0) {
+            memcpy(breath_wave, data.breath_wave,
+                   breath_len * sizeof(float));
+        }
+
+        if (ppg_len > 0) {
+            memcpy(ppg_wave, data.ppg_wave,
+                   ppg_len * sizeof(float));
+        }
+
+        // =========================
+        // 数据存储（迈瑞最终收到的值）
+        // =========================
+        static int file_open_attempted = 0;
+        if (!mindray_data_fp) {
+            file_open_attempted++;
+            mindray_data_fp = fopen("/opt/sd/log/mindray_data.log", "a");
+            if (mindray_data_fp) {
+                LOG("[MINDRay] mindray_data.log opened successfully, attempt=%d", file_open_attempted);
+                fprintf(mindray_data_fp, "timestamp,tick,resp_wave,ppg_wave,hr,rr\n");
+                fflush(mindray_data_fp);
+            } else {
+                if (file_open_attempted <= 3) {
+                    LOG("[MINDRay] mindray_data.log open FAILED, attempt=%d, errno=%d", file_open_attempted, errno);
+                }
+            }
+        }
+
+        // =========================
+        // wave发送
+        // =========================
+        // ECG/RESP: 500Hz (每tick调用5次，tick=10ms → 500Hz)
+        if (breath_len > 0) {
+            for (int i = 0; i < 5; i++) {
+                float val = breath_wave[breath_idx % breath_len];
+                breath_idx++;
+
+                ecgRespData.mRespData =
+                    (unsigned char)std::min(255.0f,
+                    std::max(0.0f, (val + 1.0f) * 127.5f));
+
+                MPMPSetEcgRespWaveData(ecgRespData);
+            }
+        }
+
+        // SpO2: 60Hz (每tick调用一次，tick=10ms → 100Hz，略高于60Hz，迈瑞库内部处理)
+        static float ppg_min_cache = 0, ppg_max_cache = 0;
+        static int ppg_cache_tick = 0;
+        
+        if (tick_count % 1 == 0) {
+            if (ppg_len > 0) {
+                float val = ppg_wave[ppg_idx % ppg_len];
+                ppg_idx++;
+
+                if (tick_count - ppg_cache_tick > 50) {
+                    ppg_min_cache = ppg_wave[0];
+                    ppg_max_cache = ppg_wave[0];
+                    for (int i = 1; i < ppg_len; i++) {
+                        ppg_min_cache = std::min(ppg_min_cache, ppg_wave[i]);
+                        ppg_max_cache = std::max(ppg_max_cache, ppg_wave[i]);
+                    }
+                    ppg_cache_tick = tick_count;
+                }
+                
+                float ppg_range = ppg_max_cache - ppg_min_cache;
+                if (ppg_range < 0.01f) ppg_range = 0.01f;
+                
+                spo2Waveform.mWaveBuff =
+                    (unsigned char)std::min(100.0f,
+                    std::max(0.0f, (val - ppg_min_cache) / ppg_range * 100.0f));
+            }
+
+            MPMPSetSpo2WaveData(spo2Waveform);
+        }
+
+        // =========================
+        // 调试日志：打印原始信号范围
+        // =========================
+        if (tick_count % 50 == 0) {
+            if (breath_len > 0) {
+                float min_val = breath_wave[0], max_val = breath_wave[0];
+                for (int i = 1; i < breath_len; i++) {
+                    min_val = std::min(min_val, breath_wave[i]);
+                    max_val = std::max(max_val, breath_wave[i]);
+                }
+                LOG("[MINDRay] breath_wave range: [%f, %f], last_val=%f", min_val, max_val, breath_wave[breath_len-1]);
+            }
+            if (ppg_len > 0) {
+                float min_val = ppg_wave[0], max_val = ppg_wave[0];
+                for (int i = 1; i < ppg_len; i++) {
+                    min_val = std::min(min_val, ppg_wave[i]);
+                    max_val = std::max(max_val, ppg_wave[i]);
+                }
+                LOG("[MINDRay] ppg_wave range: [%f, %f], last_val=%f", min_val, max_val, ppg_wave[ppg_len-1]);
+            }
+        }
+
+        // =========================
+        // 数值（1Hz）
+        // =========================
+        if (tick_count % 100 == 0) {
+            int send_rr = last_rr > 0 ? last_rr : -100;
+            int send_hr = last_hr > 0 ? last_hr : 0x1FF;
+            
+            LOG("[MINDRay] STATUS: breath_len=%d, ppg_len=%d, hr_raw=%d, rr_raw=%d, hr_send=%d, rr_send=%d, resp_wave=%d, ppg_wave=%d", 
+                breath_len, ppg_len, last_hr, last_rr, send_hr, send_rr, 
+                ecgRespData.mRespData, spo2Waveform.mWaveBuff);
+            
+            MPMPSetRespCurrentRate(send_rr);
+            MPMPSetSpO2PulseRate(send_hr);
+
+            if (mindray_data_fp) {
+                fprintf(mindray_data_fp, "%ld,%d,%d,%d,%d,%d\n",
+                        time(NULL), tick_count,
+                        ecgRespData.mRespData,
+                        spo2Waveform.mWaveBuff,
+                        send_hr, send_rr);
+                fflush(mindray_data_fp);
+            }
+        }
+
+        // =========================
+        // tick控制
+        // =========================
+        auto t_end = std::chrono::high_resolution_clock::now();
+        auto elapsed =
+            std::chrono::duration_cast<std::chrono::microseconds>
+            (t_end - t_start).count();
+
+        if (elapsed < 10000) {
+            usleep(10000 - elapsed);
+        }
+    }
+}
+#endif
+
+
 
 int main(int argc, char *argv[]) {
     run_flag = true;
@@ -1158,11 +1349,11 @@ int OnBreatheCmd(int cmd, uint8_t *data, int len)
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
         night_flag = false;
         //        openHCG(false);
-        std::cout << "DayLight" << std::endl;
+//        std::cout << "DayLight" << std::endl;
     } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
         night_flag = true;
         //        openHCG(true);
-        std::cout << "Night mode" << std::endl;
+//        std::cout << "Night mode" << std::endl;
     }
     else if (cmd == IBABY_SET_ALGO_OVERRIDE_CFG) {
         std::cout << "========================================" << std::endl;
@@ -1377,6 +1568,7 @@ int OnBreatheCmd(int cmd, uint8_t *data, int len)
 FpOnP2pWriteBreathe fpOnP2pWriteBreathe = 0;
 FpOnFileNotity fpOnFileNotity;
 
+
 void OnP2pWriteBreathe(uint8_t *data, int len) {
     if (fpOnP2pWriteBreathe)
         fpOnP2pWriteBreathe(-1, data, len);
@@ -1400,21 +1592,35 @@ int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
     run_flag = true;
     algorithm_init_done_flag = false;
 
-    IMP_ISP_EnableTuning();//允许调整曝光
+    IMP_ISP_EnableTuning();
 
-    /*开所有线程*/
-    std::thread *FACE = new std::thread(&thread_NPU);
-    std::thread *PROC = new std::thread(&thread_pre_proc);
-    std::thread *DETE = new std::thread(&thread_algorithm);
-
-    //  printf("--------\n");
     plugin->fpGetPluginInfo = GetPluginInfo;
     plugin->fpGetPluginVer = GetPluginVer;
     plugin->fpOnBreatheCmd = OnBreatheCmd;
     fpOnP2pWriteBreathe = plugin->fpOnP2pWriteBreathe;
     fpOnFileNotity = plugin->fpOnFileNotity;
     plugin->fpOnPluginUnInit = OnPluginUnInit;
-    //
+
+    fpMindrayUartSend = plugin->fpMindrayUartSend;
+    fpMindrayUartRecvRegister = plugin->fpMindrayUartRecvRegister;
+
+    LOG("Mindray: fpMindrayUartSend=%p, fpMindrayUartRecvRegister=%p", 
+        fpMindrayUartSend, fpMindrayUartRecvRegister);
+
+#ifdef MINDRAY
+    LOG("Mindray: MINDRAY defined, thread_mindray will start");
+#else
+    LOG("Mindray: MINDRAY NOT defined!");
+#endif
+
+    std::thread *FACE = new std::thread(&thread_NPU);
+    std::thread *PROC = new std::thread(&thread_pre_proc);
+    std::thread *DETE = new std::thread(&thread_algorithm);
+
+#ifdef MINDRAY
+    std::thread *MINDRAY_THD = new std::thread(&thread_mindray);
+#endif
+
     return 1;
 }
 }

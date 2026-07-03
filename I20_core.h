@@ -4,6 +4,7 @@
 #include <poll.h>
 #include <fstream>
 #include <iostream>
+#include <syslog.h>
 #include <mutex>
 #include <atomic>
 #include <sched.h>
@@ -30,6 +31,26 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core/utils/filesystem.hpp>
 
+/*mindray*/
+#include "mindray/MPMPInterface.h"
+#include "log.h"
+
+#define PPG_size 150
+#define BRE_size 225
+
+struct MindrayData {
+    float breath_wave[BRE_size];
+    int breath_len;
+
+    float ppg_wave[PPG_size];
+    int ppg_len;
+
+    int heart_rate;
+    int resp_rate;
+};
+extern "C" int RecvCb(const uint8_t *data, int len);
+#define MINDRAY
+
 /*custom*/
 #include "parameter.h"//这个放在core.h文件中更合适
 #include "plug_in.h"
@@ -40,6 +61,7 @@
 //#include "socket_server.h"
 #include "socket_client.h"
 #include "Communication_protocol.h"
+#include "mindray_adapter.h"
 #include "AlgoOverrideCfgData.h"
 #include "data_logger.h"
 #include "file_manager.h"
@@ -47,8 +69,11 @@
 #include "faceDet.h"
 #include "include/core/mxu_core.hpp"
 
+
+
 #define APP //run as APP
-//#define LOG //run logger
+// #define LOG //run logger
+
 
 
 IBABY_AlgoOverrideCfgData AlgoOverrideCfg;
@@ -285,6 +310,13 @@ uint32_t connid;
 PluginInfo *plugin;
 
 void OnP2pWriteBreathe(uint8_t *data, int len);
+
+#ifdef MINDRAY
+
+extern std::atomic<MindrayData*> mindray_read_buf;
+extern std::atomic<MindrayData*> mindray_write_buf;
+
+#endif
 
 void NotifyOverFile(std::vector <std::string> tmp);
 

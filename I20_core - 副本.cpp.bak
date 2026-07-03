@@ -1,0 +1,1487 @@
+#pragma once
+
+#include "I20_core.h"
+
+
+
+/**
+ * 直方图均衡化函数（YCrCb颜色空间）
+ * 核心思想：只对亮度通道进行均衡化，保持色度通道不变，避免颜色失真
+ * @param rgb_image 输入的RGB图像
+ * @return 经过直方图均衡化后的RGB图像
+ */
+cv::Mat histogram_equalize(cv::Mat rgb_image) {
+    // 1. 将RGB图像转换为YCrCb空间
+    cv::Mat ycrcb_image;
+    cv::cvtColor(rgb_image, ycrcb_image, cv::COLOR_RGB2YCrCb);
+    
+    // 2. 分离Y、Cr、Cb三个通道
+    std::vector<cv::Mat> channels(3);
+    cv::split(ycrcb_image, channels);
+    
+    // 3. 仅对Y通道应用直方图均衡化
+    cv::Mat equalized_y;
+    cv::equalizeHist(channels[0], equalized_y);
+    
+    // 4. 将均衡化后的Y通道与原始的Cr、Cb通道重新组合
+    channels[0] = equalized_y;
+    cv::Mat equalized_ycrcb;
+    cv::merge(channels, equalized_ycrcb);
+    
+    // 5. 转换回RGB格式输出
+    cv::Mat equalized_rgb;
+    cv::cvtColor(equalized_ycrcb, equalized_rgb, cv::COLOR_YCrCb2RGB);
+    
+    return equalized_rgb;
+}
+
+static int thread_NPU() {
+    /*set CPU affinity*/
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    CPU_SET(0, &mask);
+    if (sched_setaffinity(0, sizeof(mask), &mask) == -1) {
+        printf("warning: could not set CPU affinity, continuing...\n");
+    }
+
+    /*set thread name*/
+    prctl(PR_SET_NAME, "thread_NPU");
+    printf("\nNPU start!");
+
+    /*parameter of 1EuroFilter*/
+    const double face_Fcmin = 0.00001;
+    const double face_beta = 0.00000001;
+    FaceFilter face_filter(face_Fcmin, face_beta);
+
+    int ret = 0;
+
+    IMPFrameInfo *frame = NULL;//意义不明
+    IMPFrameInfo rotation_frameinfo;
+    IMPIVSInterface *facecap_interface = NULL;
+    facedet_param_output_t *facedet_result = NULL;
+    std::vector <Face_box> face_boxes;
+    std::vector <Face_box> face_boxes_buffer;
+    Face_box best_face_box;
+    best_face_box.track_id = -2;//意义不明的-2
+    static int64_t t_now = 0;
+    static int previous_largest_face_id = -1; // Assuming -1 means no face detected previously
+    static int rotation_angle = 0; //-1
+    magik::venus::Bbox_t roi = {0, 0, 0, 0};
+    magik::venus::Bbox_t roi_nopad = {0, 0, 0, 0};
+    cv::Point2f *scores = new cv::Point2f(0.0f, 0.0f);
+    cv::Point2f NPU_scores;
+    bool sleep_flag = true;
+    cv::Point2f *inbed_scores = new cv::Point2f(0.0f, 0.0f);
+    cv::Point2f NPU_inbed_scores;
+    
+    // /*保存目录和CSV路径（全局变量）*/
+    // std::string run_dir;
+    // std::string csv_path;
+                              
+
+    /*size*/
+    const int patch_wh = 224;
+    int padding_wh = std::max(npu_size.width, npu_size.height);
+    cv::Size padding_size = cv::Size(padding_wh, padding_wh);
+    static int NV12_mem_size = npu_size.height * npu_size.width * 1.5 * sizeof(uchar);
+    static int patch_mem_size = patch_wh * patch_wh;
+
+    /*venus Init*/
+    ret = venus::venus_init();
+    if (ret < 0) {
+        fprintf(stderr, "venus init failed.\n");
+        exit(0);
+    }
+
+
+ 
+/*padding Para*/
+    magik::venus::BsExtendParam padding_param;
+    padding_param.pad_val = 0;
+    padding_param.coef_off_enable = false;//禁用色彩校正
+    padding_param.pad_type = magik::venus::BsPadType::SYMMETRY;//上下对称填充
+    padding_param.in_layout = magik::venus::ChannelLayout::NV12;//输入类型
+    padding_param.out_layout = magik::venus::ChannelLayout::NV12;//输出类型
+
+    /*full rotation Param*/
+    magik::venus::BsExtendParam full_rotation_param;
+    full_rotation_param.pad_val = 0;
+    full_rotation_param.coef_off_enable = false;//禁用色彩校正
+    full_rotation_param.pad_type = magik::venus::BsPadType::NONE;//旋转不涉及填补
+    full_rotation_param.in_layout = magik::venus::ChannelLayout::NV12;//输入类型
+    full_rotation_param.out_layout = magik::venus::ChannelLayout::NV12;//输出类型
+
+    /*crop resize Para*/
+    magik::venus::BsExtendParam crop_resize_param;
+    crop_resize_param.pad_val = 0;
+    crop_resize_param.coef_off_enable = false;//禁用颜色校正
+    crop_resize_param.pad_type = magik::venus::BsPadType::BOTTOM_RIGHT;//数据增强里是这么做的
+    crop_resize_param.in_layout = magik::venus::ChannelLayout::NV12;//输入类型
+    crop_resize_param.out_layout = magik::venus::ChannelLayout::NV12;//输出类型
+
+    /*tensors*/
+    magik::venus::Tensor full_image({1, npu_size.height, npu_size.width, 1},
+                                    magik::venus::TensorFormat::NV12);//这里的 height 不需要 * 1.5
+    magik::venus::Tensor padding_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
+    magik::venus::Tensor affine_full_image({1, padding_wh, padding_wh, 1}, magik::venus::TensorFormat::NV12);
+    // 用于从544x544裁剪区域缩放到224x224，输出NV12格式
+    magik::venus::Tensor crop_resize_patch({1, patch_wh, patch_wh, 1}, magik::venus::TensorFormat::NV12);
+    std::vector <magik::venus::Bbox_t> boxs;
+    std::vector <venus::Tensor> tensors;
+
+    /* load inbed model*/
+    const int INBED_PATCH_WH = 224;
+    std::unique_ptr <venus::BaseNet> inbed_model;
+    std::string inbed_model_path = "/opt/sd/inbed.bin";
+    inbed_model = venus::net_create(magik::venus::TensorFormat::NHWC);
+    ret = inbed_model->load_model(inbed_model_path.c_str());
+    if (ret < 0) {
+        fprintf(stderr, "load inbed model failed.\n");
+        return NULL;
+    }
+    std::cout << "Loading inbed model from: " << inbed_model_path << std::endl;
+    std::cout << "Inbed model loaded successfully!" << std::endl;
+
+    /*创建 run_序号 保存目录*/
+    std::string base_dir = "/opt/sd/inbed_results";
+    
+    std::string mkdir_base_cmd = "mkdir -p " + base_dir;
+    system(mkdir_base_cmd.c_str());
+    
+    int max_run_num = 0;
+    DIR* base_dir_check = opendir(base_dir.c_str());
+    if (base_dir_check != nullptr) {
+        struct dirent* entry;
+        while ((entry = readdir(base_dir_check)) != nullptr) {
+            std::string dir_name = entry->d_name;
+            if (dir_name.size() > 4 && dir_name.substr(0, 4) == "run_") {
+                std::string num_str = dir_name.substr(4);
+                try {
+                    int num = std::stoi(num_str);
+                    if (num > max_run_num) {
+                        max_run_num = num;
+                    }
+                } catch (...) {
+                }
+            }
+        }
+        closedir(base_dir_check);
+    }
+    
+    run_dir = base_dir + "/run_" + std::to_string(max_run_num + 1);
+    
+    std::string mkdir_cmd = "mkdir -p " + run_dir;
+    system(mkdir_cmd.c_str());
+    std::cout << "Saving results to: " << run_dir << std::endl;
+
+    /*创建CSV文件并写入表头（英文表头）*/
+    csv_path = run_dir + "/inbed_scores.csv";
+    std::ofstream csv_file(csv_path, std::ios::binary);
+    if (csv_file.is_open()) {
+        unsigned char bom[] = {0xEF, 0xBB, 0xBF};
+        csv_file.write((char*)bom, sizeof(bom));
+        csv_file << "frame_id,out_bed_prob,in_bed_prob,result" << std::endl;
+        csv_file.close();
+    }
+
+    /*get inbed model input*/
+    auto inbed_model_input_ptr = inbed_model->get_input(0);
+    uint8_t *inbed_model_input_addr = inbed_model_input_ptr.get()->mudata<uint8_t>();
+    inbed_model_input_ptr->reshape({1, INBED_PATCH_WH, INBED_PATCH_WH, 4});
+    std::memset((void *)inbed_model_input_addr, 0, INBED_PATCH_WH * INBED_PATCH_WH * 4); // 清零输入内存
+
+
+    /*load model for IVS*/
+    sample_ivs_facedet_init(grp_num);
+
+    sample_ivs_facedet_start(grp_num, chn_for_npu, &facecap_interface, padding_wh);
+
+    /*gen rotation matrices*/
+    std::vector <magik::venus::Tensor> full_rotation_matrices;
+    float centerX = padding_wh / 2.0;
+    float centerY = padding_wh / 2.0;
+    int angles[] = {0, 45, 90, 135, 180, 225, 270, 315};
+
+    for (int angle: angles) {
+        magik::venus::Tensor matrix({1, 2, 3, 1}, magik::venus::TensorFormat::NHWC);
+        magik::venus::get_affine_rotation_matrix(angle, 1, centerX, centerY, matrix.mudata<float>());
+        full_rotation_matrices.push_back(matrix);
+    }
+
+    std::vector <magik::venus::Tensor> patch_rotation_matrices;
+
+    bool detect_inbed = false;
+    cv::Rect roi_rect = cv::Rect(0, 0, 0, 0);
+    float vote_score = -2;//意义不明的-2
+    double t_last = (double) cv::getTickCount();
+    int frame_counter = 0; // 用于计数帧号
+    std::pair<int, bool> non_live_flag = {-1, true}; // 用于标记非活体状态
+    
+
+    const int MIN_FACE_SIZE = 80; // 1080p 下的最小人脸框尺寸
+    const int MAX_FACE_SIZE = 1920; // 1080p 下的最大人脸框尺寸
+    
+    // // 离线测试：检测./deploy/test目录下的图片文件（支持多种格式）
+    // std::cout << "=== 开始离线测试 ===" << std::endl;
+    // std::string test_dir = "/opt/sd/test";
+    // std::cout << "测试目录: " << test_dir << std::endl;
+    
+    // // 创建离线测试结果文件
+    // std::string pred_npu_path = run_dir + "/pred_npu.csv";
+    // std::cout << "结果文件路径: " << pred_npu_path << std::endl;
+    
+    // DIR *dir = opendir(test_dir.c_str());
+    // if (dir) {
+    //     // 创建结果文件
+    //     std::ofstream pred_npu_file(pred_npu_path, std::ios::binary);
+    //     if (pred_npu_file.is_open()) {
+    //         // 写入UTF-8 BOM
+    //         unsigned char bom[] = {0xEF, 0xBB, 0xBF};
+    //         pred_npu_file.write((char*)bom, sizeof(bom));
+    //         // 写入表头
+    //         pred_npu_file << "img,npu" << std::endl;
+    //         pred_npu_file.close();
+    //         std::cout << "pred_npu.csv文件创建成功" << std::endl;
+    //     } else {
+    //         std::cout << "错误：无法创建pred_npu.csv文件！" << std::endl;
+    //     }
+        
+    //     // 支持的图片格式
+    //     std::vector<std::string> supported_formats = {".jpg", ".jpeg", ".png", ".bmp", ".tga", ".hdr"};
+        
+    //     struct dirent *entry;
+    //     int file_count = 0;
+    //     int processed_count = 0;
+    //     int saved_count = 0;
+
+    //     // 先收集所有图片文件
+    //     std::vector<std::string> image_files;
+    //     while ((entry = readdir(dir)) != nullptr) {
+    //         std::string filename = entry->d_name;
+
+    //         // 跳过目录和隐藏文件
+    //         if (filename == "." || filename == ".." || filename[0] == '.') {
+    //             continue;
+    //         }
+
+    //         // 检查文件是否为支持的图片格式
+    //         bool is_image = false;
+    //         for (const std::string& format : supported_formats) {
+    //             if (filename.length() > format.length()) {
+    //                 std::string ext = filename.substr(filename.length() - format.length());
+    //                 std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+    //                 if (ext == format) {
+    //                     is_image = true;
+    //                     break;
+    //                 }
+    //             }
+    //         }
+
+    //         if (is_image) {
+    //             image_files.push_back(filename);
+    //         }
+    //     }
+    //     closedir(dir);
+
+    //     // 对文件名进行排序（确保按字母顺序处理）
+    //     std::sort(image_files.begin(), image_files.end());
+
+    //     std::cout << "共找到 " << image_files.size() << " 张图片（已排序）" << std::endl;
+
+    //     // 处理图片
+    //     for (int idx = 0; idx < image_files.size(); idx++) {
+    //         std::string filename = image_files[idx];
+    //         std::string image_path = test_dir + "/" + filename;
+    //         std::cout << "[" << idx + 1 << "/" << image_files.size() << "] 处理: " << filename << std::endl;
+
+    //         // 读取图片（使用stb库）
+    //         int width, height, channels;
+    //         unsigned char *image_data = stbi_load(image_path.c_str(), &width, &height, &channels, 3);
+    //         if (!image_data) {
+    //             std::cout << "  [跳过] 无法读取图片: " << stbi_failure_reason() << std::endl;
+    //             continue;
+    //         }
+
+    //         // 将数据转换为OpenCV Mat
+    //         cv::Mat rgb_image(height, width, CV_8UC3, image_data);
+
+    //         // 直接缩放到224x224
+    //         cv::Mat resized_image(INBED_PATCH_WH, INBED_PATCH_WH, CV_8UC3);
+    //         cv::resize(rgb_image, resized_image, cv::Size(INBED_PATCH_WH, INBED_PATCH_WH));
+
+    //         // 直方图均衡化
+    //         cv::Mat equalized_image = histogram_equalize(resized_image);
+
+    //         // 填充输入数据
+    //         unsigned char *rgb_data = equalized_image.data;
+    //         for (int i = 0; i < INBED_PATCH_WH * INBED_PATCH_WH; i++) {
+    //             inbed_model_input_addr[i*4 + 0] = rgb_data[i*3 + 0];
+    //             inbed_model_input_addr[i*4 + 1] = rgb_data[i*3 + 1];
+    //             inbed_model_input_addr[i*4 + 2] = rgb_data[i*3 + 2];
+    //             inbed_model_input_addr[i*4 + 3] = 0;
+    //         }
+
+    //         // 释放内存
+    //         stbi_image_free(image_data);
+
+    //         // 运行模型
+    //         inbed_model->run();
+
+    //         // 获取输出
+    //         std::unique_ptr<const venus::Tensor> output_ptr = inbed_model->get_output(0);
+    //         if (!output_ptr) {
+    //             std::cout << "  [跳过] 无法获取模型输出" << std::endl;
+    //             continue;
+    //         }
+
+    //         float *output_data = output_ptr->mudata<float>();
+    //         if (!output_data) {
+    //             std::cout << "  [跳过] 模型输出数据为空" << std::endl;
+    //             continue;
+    //         }
+
+    //         cv::Point2f scores;
+    //         scores.x = output_data[0];
+    //         scores.y = output_data[1];
+    //         softmax(&scores);
+    //         bool status = (scores.y > scores.x);
+    //         std::string result_str = status ? "in_bed" : "out_bed";
+    //         std::cout << "  结果: " << result_str << " (在床:" << scores.y << ", 离床:" << scores.x << ")" << std::endl;
+
+    //         // 保存结果
+    //         int npu_result = status ? 1 : 0;
+    //         std::ofstream pred_npu_file_write(pred_npu_path, std::ios_base::app);
+    //         if (pred_npu_file_write.is_open()) {
+    //             pred_npu_file_write << filename << "," << npu_result << std::endl;
+    //             pred_npu_file_write.flush();
+    //             pred_npu_file_write.close();
+    //             saved_count++;
+    //             std::cout << "  [已保存] -> pred_npu.csv" << std::endl;
+    //         } else {
+    //             std::cout << "  [跳过] 无法打开文件写入" << std::endl;
+    //         }
+    //         processed_count++;
+    //     }
+
+    //     std::cout << "=== 离线测试完成 ===" << std::endl;
+    //     std::cout << "统计: 共 " << image_files.size() << " 张图片, 处理 " << processed_count << " 张, 保存 " << saved_count << " 条记录" << std::endl;
+    // } else {
+    //     std::cout << "无法打开测试目录: " << test_dir << std::endl;
+    // }
+    // std::cout << "=== 离线测试完成 ===" << std::endl;
+    
+    for (int frame_idx = 0; run_flag.load(std::memory_order_acquire); frame_idx++) {
+        if (g_face_enabled) {
+            det_angle_flag.store(false, std::memory_order_release);
+            usleep(20000);
+            continue;
+        }
+        /*check rotation angle*/
+//        if (best_face_box.track_id != previous_largest_face_id) {
+//            std::cout << "current ID = " << best_face_box.track_id << " previous ID = " << previous_largest_face_id
+//                      << std::endl;
+//            non_live_flag = {-1, true};
+//            rotation_angle = -1;
+//            face_boxes.clear();
+//
+//            roi_rect = cv::Rect(0, 0, 0, 0);
+//            det_angle_flag.store(true, std::memory_order_release);
+            /*ID has changed, detect direction*/
+//            std::map<int, int> angleVotes;
+//
+//            {
+//                for (int i = 0; i < fps / 5; i++)//检测5次 并不是连续5帧，因为每次检测耗时较长
+//                {
+//                    /*get a NV12 frame*/
+//                    ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+//                    if (ret < 0) {
+//                        printf("IMP_FrameSource_GetFrame failed\n");
+//                        return NULL;
+//                    }
+//                    magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
+//                                          NV12_mem_size);
+//
+//                    /*padding & affine*/
+//                    ret = warp_resize(full_image, padding_full_image, &padding_param);
+//                    ret = warp_affine(padding_full_image, affine_full_image,
+//                                      full_rotation_matrices.at(rotation_angle / 45), &full_rotation_param);
+//
+//                    int detectedAngle = check_rotation_angle(facecap_interface, padding_full_image, affine_full_image,
+//                                                             padding_wh, full_rotation_param, full_rotation_matrices);
+//
+//                    ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+//                    if (ret < 0) {
+//                        printf("IMP_FrameSource_ReleaseFrame failed\n");
+//                        return NULL;
+//                    }
+//
+//                    // 如果检测到有效的角度，则对该角度进行投票
+//                    if (detectedAngle != -1) {
+//                        angleVotes[detectedAngle]++;
+//                    }
+//                }
+//            }
+//
+//            // 找出获得最多票的角度
+//            int maxVotesAngle = 0;
+//            for (const auto &vote: angleVotes) {
+//                if (vote.second > maxVotesAngle) {
+//                    rotation_angle = vote.first;
+//                    maxVotesAngle = vote.second;
+//                }
+//            }
+//
+//            // 打印最终选定的角度
+//            std::cout << "Best detected angle: " << rotation_angle << " with " << maxVotesAngle << " votes."
+//                      << std::endl;
+//
+//            if (rotation_angle == -1) {
+//                continue;//检测不出来就一直检测
+//            }
+//
+//            det_angle_flag.store(false, std::memory_order_release);
+//
+//            /*start cooling*/
+//            std::map<int, int> faceIdVotes;
+//            for (int i = 0; i < fps; ++i) {
+//                /*get a NV12 frame*/
+//                ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+//                if (ret < 0) {
+//                    printf("IMP_FrameSource_GetFrame failed\n");
+//                    return NULL;
+//                }
+//
+//                t_now = frame->timeStamp;
+//                magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr,
+//                                      NV12_mem_size);
+//
+//                /*padding & affine*/
+//                ret = warp_resize(full_image, padding_full_image, &padding_param);
+//                ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
+//                                  &full_rotation_param);
+//
+//                rotation_frameinfo.width = padding_wh;
+//                rotation_frameinfo.height = padding_wh;
+//                rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
+//                rotation_frameinfo.pixfmt = PIX_FMT_NV12;
+//
+//                int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
+//                updateFaceBoxes(face_boxes, facedet_result, face_boxes_buffer, g_non_live_flag);
+//                ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
+//                ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+//                if (ret < 0) {
+//                    printf("IMP_FrameSource_ReleaseFrame failed\n");
+//                    return NULL;
+//                }
+//
+//                if (!face_boxes.empty())
+//                    best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);
+//
+//                //不等冷却 直接传出去
+//                roi = best_face_box.face_roi;
+//                if (calculateArea(roi) != 0) {
+//                    roi = face_filter.calculate(roi, t_now);
+//
+//                    float face_x = static_cast<float>(roi_nopad.x0);
+//                    float face_y = static_cast<float>(roi_nopad.y0);
+//                    float face_w = roi_nopad.x1 - roi_nopad.x0;
+//                    float face_h = roi_nopad.y1 - roi_nopad.y0;
+//
+//// 旋转处理
+//                    cv::Rect face_roi = rotateFaceBox(cv::Rect(static_cast<int>(face_x), static_cast<int>(face_y),
+//                                                               static_cast<int>(face_w), static_cast<int>(face_h)),
+//                                                      rotation_angle, npu_size, padding_size);
+//
+//                    {
+//                        std::lock_guard <std::mutex> lock(npu_data_mutex);
+//                        cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
+//                                                           face_roi.height * 2);//960 -> 1080
+//
+//                        if (face_roi_1080p.width < MIN_FACE_SIZE || face_roi_1080p.height < MIN_FACE_SIZE) {
+//                            NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);
+//							det_angle_flag.store(true, std::memory_order_release);
+//                        } else {
+//                            NPU_data.face_ROI = face_roi_1080p;
+//							det_angle_flag.store(false, std::memory_order_release);
+//
+//                        }
+//                    }
+//                }
+//
+//                // 进行投票 为什么还要再投票一次
+//                if (best_face_box.track_id != -1) { // 确保track_id有效
+//                    faceIdVotes[best_face_box.track_id]++;
+//                }
+//            }
+//
+//            // 确定获得最多票数的ID
+//            int mostVotedId = -1;
+//            int maxVotesId = 0;
+//            for (const auto &vote: faceIdVotes) {
+//                if (vote.second > maxVotesId) {
+//                    mostVotedId = vote.first;
+//                    maxVotesId = vote.second;
+//                }
+//            }
+//            previous_largest_face_id = mostVotedId; // Update the previous ID
+//            std::cout << "Selected ID: " << mostVotedId << " with " << maxVotesId << " votes." << std::endl;
+//            continue;
+//        }
+
+        /*下面是正常流程*/
+        /*get a NV12 frame*/
+        ret = IMP_FrameSource_GetFrameEx(chn_for_npu, &frame);
+        if (ret < 0) {
+            printf("IMP_FrameSource_GetFrame failed\n");
+            return NULL;
+        }
+
+
+        t_now = frame->timeStamp;
+
+        // calculate FPS
+        double t_now_ = (double) cv::getTickCount();
+        double t_s = (t_now_ - t_last) / cv::getTickFrequency();
+        real_fps_NPU = 1 / t_s;
+        t_last = t_now_;
+
+        /*这步copy可能是不必要的 是否可以让tensor直接指向viraddr answer:不能，tensor只能指向nmem上的地址*/
+        magik::venus::memcopy((void *) full_image.mudata<uint8_t>(), (void *) frame->virAddr, NV12_mem_size);
+
+        /*padding & affine*/
+        ret = warp_resize(full_image, padding_full_image, &padding_param);
+        if (ret < 0) {
+            fprintf(stderr, "warp_resize failed.\n");
+        }
+//        ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(rotation_angle / 45),
+//                          &full_rotation_param);
+        ret = warp_affine(padding_full_image, affine_full_image, full_rotation_matrices.at(0),
+                          &full_rotation_param);
+        if (ret < 0) {
+            fprintf(stderr, "warp_affine failed.\n");
+        }
+
+
+
+        rotation_frameinfo.width = padding_wh;
+        rotation_frameinfo.height = padding_wh;
+        rotation_frameinfo.virAddr = (uint32_t) affine_full_image.mudata<uint8_t>();
+        rotation_frameinfo.pixfmt = PIX_FMT_NV12;
+
+
+        /*detect face*/
+        int ret = detectFace(facecap_interface, &rotation_frameinfo, &facedet_result);
+        {
+            std::lock_guard <std::mutex> lock(g_non_live_mutex);
+            non_live_flag = g_non_live_flag;
+        }
+        //updateFaceBoxes(face_boxes, facedet_result);
+        updateFaceBoxes(face_boxes, facedet_result, face_boxes_buffer, non_live_flag);
+        ret = releaseFaceDetectionResult(facecap_interface, &facedet_result);
+        ret = IMP_FrameSource_ReleaseFrameEx(chn_for_npu, frame);
+        if (ret < 0) {
+            printf("IMP_FrameSource_ReleaseFrame failed\n");
+            return NULL;
+        }
+
+        best_face_box = findLargestAndClosestCenterFace(face_boxes, padding_wh, padding_wh);//是不是padding size更合适
+
+        roi = best_face_box.face_roi;
+
+        // 每3帧检测一次在床状态（提高检测频率）
+        if (frame_idx % 18 == 0) {
+            detect_inbed = true;
+        } else {
+            detect_inbed = false;
+        }
+
+        if (detect_inbed){
+            static int idx = 0;
+
+            // 方案：直接使用原始NV12帧转换为RGB，避免依赖可能不同步的affine_full_image
+            // warp_affine可能是异步操作，导致affine_full_image与当前帧不同步
+            // 直接使用full_image确保与当前帧数据一致
+            
+            // 1. 将原始960x544的NV12转为RGB
+            cv::Mat raw_nv12(npu_size.height * 3 / 2, npu_size.width, CV_8UC1, full_image.mudata<uint8_t>());
+            cv::Mat raw_rgb(npu_size.height, npu_size.width, CV_8UC3);
+            cv::cvtColor(raw_nv12, raw_rgb, cv::COLOR_YUV2RGB_NV12);
+            
+            // 2. 直接缩放到224x224（不保持比例，直接拉伸，与离线测试一致）
+            cv::Mat resized_rgb(patch_wh, patch_wh, CV_8UC3);
+            cv::resize(raw_rgb, resized_rgb, cv::Size(patch_wh, patch_wh));
+            
+            // 3. 直方图均衡化（YCrCb颜色空间）
+            cv::Mat equalized_rgb = histogram_equalize(resized_rgb);
+
+            // 使用OpenCV处理后的RGB图像（经过直方图均衡化）
+            cv::Mat rgb_image = equalized_rgb;
+
+        // 将RGB数据传递给在床检测模型
+            uint8_t *rgb_data = rgb_image.data;
+            for (int i = 0; i < patch_mem_size; ++i) {
+                // 按RGB顺序填充到模型输入
+                inbed_model_input_addr[i * 4] = rgb_data[i * 3];     // R
+                inbed_model_input_addr[i * 4 + 1] = rgb_data[i * 3 + 1]; // G
+                inbed_model_input_addr[i * 4 + 2] = rgb_data[i * 3 + 2]; // B
+                inbed_model_input_addr[i * 4 + 3] = 0; // 第四个通道填充0
+            }
+
+            /*run inbed model*/
+            inbed_model->run();
+
+            /*get output*/
+            std::unique_ptr<const venus::Tensor> inbed_output_ptr = inbed_model->get_output(0);
+            magik::venus::memcopy(inbed_scores, (void *) inbed_output_ptr.get()->mudata<float>(), 2 * sizeof(float));
+            softmax(inbed_scores);
+            NPU_inbed_scores = *inbed_scores;
+            
+            // 保存分数到CSV文件（追加模式）
+            bool status = (inbed_scores->y > inbed_scores->x);
+            std::string result_str = status ? "in_bed" : "out_bed";
+            std::ofstream csv_file(csv_path, std::ios_base::app);
+            if (csv_file.is_open()) {
+                csv_file << frame_idx << "," << inbed_scores->x << "," << inbed_scores->y << "," << result_str << std::endl;
+                csv_file.close();
+            }
+            
+            // 结束（不需要释放内存，因为rgb_data_buffer指向tensor内部数据）
+            std::cout << "  离床概率: " << inbed_scores->x << ", 在床概率: " << inbed_scores->y
+                      << " -> " << (status ? "in_bed" : "out_bed") << std::endl;
+            
+            // 更新在床状态全局变量（由thread_algorithm线程读取并发送到手机APP）
+            in_bed_state = status ? 1 : 0;
+
+        }
+
+
+        if (calculateArea(roi) != 0) {
+            // 检测到人脸
+            det_angle_flag.store(false, std::memory_order_release);
+            previous_largest_face_id = best_face_box.track_id; // 更新上一个人脸ID
+            roi = face_filter.calculate(roi, t_now);
+            cv::Rect temp_rect(roi.x0, roi.y0, roi.x1 - roi.x0, roi.y1 - roi.y0);
+            cv::Rect intersection = temp_rect & roi_rect;
+            cv::Rect unionRect = temp_rect | roi_rect;
+            float iou = static_cast<float>(intersection.area()) / static_cast<float>(unionRect.area());
+            if (iou < 0.6f) {  // 当交集/并集小于0.6时，更新ROI
+                roi_rect = temp_rect;
+            }
+
+            roi_nopad.x0 = roi_rect.x;
+            roi_nopad.y0 = roi_rect.y;
+            roi_nopad.x1 = roi_rect.x + roi_rect.width;
+            roi_nopad.y1 = roi_rect.y + roi_rect.height;
+            // 处理人脸区域的 ROI
+            roi = roi_nopad;
+
+        } else {
+//            std::cout << "no detectface" << std::endl;
+            det_angle_flag.store(true, std::memory_order_release);
+            previous_largest_face_id = -1; // 重置为-1表示没有检测到人脸
+
+            {
+                std::lock_guard <std::mutex> lock(npu_data_mutex);
+                NPU_data.face_ROI = cv::Rect(0, 0, 0, 0);//960 -> 1080
+            }
+            roi_rect = cv::Rect(0, 0, 0, 0);
+        }
+
+        float face_x = static_cast<float>(roi_nopad.x0);
+        float face_y = static_cast<float>(roi_nopad.y0);
+        float face_w = roi_nopad.x1 - roi_nopad.x0;
+        float face_h = roi_nopad.y1 - roi_nopad.y0;
+
+        cv::Rect face_roi = rotateFaceBox(cv::Rect(static_cast<int>(face_x), static_cast<int>(face_y),
+                                                   static_cast<int>(face_w), static_cast<int>(face_h)),
+                                          rotation_angle, npu_size, padding_size);
+
+
+     {
+            std::lock_guard <std::mutex> lock(npu_data_mutex);
+            cv::Rect face_roi_1080p = cv::Rect(face_roi.x * 2, face_roi.y * 2, face_roi.width * 2,
+                                            face_roi.height * 2);//960 -> 1080
+
+            NPU_data.face_ROI = face_roi_1080p;
+            NPU_data.face_id = best_face_box.track_id;
+            NPU_data.vote_result = vote_score;
+            NPU_data.scores = NPU_scores;
+            NPU_data.sleep_flag = sleep_flag;
+            NPU_data.frame_idx = frame_idx;
+            NPU_data.inbed_scores = *inbed_scores;   
+            NPU_data.is_in_bed = detect_inbed;     
+        }
+    }
+
+    sample_ivs_facedet_stop(chn_for_npu, facecap_interface);
+
+    sample_ivs_facedet_exit(grp_num);
+
+    ret = venus::venus_deinit();
+    if (0 != ret) {
+        fprintf(stderr, "venus deinit failed.\n");
+        return ret;
+    }
+
+    return 0;
+}
+
+static int thread_pre_proc() {
+    /*set CPU affinity*/
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    CPU_SET(0, &mask);
+    if (sched_setaffinity(0, sizeof(mask), &mask) == -1) {
+        printf("warning: could not set CPU affinity, continuing...\n");
+    }
+
+    prctl(PR_SET_NAME, "thread_pre_proc");
+    printf("\nRAW start!");
+
+    IMPISPGETRawiConfig frame_raw;
+    memset(&frame_raw, 0, sizeof(frame_raw));
+    frame_raw.raw_bit = 8;
+    frame_raw.raw_height = raw_size.height;
+    frame_raw.raw_width = raw_size.width;
+
+    /*wait until algorithm is ready*/
+    while (algorithm_init_done_flag == false)
+        usleep(1000 * 1000);
+
+    // bgr
+    Data_of_bgr bgr_data;
+    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
+    bgr_data.im_face.create(algorithm_size, CV_8UC3);
+    uchar buffer[960 * 540 * 3]; // 输出图像尺寸
+    cv::Rect face_roi(0, 0, 0, 0);
+    cv::Rect faceRoi_in_raw = cv::Rect(0, 0, 0, 0);
+    cv::Rect chestRoi_in_raw = cv::Rect(0, 0, 0, 0);
+    float votescore = -2;//意义不明的-2
+    cv::Rect face_rect, chest_rect;
+    cv::Mat chest_gray;
+
+    // ROI设置变量（在循环外部初始化一次）
+    bool roi_enabled = false;
+    cv::Rect roi_frame(0, 0, 0, 0);
+
+    //cal fps
+    struct timeval last;
+    struct timeval now;
+    gettimeofday(&last, NULL);
+    int frame_idx = 0;
+
+    cv::Mat im_raw(raw_size, CV_8UC1);
+
+    // reading
+    while (run_flag.load(std::memory_order_acquire)) {
+
+        // read video frame raw
+        IMP_ISP_GetRaw(IMPVI_MAIN, &frame_raw);
+
+        im_raw = cv::Mat(raw_size, CV_8UC1, (void *) frame_raw.buf.vaddr);
+
+        bgr_data.im = im_raw;
+        frame_idx++;
+        if (!det_angle_flag.load(std::memory_order_acquire)) {
+            {
+                {
+                    std::lock_guard <std::mutex> lock(npu_data_mutex);
+                    face_roi = NPU_data.face_ROI;
+                    votescore = NPU_data.vote_result;
+                }
+
+                // 实时读取ROI设置并转换坐标（每次循环都执行，确保配置更新时能实时反映）
+                {
+                    std::lock_guard<std::mutex> lock(g_roi_settings_mutex);
+                    roi_enabled = g_roi_enabled;
+                    if (roi_enabled) {
+                        roi_frame = convertNormalizedRoiToPixel(g_roi_frame_normalized, raw_size);
+                    } else {
+                        roi_frame = cv::Rect(0, 0, 0, 0);
+                    }
+
+                    if (g_face_enabled)
+                    {
+                        face_roi = convertNormalizedRoiToPixel(g_face_frame_normalized, raw_size);
+                    }
+                }
+              
+               
+
+                // 根据人脸做处理
+                if (!face_roi.empty()) {
+                    // 调整面部矩形框
+                    face_rect = adjust_rect(face_rect, face_roi, raw_size);
+                    
+                    // 根据ROI设置决定胸框计算方式
+                    if (roi_enabled && !roi_frame.empty()) {
+                        // ROI启用时，使用roi_frame作为胸框
+                        chest_rect = roi_frame;
+
+                    } else {
+                        // ROI未启用时，使用原来的计算方式
+                        chest_rect = calculateChestBox(face_rect);
+                    }
+                    //chest_rect = adjust_rect(chest_rect, chest_roi, raw_size);
+
+                    if (!face_rect.empty() && !chest_rect.empty()) {
+                        bgr_data.raw_FPS = real_fps_algorithm;
+
+                        bgr_data.frame_idx = frame_idx;
+                        bgr_data.votescore = votescore;
+                        bgr_data.face = face_rect;
+                        bgr_data.chest = chest_rect;
+
+                        faceRoi_in_raw = face_rect & raw_imageRect;
+                        // 胸框
+                        chestRoi_in_raw = chest_rect & raw_imageRect;
+                        raw2gray(im_raw, chestRoi_in_raw, chest_gray);
+                        cv::resize(chest_gray, bgr_data.im_chest, algorithm_size, cv::INTER_NEAREST);
+
+                        // 脸框
+                        cv::Mat face_raw = im_raw(faceRoi_in_raw);
+                        raw2bgr(face_raw, faceRoi_in_raw.height, faceRoi_in_raw.width, im_raw.cols,
+                                buffer);  // 双指针避免拷贝
+                        cv::Mat face_bgr = cv::Mat(face_raw.rows >> 1, face_raw.cols >> 1, CV_8UC3, buffer);
+                        cv::resize(face_bgr, bgr_data.im_face, algorithm_size, cv::INTER_AREA);
+
+                        bgr_data.exposure_time = 0;
+                    }
+                } else {
+                    face_rect = cv::Rect(0, 0, 0, 0);
+                    chest_rect = cv::Rect(0, 0, 0, 0);
+                    bgr_data.face = face_rect;
+                    bgr_data.chest = chest_rect;
+                }
+                // 计时
+//                double t2 = cv::getTickCount();
+//                std::cout << "read time: " << (t2 - t1) / cv::getTickFrequency() * 1000 << " ms" << std::endl;
+            }
+        }
+        video_buf_bgr.push_back(bgr_data);//lock free!  // 没有使用clone，有导致数据不一致的风险
+        /*  std::cout << "frame_idx = " << frame_idx << " FPS read_raw / pre_proc / algorithm / NPU = " << real_fps_read_raw << " / " << real_fps_pre_proc << " / " << real_fps_algorithm << " / "  << real_fps_NPU; */
+//          std::cout << " buffersize RAW / BGR = " << video_buf_raw.size() << " / " << video_buf_bgr.size() << std::endl;
+    }
+    return 0;
+}
+
+static int thread_algorithm() {
+    /*set CPU affinity*/
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    CPU_SET(1, &mask); // Set affinity to cpu1
+    if (sched_setaffinity(0, sizeof(mask), &mask) == -1) {
+        printf("warning: could not set CPU affinity, continuing...\n");
+    }
+
+    prctl(PR_SET_NAME, "thread_algorithm");
+    printf("\nDET start!");
+
+    //plug
+    IBABY_MsgBreathResp_V8 ibaby123;
+    memset(&ibaby123, 0, sizeof(ibaby123));//没有这个会导致无法传输的bug
+
+    uint pack_idx = 0;
+
+    // parallelizaiton
+    breath bre(algorithm_size, fps);
+    pulse pul(algorithm_size, fps);
+
+#ifndef APP
+    socket_client video_client(PORT_of_video, "192.168.3.122");
+#endif
+    Data_of_bgr bgr_data;
+    LiveDetector detector;
+    VoteSystem voteSystem;
+    bgr_data.im_chest.create(algorithm_size, CV_8UC1);
+    bgr_data.im_face.create(algorithm_size, CV_8UC3);
+    bgr_data.im.create(raw_size, CV_8UC1);
+    cv::Rect face_roi = cv::Rect(0, 0, 0, 0);
+    cv::Rect chest_roi = cv::Rect(0, 0, 0, 0);
+    cv::Point2f scores;
+    cv::Point2f pre_scores = cv::Point2f(1.0f, 0.0f);
+    bool sleep_flag_alg;
+    float vote_score = 0;
+    float face_id = -1;
+    float previous_face_id = -1.0f;  // 初始化为一个无效的ID
+    float det = -1;
+    int frame_idx;
+    DataProcessor
+    HRProcessor(fps * 10);
+    DataProcessor
+    RRProcessor(fps * 5);
+//    DataProcessor ACTProcessor(fps * 5);
+
+    // statistics statistics_t(fps); // NICU版本新增，Infant版本暂不支持
+
+
+    uchar buffer[960 * 540 * 3]; // 输出图像尺寸
+    cv::Mat gray;
+    cv::Mat
+    raw_temp(algorithm_size_full * 2, CV_8UC1);
+
+    algorithm_init_done_flag.store(true, std::memory_order_release);
+
+
+#ifdef LOG
+    DataLogger logger("/mnt/sd/log/");
+#endif // LOG
+    while (run_flag.load(std::memory_order_acquire)) {
+        double t_begin = (double) cv::getTickCount();
+        if (video_buf_bgr.empty()) {
+            usleep(20000); // 20  ms
+            continue;
+        }
+        // read data from buffer
+        do {
+            video_buf_bgr.pop_front(bgr_data);
+        } while (video_buf_bgr.size() > 8);
+
+        cv::resize(bgr_data.im, raw_temp, algorithm_size_full * 2, cv::INTER_NEAREST);  // 偶现20+ms运行时间
+        raw2gray(raw_temp, raw_temp.rows, raw_temp.cols, buffer);
+        gray = cv::Mat(algorithm_size_full.height, algorithm_size_full.width, CV_8UC1, buffer);
+        gray.convertTo(gray, CV_32F);
+
+        // check
+        if (det_angle_flag.load(std::memory_order_acquire)) {  // 无人脸
+            pul.reset();
+            //bre.reset();
+
+            usleep(20000); // 20  ms
+            IBABY_MsgBreathResp_V8 ibaby123 = {0};
+            g_non_live_flag = {-1, LiveStatus::LIVE};
+            detector.resetVote();  // 重置投票计数
+            cv::Mat full_im = gray;
+            cv::resize(full_im, full_im, algorithm_size, cv::INTER_NEAREST);
+            breath_info bi_act = bre.detect(full_im);
+            if (!bi_act.breath_signal.empty()) {
+                ibaby123.activity = bi_act.activity_signal.back();
+
+            }
+
+            ibaby123.is_on_bed = in_bed_state;
+            ibaby123.activity = bi_act.activity_signal.back();
+            ibaby123.exposure_time = in_bed_state;
+            //ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
+            ibaby123.sequence_number = static_cast<unsigned int>(face_count++);
+            ibaby123.buffer_size = video_buf_bgr.size();
+            unsigned char major = 26;
+            unsigned char minor = 1;
+            unsigned char patch = 26;
+            unsigned char build = 1;
+            // 打包版本号
+            unsigned int packed_version = pack_version(major, minor, patch, build);
+            ibaby123.version = packed_version;
+
+            OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
+        } else {
+            face_id = NPU_data.face_id;
+            breath_info bi = bre.detect(bgr_data.im_chest);
+
+          //  breath_info bi = breath_info();
+
+
+            pulse_info pi = pul.detect(bgr_data.im_face, bgr_data.face, bi.activity_signal.back(), night_flag);
+         //  pulse_info pi;
+
+//                    ACTProcessor.addDataPoint(bi.activity_signal.back());
+            HRProcessor.addDataPoint(pi.heartrate);
+            RRProcessor.addDataPoint(bi.breath_rates.back());
+
+            face_roi = bgr_data.face;
+            chest_roi = bgr_data.chest;
+
+            scores = NPU_data.scores;
+            sleep_flag_alg = NPU_data.sleep_flag;
+            frame_idx = bgr_data.frame_idx;
+
+            memset(&ibaby123, 0, sizeof(ibaby123));
+
+#ifdef APP
+            ibaby123.face_x = static_cast<float>(face_roi.x) * 0.667f;
+            ibaby123.face_y = static_cast<float>(face_roi.y) * 0.667f;
+            ibaby123.face_w = static_cast<float>(face_roi.width) * 0.667f;
+            ibaby123.face_h = static_cast<float>(face_roi.height) * 0.667f;
+            ibaby123.chest_x = static_cast<float>(chest_roi.x) * 0.667f;
+            ibaby123.chest_y = static_cast<float>(chest_roi.y) * 0.667f;
+            ibaby123.chest_w = static_cast<float>(chest_roi.width) * 0.667f;
+            ibaby123.chest_h = static_cast<float>(chest_roi.height) * 0.667f;
+
+#else
+            ibaby123.face_x = static_cast<float>(face_roi.x);
+            ibaby123.face_y = static_cast<float>(face_roi.y);
+            ibaby123.face_w = static_cast<float>(face_roi.width);
+            ibaby123.face_h = static_cast<float>(face_roi.height);
+#endif // APP
+
+            ibaby123.live =1;
+            //ibaby123.live = 1;
+
+            ibaby123.occlusion = MASK_UNCOVERED;
+
+            if (!bi.breath_signal.empty()) {
+                ibaby123.bpm_value = int(bi.breath_rates.back()) == 0 ? 0 : int(RRProcessor.calculateAverage());
+
+                ibaby123.activity = bi.activity_signal.back();
+                ibaby123.bpm_pp = bi.breath_signal.back();
+
+                ibaby123.avg_act = 1;
+                ibaby123.sleep_score = 1;
+
+
+            } else {
+                ibaby123.bpm_pp = 0.0f;
+            }
+
+            if (pi.ppg_signal.size() >= PPG_size) {
+                ibaby123.pul_value = pi.heartrate == 0 ? 0 : int(HRProcessor.calculateAverage());
+
+                memcpy(ibaby123.pul_pp, pi.ppg_signal.data() + (pi.ppg_signal.size() - PPG_size),
+                       PPG_size * sizeof(float));
+            }
+
+            auto now = std::chrono::system_clock::now();
+            auto duration = now.time_since_epoch();
+            double timestamp2 = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+
+            ibaby123.timestamp = timestamp2;
+            // in_bed_state 由离床检测逻辑设置，这里不再硬编码
+            ibaby123.is_on_bed = in_bed_state;  // 通过通信协议传给手机APP
+            ibaby123.sequence_number = static_cast<unsigned int>(pack_idx++);
+            ibaby123.exposure_time = in_bed_state;
+            ibaby123.buffer_size = video_buf_bgr.size();
+            ibaby123.fps = real_fps_algorithm;
+
+            unsigned char major = 26;
+            unsigned char minor = 1;
+            unsigned char patch = 26;
+            unsigned char build = 1;
+            // 打包版本号
+            unsigned int packed_version = pack_version(major, minor, patch, build);
+            ibaby123.version = packed_version;
+#ifdef LOG
+            FrameData frame_data(ibaby123.bpm_value, ibaby123.pul_value, ibaby123.activity, ibaby123.sleep_score, ibaby123.is_on_bed);
+            logger.accumulateAndProcessFrameData(frame_data);
+            NotifyOverFile(logger.getAndClearProcessedFiles());
+#endif
+
+#ifndef APP
+            data_to_pc.frame_idx = bgr_data.frame_idx;
+
+            memcpy(data_to_pc.im_bgr, bgr_data.im_face.data, bgr_length);
+            memcpy(&(data_to_pc.data_pack), &ibaby123, sizeof(ibaby123));
+            video_client.send_data((char *) (&data_to_pc), sizeof(data_to_pc));
+#else
+            OnP2pWriteBreathe((uint8_t * ) & ibaby123, sizeof(ibaby123));
+#endif
+        }
+        double t_end = (double) cv::getTickCount();
+        double t_s = (t_end - t_begin) / cv::getTickFrequency();
+        real_fps_algorithm = 1 / t_s;
+    }
+
+#ifndef APP
+    video_client.socket_close();
+
+#endif
+    return 0;
+
+}
+
+int main(int argc, char *argv[]) {
+    run_flag = true;
+
+    int ret = 0;
+    uint fps_num = fps, fps_den = 1;
+
+    /* Step.1 System init */
+    ret = sample_system_init();
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "IMP_System_Init() failed\n");
+        return -1;
+    }
+
+    IMP_ISP_Tuning_SetSensorFPS(IMPVI_MAIN, &fps_num, &fps_den);
+
+    /* Step.2 FrameSource init */
+    IMPFSChnAttr fs_chn_attr;
+    memset(&fs_chn_attr, 0, sizeof(IMPFSChnAttr));
+    fs_chn_attr.pixFmt = PIX_FMT_NV12;
+
+    fs_chn_attr.outFrmRateNum = fps_num;
+    fs_chn_attr.outFrmRateDen = fps_den;
+
+    fs_chn_attr.nrVBs = 3;//buffer里只有一张图 可以保证每张图地址不变 现在是3张了 不重要 图一乐
+    fs_chn_attr.type = FS_PHY_CHANNEL;
+
+    fs_chn_attr.crop.enable = 0;//没用
+    fs_chn_attr.crop.top = 0;
+    fs_chn_attr.crop.left = 0;
+    fs_chn_attr.crop.width = raw_size.width;
+    fs_chn_attr.crop.height = raw_size.height;
+
+    fs_chn_attr.scaler.enable = 1;
+    fs_chn_attr.scaler.outwidth = npu_size.width;
+    fs_chn_attr.scaler.outheight = npu_size.height;
+
+    fs_chn_attr.picWidth = npu_size.width;
+    fs_chn_attr.picHeight = npu_size.height;
+
+    //ret = sample_framesource_init(chn_for_npu, &fs_chn_attr);
+//    ret = sample_framesource_init(0, &fs_chn_attr);
+//    ret = sample_framesource_init(1, &fs_chn_attr);
+    ret = sample_framesource_init(chn_for_npu, &fs_chn_attr);
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "FrameSource init failed\n");
+        return -1;
+    }
+
+    //ret = sample_framesource_streamon(chn_for_npu);
+//    ret = sample_framesource_streamon(0);
+//    ret = sample_framesource_streamon(1);
+    ret = sample_framesource_streamon(chn_for_npu);
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "ImpStreamOn failed\n");
+        return -1;
+    }
+
+    /* Now start threads */
+    // 启动一个新线程来处理客户端连接和消息
+    /* std::thread server_thread([&server]() {
+         server.run();
+         });
+     server_thread.detach();*/
+
+
+    IMP_ISP_EnableTuning();//允许调整曝光
+
+    std::thread FACE(thread_NPU);
+    std::thread PROC(thread_pre_proc);
+    thread_algorithm();
+
+    ret = sample_framesource_streamoff(chn_for_npu);
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "FrameSource StreamOff failed\n");
+        return -1;
+    }
+
+    ret = sample_framesource_exit(chn_for_npu);
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "FrameSource(%d) exit failed\n", chn_for_npu);
+        return -1;
+    }
+
+    ret = sample_system_exit();
+    if (ret < 0) {
+        IMP_LOG_ERR(TAG, "sample_system_exit() failed\n");
+        return -1;
+    }
+
+    return 0;
+}
+
+/*使用APP时会调用下面的*/
+#pragma mark - plugin
+
+const char *GetPluginInfo() {
+    return "Breath";
+}
+
+int GetPluginVer() {
+    return 10000;
+}
+
+void OnPluginUnInit() {
+
+}
+
+typedef enum {
+    IBABY_IOTYPE_REQ_BREATHE_CLOSE = 0x0152D,
+    IBABY_IOTYPE_REQ_BREATHE_OPEN_V2 = 0x0a042,
+    IBABY_IOTYPE_REQ_BREATHE_ON = 0x0a043,
+    IBABY_IOTYPE_REQ_BREATHE_OFF = 0x0a044,
+
+    IBABY_IOTYPE_REQ_BREATHE_night = 0xFFFF1,
+    IBABY_IOTYPE_REQ_BREATHE_day = 0xFFFF0,
+
+    IBABY_SET_ALGO_OVERRIDE_CFG = 0xffff5,
+    IBABY_GET_ALGO_OVERRIDE_CFG = 0xffff4,
+
+    // 调试命令：触发一轮 SET→GET
+    IBABY_DEBUG_ALGO_CFG_SELFTEST = 0xffffe
+} IBABY_ENUM_MSGTYPE;
+
+int OnBreatheCmd(int cmd, uint8_t *data, int len)
+{
+    // 打印所有收到的命令，用于调试
+    std::cout << "[OnBreatheCmd] Received cmd=0x" << std::hex << cmd << std::dec
+              << " len=" << len << std::endl;
+
+    if (cmd == IBABY_IOTYPE_REQ_BREATHE_OPEN_V2) {
+    }
+    /*上面是开APP，下面是关APP*/
+    else if (cmd == IBABY_IOTYPE_REQ_BREATHE_CLOSE) {
+        //run_flag = false;
+    } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_day) {
+        night_flag = false;
+        //        openHCG(false);
+        std::cout << "DayLight" << std::endl;
+    } else if (cmd == IBABY_IOTYPE_REQ_BREATHE_night) {
+        night_flag = true;
+        //        openHCG(true);
+        std::cout << "Night mode" << std::endl;
+    }
+    else if (cmd == IBABY_SET_ALGO_OVERRIDE_CFG) {
+        std::cout << "========================================" << std::endl;
+        std::cout << "IBABY_SET_ALGO_OVERRIDE_CFG received!" << std::endl;
+        std::cout << "Data length: " << len << " bytes" << std::endl;
+
+        // 打印原始数据（十六进制）
+        std::cout << "Raw data (hex): ";
+        for (int i = 0; i < len; i++) {
+            printf("%02x ", data[i]);
+            if ((i + 1) % 16 == 0) std::cout << std::endl << "                ";
+        }
+        std::cout << std::endl;
+
+        // 检查数据长度是否足够
+        if (len < 0 || static_cast<size_t>(len) < sizeof(IBABY_AlgoOverrideCfgData)) {
+            std::cout << "ERROR: Data length too short! Expected at least "
+                      << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
+            std::cout << "========================================" << std::endl;
+            return 0;
+        }
+
+        // 解析数据结构
+        IBABY_AlgoOverrideCfgData* cfg = (IBABY_AlgoOverrideCfgData*)data;
+
+        std::cout << "\n--- Parsed Configuration ---" << std::endl;
+        std::cout << "Version: " << cfg->version << std::endl;
+        std::cout << "Update Mask: 0x" << std::hex << cfg->updateMask << std::dec << std::endl;
+
+        // 解析 updateMask 的各个位
+        std::cout << "  - ROI_ENABLED:   " << ((cfg->updateMask & IBABY_ALGO_MASK_ROI_ENABLED) ? "YES" : "NO") << std::endl;
+        std::cout << "  - ROI_FRAME:     " << ((cfg->updateMask & IBABY_ALGO_MASK_ROI_FRAME) ? "YES" : "NO") << std::endl;
+        std::cout << "  - FACE_ENABLED:  " << ((cfg->updateMask & IBABY_ALGO_MASK_FACE_ENABLED) ? "YES" : "NO") << std::endl;
+        std::cout << "  - FACE_FRAME:    " << ((cfg->updateMask & IBABY_ALGO_MASK_FACE_FRAME) ? "YES" : "NO") << std::endl;
+        std::cout << "  - FACE_ANGLE:    " << ((cfg->updateMask & IBABY_ALGO_MASK_FACE_ANGLE) ? "YES" : "NO") << std::endl;
+        std::cout << "  - BODY_ENABLED:  " << ((cfg->updateMask & IBABY_ALGO_MASK_BODY_ENABLED) ? "YES" : "NO") << std::endl;
+        std::cout << "  - BODY_FRAME:    " << ((cfg->updateMask & IBABY_ALGO_MASK_BODY_FRAME) ? "YES" : "NO") << std::endl;
+
+        std::cout << "\nVideo Resolution: " << cfg->videoResolution << std::endl;
+
+        std::cout << "\nROI Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)cfg->roiEnabled << std::endl;
+        std::cout << "  Frame: x=" << cfg->roiFrame.x << ", y=" << cfg->roiFrame.y
+                  << ", w=" << cfg->roiFrame.width << ", h=" << cfg->roiFrame.height << std::endl;
+
+        // 保存所有配置到全局变量（线程安全，只保存归一化坐标）
+        {
+            std::lock_guard<std::mutex> lock(g_roi_settings_mutex);
+            
+            // 保存ROI设置
+            if (cfg->updateMask & IBABY_ALGO_MASK_ROI_ENABLED) {
+                g_roi_enabled = (cfg->roiEnabled != 0);
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_ROI_FRAME) {
+                g_roi_frame_normalized = cfg->roiFrame;  // 直接保存归一化坐标
+            }
+            
+            // 保存Face设置
+            if (cfg->updateMask & IBABY_ALGO_MASK_FACE_ENABLED) {
+                g_face_enabled = (cfg->faceEnabled != 0);
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_FACE_FRAME) {
+                g_face_frame_normalized = cfg->faceFrame;
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_FACE_ANGLE) {
+                g_face_angle = cfg->faceAngle;
+            }
+            
+            // 保存Body设置
+            if (cfg->updateMask & IBABY_ALGO_MASK_BODY_ENABLED) {
+                g_body_enabled = (cfg->bodyEnabled != 0);
+            }
+            if (cfg->updateMask & IBABY_ALGO_MASK_BODY_FRAME) {
+                g_body_frame_normalized = cfg->bodyFrame;
+            }
+            
+            // 保存视频分辨率
+            g_video_resolution = cfg->videoResolution;
+        }
+        std::cout << "  All settings saved to global variables" << std::endl;
+
+        std::cout << "\nFace Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)cfg->faceEnabled << std::endl;
+        std::cout << "  Frame: x=" << cfg->faceFrame.x << ", y=" << cfg->faceFrame.y
+                  << ", w=" << cfg->faceFrame.width << ", h=" << cfg->faceFrame.height << std::endl;
+        std::cout << "  Angle: " << cfg->faceAngle << "°" << std::endl;
+
+        std::cout << "\nBody Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)cfg->bodyEnabled << std::endl;
+        std::cout << "  Frame: x=" << cfg->bodyFrame.x << ", y=" << cfg->bodyFrame.y
+                  << ", w=" << cfg->bodyFrame.width << ", h=" << cfg->bodyFrame.height << std::endl;
+
+        // 根据 faceAngle 计算胸框位置
+        // faceAngle = 180  -> g_chest_position = 1 (Below)
+        // faceAngle = 0    -> g_chest_position = 3 (Above)
+        // faceAngle = -90  -> g_chest_position = 4 (Left)
+        // faceAngle = 90   -> g_chest_position = 2 (Right)
+        std::cout << "\nChest Box Position (calculated from faceAngle=" << cfg->faceAngle << "°): ";
+        if (cfg->faceAngle == 180 || cfg->faceAngle == -180) {
+            g_chest_position = 1;  // Below
+            std::cout << "1 (Below)";
+        } else if (cfg->faceAngle == 0) {
+            g_chest_position = 3;  // Above
+            std::cout << "3 (Above)";
+        } else if (cfg->faceAngle == -90) {
+            g_chest_position = 4;  // Left
+            std::cout << "4 (Left)";
+        } else if (cfg->faceAngle == 90) {
+            g_chest_position = 2;  // Right
+            std::cout << "2 (Right)";
+        } else {
+            g_chest_position = 0;  // Center (default for other angles)
+            std::cout << "0 (Center)";
+        }
+        std::cout << std::endl;
+
+        std::cout << "========================================" << std::endl;
+    }
+    else if (cmd == IBABY_GET_ALGO_OVERRIDE_CFG) {
+        std::cout << "========================================" << std::endl;
+        std::cout << "IBABY_GET_ALGO_OVERRIDE_CFG received!" << std::endl;
+        
+        // 构造返回的配置数据结构
+        IBABY_AlgoOverrideCfgData response_cfg = {0};
+        
+        // 设置版本号
+        response_cfg.version = 1;
+        
+        // 从全局变量读取当前配置（线程安全）
+        {
+            std::lock_guard<std::mutex> lock(g_roi_settings_mutex);
+            
+            // 读取ROI设置
+            response_cfg.roiEnabled = g_roi_enabled ? 1 : 0;
+            response_cfg.roiFrame = g_roi_frame_normalized;
+            
+            // 读取Face设置
+            response_cfg.faceEnabled = g_face_enabled ? 1 : 0;
+            response_cfg.faceFrame = g_face_frame_normalized;
+            response_cfg.faceAngle = g_face_angle;
+            
+            // 读取Body设置
+            response_cfg.bodyEnabled = g_body_enabled ? 1 : 0;
+            response_cfg.bodyFrame = g_body_frame_normalized;
+            
+            // 读取视频分辨率
+            response_cfg.videoResolution = g_video_resolution;
+        }
+        
+        // 设置 updateMask，标记哪些字段已设置
+        response_cfg.updateMask = 0;
+        if (response_cfg.roiEnabled) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_ROI_ENABLED;
+        }
+        if (response_cfg.roiFrame.width > 0 && response_cfg.roiFrame.height > 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_ROI_FRAME;
+        }
+        if (response_cfg.faceEnabled) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_FACE_ENABLED;
+        }
+        if (response_cfg.faceFrame.width > 0 && response_cfg.faceFrame.height > 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_FACE_FRAME;
+        }
+        if (response_cfg.faceAngle != 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_FACE_ANGLE;
+        }
+        if (response_cfg.bodyEnabled) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_BODY_ENABLED;
+        }
+        if (response_cfg.bodyFrame.width > 0 && response_cfg.bodyFrame.height > 0) {
+            response_cfg.updateMask |= IBABY_ALGO_MASK_BODY_FRAME;
+        }
+        
+        // 打印返回的配置信息
+        std::cout << "\n--- Response Configuration ---" << std::endl;
+        std::cout << "Version: " << response_cfg.version << std::endl;
+        std::cout << "Update Mask: 0x" << std::hex << response_cfg.updateMask << std::dec << std::endl;
+        std::cout << "Video Resolution: " << response_cfg.videoResolution << std::endl;
+        
+        std::cout << "\nROI Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)response_cfg.roiEnabled << std::endl;
+        std::cout << "  Frame: x=" << response_cfg.roiFrame.x << ", y=" << response_cfg.roiFrame.y
+                  << ", w=" << response_cfg.roiFrame.width << ", h=" << response_cfg.roiFrame.height << std::endl;
+        
+        std::cout << "\nFace Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)response_cfg.faceEnabled << std::endl;
+        std::cout << "  Frame: x=" << response_cfg.faceFrame.x << ", y=" << response_cfg.faceFrame.y
+                  << ", w=" << response_cfg.faceFrame.width << ", h=" << response_cfg.faceFrame.height << std::endl;
+        std::cout << "  Angle: " << response_cfg.faceAngle << "°" << std::endl;
+        
+        std::cout << "\nBody Settings:" << std::endl;
+        std::cout << "  Enabled: " << (int)response_cfg.bodyEnabled << std::endl;
+        std::cout << "  Frame: x=" << response_cfg.bodyFrame.x << ", y=" << response_cfg.bodyFrame.y
+                  << ", w=" << response_cfg.bodyFrame.width << ", h=" << response_cfg.bodyFrame.height << std::endl;
+        
+        // 如果上层通过 FpOnBreatheCmd 提供了可写缓冲且长度足够，直接 memcpy 回去
+        if (data && len >= (int)sizeof(IBABY_AlgoOverrideCfgData)) {
+            memcpy(data, &response_cfg, sizeof(IBABY_AlgoOverrideCfgData));
+            std::cout << "[GET] memcpy response_cfg into caller buffer, size: "
+                      << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
+        }
+
+        // 发送配置数据回去
+        OnP2pWriteBreathe((uint8_t*)&response_cfg, sizeof(IBABY_AlgoOverrideCfgData));
+        
+        std::cout << "Configuration sent back, size: " << sizeof(IBABY_AlgoOverrideCfgData) << " bytes" << std::endl;
+        std::cout << "========================================" << std::endl;
+    }
+    return 0;
+}
+
+FpOnP2pWriteBreathe fpOnP2pWriteBreathe = 0;
+FpOnFileNotity fpOnFileNotity;
+
+void OnP2pWriteBreathe(uint8_t *data, int len) {
+    if (fpOnP2pWriteBreathe)
+        fpOnP2pWriteBreathe(-1, data, len);
+
+//    printf("P2pw %u\n", fpOnP2pWriteBreathe);
+}
+
+void NotifyOverFile(std::vector <std::string> tmp) {
+    if (!tmp.empty()) {
+        for (const auto &name: tmp) {
+            fpOnFileNotity(name.c_str());
+            std::cout << "***************************** file name = " << name << "*****************************"
+                      << std::endl;
+        }
+    }
+}
+
+extern "C"
+{
+int __attribute__((visibility("default"))) OnPluginInit(PluginInfo *plugin) {
+    run_flag = true;
+    algorithm_init_done_flag = false;
+
+    IMP_ISP_EnableTuning();//允许调整曝光
+
+    /*开所有线程*/
+    std::thread *FACE = new std::thread(&thread_NPU);
+    std::thread *PROC = new std::thread(&thread_pre_proc);
+    std::thread *DETE = new std::thread(&thread_algorithm);
+
+    //  printf("--------\n");
+    plugin->fpGetPluginInfo = GetPluginInfo;
+    plugin->fpGetPluginVer = GetPluginVer;
+    plugin->fpOnBreatheCmd = OnBreatheCmd;
+    fpOnP2pWriteBreathe = plugin->fpOnP2pWriteBreathe;
+    fpOnFileNotity = plugin->fpOnFileNotity;
+    plugin->fpOnPluginUnInit = OnPluginUnInit;
+    //
+    return 1;
+}
+}

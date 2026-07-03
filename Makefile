@@ -8,14 +8,15 @@ AR = mips-linux-gnu-ar
 
 IPCHOME = $(PWD)
 CFLAGS += -I$(IPCHOME)/include -I$(IPCHOME) -I$(IPCHOME)/opencv4.5.2/include/opencv4
-CFLAGS += -O2 -shared -Wall -fPIC -std=c++11 -muclibc
+CFLAGS += -O2 -Wall -fPIC -std=c++11 -muclibc
 CXXFLAGS = $(CFLAGS)
-LDFLAGS += -L$(IPCHOME)/lib/uclibc -L$(IPCHOME)/opencv4.5.2/lib
+LDFLAGS += -L$(IPCHOME)/lib/uclibc -L$(IPCHOME)/opencv4.5.2/lib -L$(IPCHOME)/lib/mindray
 LDFLAGS += -lpthread -lm -lrt -ldl -limp -lalog -lfaceDet_inf -lvenus
 LDFLAGS += -lopencv_imgcodecs -lopencv_imgproc -lopencv_core
 #LDFLAGS += -llibpng -llibtiff -lzlib -llibjpeg-turbo
 LDFLAGS += -muclibc
 LDFLAGS += -lmxu_core
+LDFLAGS += -lMPMProtocol
 
 OBJPATH = obj
 TARGET = $(IPCHOME)/libbaby_.so
@@ -58,7 +59,7 @@ $(OBJPATH)/%.o : %.c
 # 生成共享库文件
 $(TARGET): $(OBJS)
 	$(CXX) -shared -Wall -fPIC -o $@ $^ $(LDFLAGS)
-	$(STRIP) $(TARGET)
+# 	$(STRIP) $(TARGET)
 
 # 清理目标
 clean:

@@ -15,6 +15,8 @@ extern "C"{
 
     typedef int (*FpOnBreatheCmd)(int cmd, uint8_t *data, int len);
     typedef int  (*FpOnFileNotity)(const char* data);
+    typedef int (*FpMindrayUartSend)(const uint8_t *data,int len);
+    typedef int (*FpMindrayUartRecvRegister)(int (*cb)(const uint8_t *data,int len));
     struct PluginInfo
     {
         //内部调用,不能使用
@@ -29,7 +31,10 @@ extern "C"{
         FpOnP2pWriteBreathe fpOnP2pWriteBreathe;
 
         FpOnPluginUnInit    fpOnPluginUnInit;
-      
+
+        FpMindrayUartSend fpMindrayUartSend;
+        FpMindrayUartRecvRegister fpMindrayUartRecvRegister;
+        int pluginApiVersion;
     };
 
     //插件初始化返回0 表示失败
